@@ -100,6 +100,7 @@ class _ColumnaKanban extends StatelessWidget {
   Color _colorEstado(ColoresNocheIndigo colores) => switch (estado) {
     EstadoTarea.pendiente => colores.tintaTenue,
     EstadoTarea.enProgreso => colores.indigoMarca,
+    EstadoTarea.enRevision => colores.amberAviso,
     EstadoTarea.completada => colores.emeraldExito,
     EstadoTarea.cancelada => colores.rosePeligro,
   };

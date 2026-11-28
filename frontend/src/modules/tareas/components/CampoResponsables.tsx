@@ -62,3 +62,49 @@ export function CampoResponsables({
 		</Combobox>
 	);
 }
+
+/** Revisor de una tarea de equipo; `""` = quien la asignó. */
+export function CampoRevisor({
+	organizacionId,
+	equipoId,
+	valor,
+	onChange,
+}: {
+	organizacionId: number;
+	equipoId: number;
+	valor: string;
+	onChange: (valor: string) => void;
+}) {
+	const miembros = useMiembrosDestino(organizacionId, equipoId);
+	const elegido = miembros.find((m) => String(m.id) === valor);
+	return (
+		<Combobox
+			label="Revisor"
+			opciones={[
+				{ id: "", etiqueta: "Quien la asignó" },
+				...miembros.map((m) => ({
+					id: String(m.id),
+					etiqueta: m.nombre,
+					icono: (
+						<Avatar nombre={m.nombre} url={m.avatarUrl} className="size-6" />
+					),
+				})),
+			]}
+			valor={valor}
+			onChange={onChange}
+		>
+			{elegido ? (
+				<>
+					<Avatar
+						nombre={elegido.nombre}
+						url={elegido.avatarUrl}
+						className="size-6"
+					/>
+					<span className="truncate">{elegido.nombre}</span>
+				</>
+			) : (
+				<span className="text-tinta-tenue">Quien la asignó</span>
+			)}
+		</Combobox>
+	);
+}

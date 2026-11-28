@@ -58,6 +58,8 @@ const tareaInicial: TareaDto = {
 	proyectoId: 9,
 	responsableIds: [2, 3],
 	asignadoPor: {},
+	revisorId: null,
+	revisorIds: [],
 	dependeDeId: null,
 	recurrencia: null,
 	subtareas: [],

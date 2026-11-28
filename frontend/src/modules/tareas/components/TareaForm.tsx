@@ -6,7 +6,7 @@ import { useAppForm } from "@/core/components/form/useAppForm";
 import { useAtajoGuardar } from "@/core/components/form/useAtajoGuardar";
 import type { PlantillaTareaDto } from "@/modules/plantillas/api/plantillasApi";
 import { destinoDe, type TareaDto } from "../api/tareasApi";
-import { CampoResponsables } from "./CampoResponsables";
+import { CampoResponsables, CampoRevisor } from "./CampoResponsables";
 import {
 	AtajosFecha,
 	CampoDependeDe,
@@ -144,6 +144,7 @@ export function TareaForm({
 					<form.AppField name="estado">
 						{(campo) => (
 							<CampoEstado
+								conRevision={!!equipoId}
 								valor={campo.state.value}
 								onChange={campo.handleChange}
 							/>
@@ -216,6 +217,18 @@ export function TareaForm({
 									organizacionId={organizacionId}
 									equipoId={equipoId}
 									proyectoId={proyectoId}
+									valor={campo.state.value}
+									onChange={campo.handleChange}
+								/>
+							)}
+						</form.Field>
+					)}
+					{organizacionId !== null && equipoId && (
+						<form.Field name="revisorId">
+							{(campo) => (
+								<CampoRevisor
+									organizacionId={organizacionId}
+									equipoId={equipoId}
 									valor={campo.state.value}
 									onChange={campo.handleChange}
 								/>

@@ -65,10 +65,19 @@ export function TableroTareas({
 		);
 	}
 
+	// «En revisión» solo existe en las tareas de equipo.
+	const conRevision = data.datos.some((t) => t.equipoId !== null);
+	const columnas = ESTADOS.filter((e) => conRevision || e !== "en_revision");
+
 	return (
 		<div className="space-y-3">
-			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-				{ESTADOS.map((estado) => {
+			<div
+				className={cn(
+					"grid gap-3 sm:grid-cols-2",
+					conRevision ? "xl:grid-cols-5" : "xl:grid-cols-4",
+				)}
+			>
+				{columnas.map((estado) => {
 					const tareas = data.datos.filter((t) => t.estado === estado);
 					return (
 						<section
@@ -166,7 +175,10 @@ export function TableroTareas({
 											}
 											className="h-7 w-full cursor-pointer rounded border border-borde bg-superficie px-1.5 text-xs text-tinta-suave focus:border-indigo-500 focus:outline-none"
 										>
-											{ESTADOS.map((valor) => (
+											{ESTADOS.filter(
+												(valor) =>
+													tarea.equipoId !== null || valor !== "en_revision",
+											).map((valor) => (
 												<option key={valor} value={valor}>
 													{ETIQUETAS_ESTADO[valor]}
 												</option>

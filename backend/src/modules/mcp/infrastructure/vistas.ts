@@ -82,7 +82,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 /** Puente con el host y las tres vistas; `VISTA` decide cuál pinta el primer resultado. */
 const SCRIPT = `
-const ESTADOS = [["pendiente", "Pendiente"], ["en_progreso", "En progreso"], ["completada", "Completada"], ["cancelada", "Cancelada"]];
+const ESTADOS = [["pendiente", "Pendiente"], ["en_progreso", "En progreso"], ["en_revision", "En revisión"], ["completada", "Completada"], ["cancelada", "Cancelada"]];
 const PRIORIDAD = { alta: "Alta", media: "Media", baja: "Baja" };
 const RECURRENCIA = { diaria: "Cada día", semanal: "Cada semana", mensual: "Cada mes" };
 const app = document.getElementById("app");
@@ -138,7 +138,7 @@ function chipVence(iso, estado) {
 	if (!iso) return null;
 	const { year, month, day } = hoy();
 	const dias = Math.round((Date.parse(iso + "T00:00:00Z") - Date.parse(year + "-" + month + "-" + day + "T00:00:00Z")) / 864e5);
-	const abierta = estado === "pendiente" || estado === "en_progreso";
+	const abierta = estado === "pendiente" || estado === "en_progreso" || estado === "en_revision";
 	if (abierta && dias < 0) return chip("Vencida · " + dia(iso), "vencida");
 	if (abierta && dias === 0) return chip("Vence hoy", "hoy");
 	if (abierta && dias === 1) return chip("Vence mañana", "hoy");
@@ -200,6 +200,7 @@ function pintarPendientes(datos) {
 				el("div", { className: "chips" },
 					tarea.color && el("span", { className: "punto", style: "background:" + tarea.color, "aria-hidden": "true" }),
 					tarea.estado === "en_progreso" && chip("En progreso", "progreso"),
+					tarea.estado === "en_revision" && chip("En revisión", "progreso"),
 					chip("Prioridad " + PRIORIDAD[tarea.prioridad].toLowerCase(), tarea.prioridad),
 					chipVence(tarea.fechaVencimiento, tarea.estado),
 					tarea.subtareas.length > 0 && chip("☑ " + hechas + "/" + tarea.subtareas.length),

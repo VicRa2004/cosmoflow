@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { SinPermisoRevisionError } from "./error/SinPermisoRevisionError";
 import { TareaInvalidaError } from "./error/TareaInvalidaError";
 import { avanzarDia, Tarea } from "./Tarea";
 
@@ -17,6 +18,69 @@ describe("Tarea", () => {
 			dependeDeId: null,
 			recurrencia: null,
 			subtareas: [],
+			revisorId: null,
+		});
+	});
+
+	describe("revisión en tareas de equipo", () => {
+		const deEquipo = (revisorId: number | null = null) =>
+			Tarea.reconstituir(
+				1,
+				7,
+				{ ...Tarea.crear(7, { titulo: "Demo" }).getDatos(), revisorId },
+				{ organizacionId: 10, equipoId: 3, proyectoId: null },
+				[8],
+				[],
+				false,
+				{ 8: 9 },
+			);
+
+		it("sin revisor, revisa quien asignó; completarla otro la deja en revisión", () => {
+			const tarea = deEquipo();
+			expect(tarea.getRevisorIds()).toEqual([9]);
+			expect(tarea.estadoPedidoPor("completada", 8)).toBe("en_revision");
+			expect(tarea.estadoPedidoPor("completada", 9)).toBe("completada");
+		});
+
+		it("el revisor elegido sustituye a quien asignó", () => {
+			const tarea = deEquipo(5);
+			expect(tarea.getRevisorIds()).toEqual([5]);
+			expect(tarea.estadoPedidoPor("completada", 9)).toBe("en_revision");
+		});
+
+		it("solo el revisor aprueba o devuelve una tarea en revisión", () => {
+			const tarea = deEquipo();
+			tarea.actualizar({ estado: "en_revision" });
+			expect(() => tarea.estadoPedidoPor("completada", 8)).toThrow(
+				SinPermisoRevisionError,
+			);
+			expect(() => tarea.estadoPedidoPor("en_progreso", 8)).toThrow(
+				SinPermisoRevisionError,
+			);
+			expect(tarea.estadoPedidoPor("en_progreso", 9)).toBe("en_progreso");
+			expect(tarea.estadoPedidoPor("completada", 9)).toBe("completada");
+		});
+
+		it("sin asignaciones registradas, revisa quien la creó", () => {
+			const tarea = Tarea.reconstituir(
+				1,
+				7,
+				Tarea.crear(7, { titulo: "Demo" }).getDatos(),
+				{ organizacionId: 10, equipoId: 3, proyectoId: null },
+			);
+			expect(tarea.getRevisorIds()).toEqual([7]);
+		});
+
+		it("fuera de un equipo se completa directo y no admite revisión", () => {
+			const tarea = Tarea.crear(
+				7,
+				{ titulo: "Demo" },
+				{ proyectoId: 2, organizacionId: 10 },
+			);
+			expect(tarea.estadoPedidoPor("completada", 8)).toBe("completada");
+			expect(() => tarea.estadoPedidoPor("en_revision", 7)).toThrow(
+				TareaInvalidaError,
+			);
 		});
 	});
 

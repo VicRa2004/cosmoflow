@@ -9,7 +9,7 @@ import type { ContextosTarea } from "../services/ContextosTarea";
 import { buscarTareaVisible } from "./buscarTareaVisible";
 import { validarTarea } from "./validarTarea";
 
-/** Quien la ve la edita; cambiar responsables exige poder crear tareas ahí (RN-22). */
+/** Quien la ve la edita; cambiar responsables o revisor exige poder crear tareas ahí (RN-22). */
 export class ActualizarTareaUseCase {
 	constructor(
 		private readonly tareaRepository: TareaRepository,
@@ -30,13 +30,23 @@ export class ActualizarTareaUseCase {
 			id,
 		);
 		const antes = tarea.getDatos();
-		const { responsableIds, subtareas, ...campos } = dto;
+		const { responsableIds, subtareas, estado, ...campos } = dto;
 		if (responsableIds !== undefined) {
 			if (contexto && !contexto.puedeCrear) throw new SinPermisoTareasError();
 			tarea.asignar(responsableIds, usuarioId);
 		}
+		// Elegir quién valida es como asignar (RN-22).
+		if (
+			dto.revisorId !== undefined &&
+			dto.revisorId !== antes.revisorId &&
+			contexto &&
+			!contexto.puedeCrear
+		) {
+			throw new SinPermisoTareasError();
+		}
 		tarea.actualizar({
 			...campos,
+			estado: tarea.estadoPedidoPor(estado, usuarioId),
 			...(subtareas !== undefined && {
 				subtareas: subtareas.map((sub) => ({
 					id: sub.id,

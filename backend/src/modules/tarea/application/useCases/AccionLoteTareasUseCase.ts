@@ -34,7 +34,9 @@ export class AccionLoteTareasUseCase {
 				);
 				const antes = tarea.getDatos();
 				if (dto.accion === "estado") {
-					tarea.actualizar({ estado: dto.estado });
+					tarea.actualizar({
+						estado: tarea.estadoPedidoPor(dto.estado, usuarioId),
+					});
 				} else if (dto.accion === "prioridad") {
 					tarea.actualizar({ prioridad: dto.prioridad });
 				} else if (dto.accion === "agregar_tag") {

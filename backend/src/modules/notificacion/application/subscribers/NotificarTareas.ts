@@ -21,6 +21,8 @@ interface Comentada {
 interface EstadoCambiado {
 	tareaId: number;
 	creadorId: number;
+	/** Ausente en los eventos anteriores a la revisión. */
+	revisorIds?: number[];
 	anterior: string;
 	nuevo: string;
 }
@@ -28,6 +30,7 @@ interface EstadoCambiado {
 const ETIQUETAS_ESTADO: Record<string, string> = {
 	pendiente: "Pendiente",
 	en_progreso: "En progreso",
+	en_revision: "En revisión",
 	completada: "Completada",
 	cancelada: "Cancelada",
 };
@@ -35,7 +38,7 @@ const etiqueta = (estado: string) => ETIQUETAS_ESTADO[estado] ?? estado;
 
 /**
  * Tarea asignada → sus responsables nuevos; mención → los mencionados nuevos; cambio
- * de estado → quien la creó; comentario → los mencionados (como mención) y, el resto,
+ * de estado → quien la creó (y, al pasar a revisión, sus revisores); comentario → los mencionados (como mención) y, el resto,
  * sus responsables y quien la creó, nunca el autor.
  */
 export class NotificarTareas {
@@ -102,14 +105,19 @@ export class NotificarTareas {
 	}
 
 	private async onEstadoCambiado(event: DomainEvent): Promise<void> {
-		const { tareaId, creadorId, anterior, nuevo } =
-			event.data as EstadoCambiado;
+		const {
+			tareaId,
+			creadorId,
+			revisorIds = [],
+			anterior,
+			nuevo,
+		} = event.data as EstadoCambiado;
 		const tarea = await this.repo.tarea(tareaId);
 		if (tarea === null) return;
 		const { titulo, organizacionId } = tarea;
 		await this.notificador.notificar({
 			evento: "estadoCambiado",
-			usuarioIds: [creadorId],
+			usuarioIds: [creadorId, ...(nuevo === "en_revision" ? revisorIds : [])],
 			organizacionId,
 			actorId: event.meta?.usuarioId,
 			clave: this.clave(event, tareaId),

@@ -4,6 +4,8 @@ interface TareaEstadoCambiadoEventData {
 	tareaId: number;
 	/** Quien la creó: a quien se avisa del cambio. */
 	creadorId: number;
+	/** Quienes validan la revisión: se les avisa al pasar a `en_revision`. */
+	revisorIds: number[];
 	anterior: string;
 	nuevo: string;
 }
