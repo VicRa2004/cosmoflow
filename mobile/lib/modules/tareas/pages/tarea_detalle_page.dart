@@ -372,7 +372,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
             return (nombre: dto.nombre, avatarUrl: dto.avatarUrl);
           }
           final m = _miembros.where((r) => r.id == id).firstOrNull;
-          return (nombre: m?.nombre ?? 'Usuario #$id', avatarUrl: null);
+          return (nombre: m?.nombre ?? '…', avatarUrl: null);
         })
         .toList(growable: false);
     final tagsTarea = _tags
@@ -382,10 +382,11 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
     return ListView(
       padding: const EdgeInsets.only(top: 4, bottom: 48),
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: InsigniasUbicacionTarea(tarea: tarea, ubicacion: _ubicacion),
-        ),
+        if (tarea.isCompartida)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: InsigniasUbicacionTarea(tarea: tarea, ubicacion: _ubicacion),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Text(

@@ -62,7 +62,7 @@ class _DatosOrganizacion {
     required this.miembros,
   });
 
-  final OrganizacionDto organizacion;
+  final OrganizacionDto? organizacion;
   final List<EquipoDto> equipos;
   final List<ProyectoDto> proyectos;
   final List<MiembroDto> miembros;
@@ -78,27 +78,59 @@ class ContextoOrganizacionCache {
   final Map<int, Future<_DatosOrganizacion?>> _enVuelo =
       <int, Future<_DatosOrganizacion?>>{};
 
+  Future<T?> _intentar<T>(Future<T> Function() llamada) async {
+    try {
+      return await llamada();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<_DatosOrganizacion?> _cargar(int organizacionId) {
     final existente = _cache[organizacionId];
     if (existente != null) return Future<_DatosOrganizacion?>.value(existente);
     return _enVuelo.putIfAbsent(organizacionId, () async {
       try {
-        final res = await Future.wait<dynamic>(<Future<dynamic>>[
-          organizacionesApi.obtenerUna(organizacionId),
-          organizacionesApi.obtenerEquipos(organizacionId),
-          organizacionesApi.obtenerProyectos(organizacionId),
-          organizacionesApi.obtenerMiembros(organizacionId),
-        ]);
-        final datos = _DatosOrganizacion(
-          organizacion: res[0] as OrganizacionDto,
-          equipos: res[1] as List<EquipoDto>,
-          proyectos: res[2] as List<ProyectoDto>,
-          miembros: res[3] as List<MiembroDto>,
+        final orgFuture = _intentar(
+          () => organizacionesApi.obtenerUna(organizacionId),
         );
-        _cache[organizacionId] = datos;
+        final equiposFuture = _intentar(
+          () => organizacionesApi.obtenerEquipos(organizacionId),
+        );
+        final proyectosFuture = _intentar(
+          () => organizacionesApi.obtenerProyectos(organizacionId),
+        );
+        final miembrosFuture = _intentar(
+          () => organizacionesApi.obtenerMiembros(organizacionId),
+        );
+
+        final organizacion = await orgFuture;
+        final equipos = await equiposFuture;
+        final proyectos = await proyectosFuture;
+        final miembros = await miembrosFuture;
+
+        if (organizacion == null &&
+            equipos == null &&
+            proyectos == null &&
+            miembros == null) {
+          return null;
+        }
+
+        final datos = _DatosOrganizacion(
+          organizacion: organizacion,
+          equipos: equipos ?? const <EquipoDto>[],
+          proyectos: proyectos ?? const <ProyectoDto>[],
+          miembros: miembros ?? const <MiembroDto>[],
+        );
+        // Solo cacheamos si todo respondió bien; ante fallo parcial devolvemos
+        // lo disponible pero permitimos reintentar en la siguiente consulta.
+        if (organizacion != null &&
+            equipos != null &&
+            proyectos != null &&
+            miembros != null) {
+          _cache[organizacionId] = datos;
+        }
         return datos;
-      } catch (_) {
-        return null;
       } finally {
         _enVuelo.remove(organizacionId);
       }
@@ -113,7 +145,8 @@ class ContextoOrganizacionCache {
   }) async {
     if (organizacionId == null) return null;
     final datos = await _cargar(organizacionId);
-    if (datos == null) return null;
+    final organizacion = datos?.organizacion;
+    if (datos == null || organizacion == null) return null;
     final equipo = equipoId == null
         ? null
         : datos.equipos.where((e) => e.id == equipoId).firstOrNull;
@@ -122,7 +155,7 @@ class ContextoOrganizacionCache {
         : datos.proyectos.where((p) => p.id == proyectoId).firstOrNull;
     return UbicacionTarea(
       organizacionId: organizacionId,
-      organizacionNombre: datos.organizacion.nombre,
+      organizacionNombre: organizacion.nombre,
       equipoId: equipoId,
       equipoNombre: equipo?.nombre,
       proyectoId: proyectoId,
@@ -134,18 +167,22 @@ class ContextoOrganizacionCache {
   Future<Map<int, UbicacionTarea>> resolverParaTareas(
     List<TareaDto> tareas,
   ) async {
-    final orgIds = tareas
-        .map((t) => t.organizacionId)
-        .whereType<int>()
-        .toSet();
+    final orgIds = tareas.map((t) => t.organizacionId).whereType<int>().toSet();
     if (orgIds.isEmpty) return const <int, UbicacionTarea>{};
-    await Future.wait(orgIds.map(_cargar));
+    final cargados = <int, _DatosOrganizacion>{};
+    await Future.wait(
+      orgIds.map((orgId) async {
+        final datos = await _cargar(orgId);
+        if (datos != null) cargados[orgId] = datos;
+      }),
+    );
     final resultado = <int, UbicacionTarea>{};
     for (final tarea in tareas) {
       final orgId = tarea.organizacionId;
       if (orgId == null) continue;
-      final datos = _cache[orgId];
-      if (datos == null) continue;
+      final datos = cargados[orgId];
+      final organizacion = datos?.organizacion;
+      if (datos == null || organizacion == null) continue;
       final equipo = tarea.equipoId == null
           ? null
           : datos.equipos.where((e) => e.id == tarea.equipoId).firstOrNull;
@@ -154,7 +191,7 @@ class ContextoOrganizacionCache {
           : datos.proyectos.where((p) => p.id == tarea.proyectoId).firstOrNull;
       resultado[tarea.id] = UbicacionTarea(
         organizacionId: orgId,
-        organizacionNombre: datos.organizacion.nombre,
+        organizacionNombre: organizacion.nombre,
         equipoId: tarea.equipoId,
         equipoNombre: equipo?.nombre,
         proyectoId: tarea.proyectoId,

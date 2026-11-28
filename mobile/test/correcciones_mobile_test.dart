@@ -20,6 +20,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class _FakeBackendAdapter implements HttpClientAdapter {
+  _FakeBackendAdapter({this.fallarProyectos = false});
+
+  final bool fallarProyectos;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -88,6 +92,9 @@ class _FakeBackendAdapter implements HttpClientAdapter {
     }
     if (options.method == 'GET' &&
         options.path == '/organizaciones/10/proyectos') {
+      if (fallarProyectos) {
+        return ResponseBody.fromString('{"error":"Error interno"}', 500);
+      }
       return okJson(<Map<String, dynamic>>[
         <String, dynamic>{
           'id': 30,
@@ -122,6 +129,35 @@ class _FakeBackendAdapter implements HttpClientAdapter {
         'organizacionId': 10,
         'equipoId': 20,
         'responsableIds': <int>[1],
+        'tagIds': const <int>[],
+        'subtareas': const <Map<String, dynamic>>[],
+      });
+    }
+    if (options.method == 'GET' && options.path == '/tareas/100') {
+      return okJson(<String, dynamic>{
+        'id': 100,
+        'titulo': 'Comprar café',
+        'contenido': 'En grano',
+        'estado': 'pendiente',
+        'prioridad': 'media',
+        'organizacionId': null,
+        'equipoId': null,
+        'proyectoId': null,
+        'responsableIds': const <int>[],
+        'tagIds': const <int>[],
+        'subtareas': const <Map<String, dynamic>>[],
+      });
+    }
+    if (options.method == 'GET' && options.path == '/tareas/101') {
+      return okJson(<String, dynamic>{
+        'id': 101,
+        'titulo': 'Revisar alertas',
+        'contenido': '',
+        'estado': 'pendiente',
+        'prioridad': 'alta',
+        'organizacionId': 10,
+        'equipoId': 20,
+        'responsableIds': <int>[1, 999],
         'tagIds': const <int>[],
         'subtareas': const <Map<String, dynamic>>[],
       });
@@ -244,9 +280,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        _envolver(
-          TareaFila(tarea: tarea, ubicacion: ubicacion, onTap: () {}),
-        ),
+        _envolver(TareaFila(tarea: tarea, ubicacion: ubicacion, onTap: () {})),
       );
 
       expect(find.text('Acme Corp · Backend'), findsOneWidget);
@@ -299,6 +333,92 @@ void main() {
       // Responsable resuelto con nombre real y AvatarUsuario
       expect(find.text('Ana García'), findsOneWidget);
       expect(find.byType(AvatarUsuario), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'TareaDetallePage no muestra ubicación ni insignia «Personal» en tareas personales',
+    (tester) async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000/api'));
+      dio.httpClientAdapter = _FakeBackendAdapter();
+      final sesionStore = SesionStore()
+        ..entrarSinConexion(
+          const UsuarioSesion(
+            id: 1,
+            nombre: 'Ana García',
+            email: 'ana@acme.com',
+            emailVerificado: true,
+          ),
+        );
+      final apiClient = ApiClient(sesionStore: sesionStore, dio: dio);
+      final tareasApi = TareasApi(apiClient: apiClient);
+      final orgApi = OrganizacionesApi(apiClient: apiClient);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TemaApp.claro,
+          home: TareaDetallePage(
+            id: 100,
+            organizacionesApi: orgApi,
+            cargarComentarios: false,
+            acciones: AccionesTarea(
+              sesionStore: sesionStore,
+              tareasApi: tareasApi,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Comprar café'), findsOneWidget);
+      expect(find.text('Personal'), findsNothing);
+      expect(find.text('Ubicación'), findsNothing);
+      expect(find.text('Responsables'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'TareaDetallePage resuelve nombres ante fallo parcial y no expone IDs de responsables',
+    (tester) async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000/api'));
+      dio.httpClientAdapter = _FakeBackendAdapter(fallarProyectos: true);
+      final sesionStore = SesionStore()
+        ..entrarSinConexion(
+          const UsuarioSesion(
+            id: 1,
+            nombre: 'Ana García',
+            email: 'ana@acme.com',
+            emailVerificado: true,
+          ),
+        );
+      final apiClient = ApiClient(sesionStore: sesionStore, dio: dio);
+      final tareasApi = TareasApi(apiClient: apiClient);
+      final orgApi = OrganizacionesApi(apiClient: apiClient);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TemaApp.claro,
+          home: TareaDetallePage(
+            id: 101,
+            organizacionesApi: orgApi,
+            cargarComentarios: false,
+            acciones: AccionesTarea(
+              sesionStore: sesionStore,
+              tareasApi: tareasApi,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Acme Corp'), findsOneWidget);
+      expect(find.text('Equipo · Backend'), findsOneWidget);
+      expect(find.text('Acme Corp · Backend'), findsOneWidget);
+      expect(find.text('Ana García'), findsOneWidget);
+      expect(find.text('…'), findsWidgets);
+      expect(find.text('Usuario #999'), findsNothing);
     },
   );
 }
