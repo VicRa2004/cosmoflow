@@ -8,6 +8,7 @@ import {
 	Repeat,
 	Signal,
 	Tag,
+	UserCheck,
 	Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -88,6 +89,26 @@ function Responsables({
 	});
 }
 
+/** Quienes validan la revisión: el revisor elegido o, sin él, quien la asignó. */
+function Revisores({
+	tarea,
+}: {
+	tarea: TareaDto & { organizacionId: number };
+}) {
+	const { data: miembros = [] } = useMiembrosQuery(tarea.organizacionId);
+	const nombres = tarea.revisorIds.map(
+		(id) => miembros.find((m) => m.usuarioId === id)?.nombre ?? "…",
+	);
+	return (
+		<span>
+			{nombres.join(", ")}
+			{tarea.revisorId === null && (
+				<span className="text-tinta-tenue"> (quien la asignó)</span>
+			)}
+		</span>
+	);
+}
+
 /** Propiedades de una tarea en su página de lectura. */
 export function DetallesTarea({ tarea }: { tarea: TareaDto }) {
 	return (
@@ -137,6 +158,13 @@ export function DetallesTarea({ tarea }: { tarea: TareaDto }) {
 			{tarea.organizacionId !== null && tarea.responsableIds.length > 0 && (
 				<Propiedad icono={Users} etiqueta="Responsables" ancha>
 					<Responsables
+						tarea={{ ...tarea, organizacionId: tarea.organizacionId }}
+					/>
+				</Propiedad>
+			)}
+			{tarea.organizacionId !== null && tarea.equipoId !== null && (
+				<Propiedad icono={UserCheck} etiqueta="Revisor">
+					<Revisores
 						tarea={{ ...tarea, organizacionId: tarea.organizacionId }}
 					/>
 				</Propiedad>

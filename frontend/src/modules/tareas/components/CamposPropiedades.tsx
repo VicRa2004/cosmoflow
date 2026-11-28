@@ -25,14 +25,21 @@ interface CampoProps<T> {
 
 const iconoTenue = "size-4 shrink-0 text-tinta-tenue";
 
-export const CampoEstado = ({ valor, onChange }: CampoProps<EstadoTarea>) => (
+/** `conRevision`: tareas de equipo, las únicas que pasan por «En revisión». */
+export const CampoEstado = ({
+	valor,
+	onChange,
+	conRevision,
+}: CampoProps<EstadoTarea> & { conRevision: boolean }) => (
 	<Combobox
 		label="Estado"
-		opciones={estados.map((estado) => ({
-			id: estado,
-			etiqueta: ETIQUETAS_ESTADO[estado],
-			icono: <IconoEstado estado={estado} />,
-		}))}
+		opciones={estados
+			.filter((estado) => conRevision || estado !== "en_revision")
+			.map((estado) => ({
+				id: estado,
+				etiqueta: ETIQUETAS_ESTADO[estado],
+				icono: <IconoEstado estado={estado} />,
+			}))}
 		valor={valor}
 		onChange={onChange}
 	>

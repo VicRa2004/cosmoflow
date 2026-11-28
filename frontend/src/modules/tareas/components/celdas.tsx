@@ -2,6 +2,7 @@ import {
 	Circle,
 	CircleCheck,
 	CircleDot,
+	CircleEllipsis,
 	CircleX,
 	ListChecks,
 	Lock,
@@ -29,6 +30,7 @@ import { diaLocal } from "../utils/calendario";
 const VARIANTE_ESTADO: Record<EstadoTarea, BadgeProps["variant"]> = {
 	pendiente: "default",
 	en_progreso: "purple",
+	en_revision: "warning",
 	completada: "success",
 	cancelada: "warning",
 };
@@ -42,6 +44,7 @@ const VARIANTE_PRIORIDAD: Record<PrioridadTarea, BadgeProps["variant"]> = {
 const ICONO_ESTADO: Record<EstadoTarea, [LucideIcon, string]> = {
 	pendiente: [Circle, "text-tinta-tenue"],
 	en_progreso: [CircleDot, "text-indigo-400"],
+	en_revision: [CircleEllipsis, "text-sky-400"],
 	completada: [CircleCheck, "text-emerald-400"],
 	cancelada: [CircleX, "text-amber-400"],
 };
@@ -102,8 +105,7 @@ export function VencimientoTarea({ tarea }: { tarea: TareaDto }) {
 	const dia = tarea.fechaVencimiento;
 	if (!dia) return <span className="text-tinta-tenue">Sin fecha</span>;
 
-	const abierta =
-		tarea.estado === "pendiente" || tarea.estado === "en_progreso";
+	const abierta = tarea.estado !== "completada" && tarea.estado !== "cancelada";
 	const hoy = new Date();
 	const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
 

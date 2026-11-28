@@ -28,6 +28,7 @@ const dia = z.iso
 const ESTADOS = [
 	"pendiente",
 	"en_progreso",
+	"en_revision",
 	"completada",
 	"cancelada",
 ] as const;
@@ -70,6 +71,12 @@ const camposTarea = {
 		.max(50)
 		.optional()
 		.describe("Reemplaza los responsables; solo en tareas compartidas"),
+	revisorId: id
+		.nullable()
+		.optional()
+		.describe(
+			"Solo en tareas de equipo: miembro que aprueba o devuelve la revisión; null, quien la asignó",
+		),
 	dependeDeId: id
 		.nullable()
 		.optional()
@@ -302,7 +309,8 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
 		"completar_tarea",
 		{
-			description: "Marca una tarea como completada.",
+			description:
+				"Marca una tarea como completada. En las de equipo pasa a «en revisión» salvo que lo haga su revisor (revisorIds), que es quien la aprueba.",
 			inputSchema: { id: z.number().int().positive() },
 			annotations: { idempotentHint: true },
 		},

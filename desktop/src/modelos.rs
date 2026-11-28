@@ -26,14 +26,17 @@ pub struct Pagina<T> {
 pub enum EstadoTarea {
     Pendiente,
     EnProgreso,
+    /// Tareas de equipo: a la espera de que el revisor la apruebe o la devuelva.
+    EnRevision,
     Completada,
     Cancelada,
 }
 
 impl EstadoTarea {
-    pub const TODOS: [Self; 4] = [
+    pub const TODOS: [Self; 5] = [
         Self::Pendiente,
         Self::EnProgreso,
+        Self::EnRevision,
         Self::Completada,
         Self::Cancelada,
     ];
@@ -42,6 +45,7 @@ impl EstadoTarea {
         match self {
             Self::Pendiente => "pendiente",
             Self::EnProgreso => "en_progreso",
+            Self::EnRevision => "en_revision",
             Self::Completada => "completada",
             Self::Cancelada => "cancelada",
         }
@@ -51,13 +55,14 @@ impl EstadoTarea {
         match self {
             Self::Pendiente => "Pendiente",
             Self::EnProgreso => "En progreso",
+            Self::EnRevision => "En revisión",
             Self::Completada => "Completada",
             Self::Cancelada => "Cancelada",
         }
     }
 
     pub fn is_abierta(self) -> bool {
-        matches!(self, Self::Pendiente | Self::EnProgreso)
+        matches!(self, Self::Pendiente | Self::EnProgreso | Self::EnRevision)
     }
 }
 

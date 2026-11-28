@@ -25,6 +25,7 @@ export class CrearTareaUseCase {
 			proyectoId,
 			responsableIds,
 			subtareas,
+			estado,
 			...campos
 		} = dto;
 		const destino = destinoDe({ organizacionId, equipoId, proyectoId });
@@ -47,6 +48,8 @@ export class CrearTareaUseCase {
 				: undefined,
 		);
 		if (responsableIds) tarea.asignar(responsableIds, usuarioId);
+		// Ya con sus responsables: decide si completarla al crearla pasa por revisión.
+		tarea.actualizar({ estado: tarea.estadoPedidoPor(estado, usuarioId) });
 		tarea.mencionar(contexto?.miembroIds ?? []);
 		await validarTarea(this.tareaRepository, tarea, contexto);
 		// Tarea y evento en la misma transacción: con el outbox, o ambos o ninguno.

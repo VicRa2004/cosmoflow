@@ -20,6 +20,7 @@ const tareaPersonal = (id: number, tagIds: number[] = []) =>
 		dependeDeId: null,
 		recurrencia: null,
 		subtareas: [],
+		revisorId: null,
 	});
 
 describe("AccionLoteTareasUseCase y EliminarLoteTareasUseCase", () => {

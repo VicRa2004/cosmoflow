@@ -118,6 +118,7 @@ class ChipsEstadoPrioridadTarea extends StatelessWidget {
     final (colorEstado, fondoEstado) = switch (tarea.estado) {
       EstadoTarea.completada => (colores.emeraldExito, colores.emeraldSuave),
       EstadoTarea.enProgreso => (colores.indigoMarca, colores.indigoSuave),
+      EstadoTarea.enRevision => (colores.amberAviso, colores.amberSuave),
       EstadoTarea.cancelada => (colores.tintaTenue, colores.elevada),
       EstadoTarea.pendiente => (colores.amberAviso, colores.amberSuave),
     };
