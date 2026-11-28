@@ -3,8 +3,9 @@ import {
 	type McpServer,
 	ResourceTemplate,
 } from "@modelcontextprotocol/server";
-import { MIME_VISTA, uriVista, type Vista, vistaHtml } from "./vistas";
 import { z } from "zod";
+import { env } from "@/core/config/env";
+import { MIME_VISTA, uriVista, VISTAS, type Vista, vistaHtml } from "./vistas";
 
 export type Api = (
 	metodo: "GET" | "POST" | "PUT" | "DELETE",
@@ -745,17 +746,79 @@ const conVista = (vista: Vista) => ({
 	"ui/resourceUri": uriVista(vista),
 });
 
+type Registro = Record<string, unknown>;
+type ConNombre = { id: number; nombre: string };
+type Miembro = { usuarioId: number; nombre: string };
+
+/** Las listas de la API llegan como array o como página (`{ datos }`). */
+function lista<T>(valor: unknown): T[] {
+	if (Array.isArray(valor)) return valor;
+	if (esObjeto(valor) && Array.isArray(valor.datos)) return valor.datos as T[];
+	return [];
+}
+
+/**
+ * La tarea o nota con lo que la vista enseña en claro: dónde está, quiénes son sus
+ * responsables, sus tags y su enlace en la web. Lo accesorio que falle se omite.
+ */
+async function conDetalles(api: Api, recurso: "tareas" | "notas", id: number) {
+	const item = (await api("GET", `/api/${recurso}/${id}`)) as Registro;
+	const org = item.organizacionId as number | null;
+	const leer = (ruta: string | false) =>
+		ruta ? api("GET", ruta).catch(() => null) : Promise.resolve(null);
+	const base = `/api/organizaciones/${org}`;
+	const [organizacion, equipos, proyectos, miembros, tags] = await Promise.all([
+		leer(org !== null && base),
+		leer(org !== null && !!item.equipoId && `${base}/equipos`),
+		leer(org !== null && !!item.proyectoId && `${base}/proyectos`),
+		leer(org !== null && recurso === "tareas" && `${base}/miembros`),
+		leer(
+			(item.tagIds as number[]).length > 0 &&
+				`${org === null ? "/api" : base}/tags?limite=100`,
+		),
+	]);
+	const nombre = (valores: unknown, buscado: unknown) =>
+		lista<ConNombre>(valores).find((v) => v.id === buscado)?.nombre;
+	const persona = (usuarioId: number) =>
+		lista<Miembro>(miembros).find((m) => m.usuarioId === usuarioId)?.nombre ??
+		`#${usuarioId}`;
+	const asignadoPor = (item.asignadoPor ?? {}) as Record<string, number>;
+	const lugar =
+		org === null
+			? ["Personal"]
+			: [
+					(esObjeto(organizacion) && String(organizacion.nombre)) ||
+						"Organización",
+					nombre(equipos, item.equipoId),
+					nombre(proyectos, item.proyectoId),
+				].filter(Boolean);
+	return {
+		...item,
+		detalles: {
+			lugar,
+			responsables: ((item.responsableIds ?? []) as number[]).map((r) => ({
+				nombre: persona(r),
+				asignadoPor: asignadoPor[r] ? persona(asignadoPor[r]) : undefined,
+			})),
+			tags: lista<ConNombre>(tags)
+				.filter((t) => (item.tagIds as number[]).includes(t.id))
+				.map((t) => t.nombre),
+			url: `${env.APP_URL}/${recurso}/${id}`,
+		},
+	};
+}
+
 /**
  * MCP Apps: tools que el cliente pinta con una vista interactiva. Sin soporte de la
  * extensión devuelven el JSON como cualquier otra, así que se registran siempre.
  */
 function registrarVistas(servidor: McpServer, api: Api): void {
-	for (const vista of ["tarea", "tablero"] as const) {
+	for (const vista of VISTAS) {
 		servidor.registerResource(
 			`vista_${vista}`,
 			uriVista(vista),
 			{
-				title: vista === "tarea" ? "Vista de tarea" : "Tablero",
+				title: `Vista de ${vista}`,
 				mimeType: MIME_VISTA,
 				_meta: { ui: { prefersBorder: true } },
 			},
@@ -773,35 +836,44 @@ function registrarVistas(servidor: McpServer, api: Api): void {
 	}
 
 	servidor.registerTool(
+		"mostrar_pendientes",
+		{
+			description:
+				"Muestra al usuario sus tareas pendientes y en progreso como lista interactiva (de 10 en 10, por vencimiento): puede completarlas, paginar y abrir el detalle de cada una. Si el cliente no admite vistas, devuelve la página. Para solo leerlas usa listar_pendientes.",
+			inputSchema: { pagina: paginacion.pagina },
+			annotations: { readOnlyHint: true },
+			_meta: conVista("pendientes"),
+		},
+		({ pagina }) =>
+			resultado(() =>
+				api(
+					"GET",
+					`/api/tareas/pendientes?${consulta({ pagina, limite: 10 })}`,
+				),
+			),
+	);
+
+	servidor.registerTool(
 		"mostrar_tarea",
 		{
 			description:
-				"Muestra una tarea al usuario como tarjeta interactiva (estado y checklist) si el cliente admite vistas; si no, devuelve sus datos. Para solo leerla usa obtener_tarea.",
+				"Muestra una tarea al usuario como ficha interactiva: dónde está, responsables, fechas, tags, descripción y checklist (puede cambiar el estado y marcar subtareas). Si el cliente no admite vistas, devuelve sus datos con esos detalles. Para solo leerla usa obtener_tarea.",
 			inputSchema: { id },
 			annotations: { readOnlyHint: true },
 			_meta: conVista("tarea"),
 		},
-		({ id }) => resultado(() => api("GET", `/api/tareas/${id}`)),
+		({ id }) => resultado(() => conDetalles(api, "tareas", id)),
 	);
 
 	servidor.registerTool(
-		"mostrar_tablero",
+		"mostrar_nota",
 		{
 			description:
-				"Muestra al usuario el tablero kanban (pendiente, en progreso, completada) de un proyecto o de un equipo (exactamente uno); se pueden arrastrar tareas entre columnas. Hasta 100 tareas.",
-			inputSchema: { proyectoId: id.optional(), equipoId: id.optional() },
+				"Muestra una nota al usuario como ficha: dónde está, tags, cuándo se creó y editó, y su contenido. Si el cliente no admite vistas, devuelve sus datos con esos detalles. Para solo leerla usa obtener_nota.",
+			inputSchema: { id },
 			annotations: { readOnlyHint: true },
-			_meta: conVista("tablero"),
+			_meta: conVista("nota"),
 		},
-		({ proyectoId, equipoId }) =>
-			resultado(async () => {
-				if ((proyectoId === undefined) === (equipoId === undefined)) {
-					throw new Error("Indica proyectoId o equipoId (solo uno)");
-				}
-				return api(
-					"GET",
-					`/api/tareas?${consulta({ proyectoId, equipoId, limite: 100 })}`,
-				);
-			}),
+		({ id }) => resultado(() => conDetalles(api, "notas", id)),
 	);
 }
