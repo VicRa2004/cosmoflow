@@ -35,6 +35,7 @@ vi.mock("@/modules/tags/components/SelectorTags", () => ({
 }));
 vi.mock("./CampoResponsables", () => ({
 	CampoResponsables: () => <div data-testid="campo-responsables-stub" />,
+	CampoRevisor: () => null,
 }));
 vi.mock("./MoverTareaDialog", () => ({
 	MoverTareaDialog: () => null,

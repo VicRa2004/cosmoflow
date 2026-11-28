@@ -529,11 +529,30 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		expect((await aprobada.json()).estado).toBe("completada");
 	});
 
-	it("fuera de un equipo se completa directo y no admite revisor", async () => {
+	it("en el proyecto, completar también pasa por revisión", async () => {
 		const tarea = await (
 			await post("/api/tareas", t.ana, {
 				titulo: "Del proyecto",
 				proyectoId: proyecto,
+				responsableIds: [id.caro],
+			})
+		).json();
+		expect(tarea.revisorIds).toEqual([id.ana]);
+		const enRevision = await put(`/api/tareas/${tarea.id}`, t.caro, {
+			estado: "completada",
+		});
+		expect((await enRevision.json()).estado).toBe("en_revision");
+		const aprobada = await put(`/api/tareas/${tarea.id}`, t.ana, {
+			estado: "completada",
+		});
+		expect((await aprobada.json()).estado).toBe("completada");
+	});
+
+	it("en la organización se completa directo y no admite revisor", async () => {
+		const tarea = await (
+			await post("/api/tareas", t.ana, {
+				titulo: "De la organización",
+				organizacionId: acme,
 				responsableIds: [id.caro],
 			})
 		).json();

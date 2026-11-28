@@ -26,7 +26,7 @@ export interface CamposTareaDto {
 	subtareas?: SubtareaInputDto[];
 	/** Solo en las compartidas (RN-44). */
 	responsableIds?: number[];
-	/** Solo en las de equipo: quien valida la revisión; `null`, quien la asignó. */
+	/** Solo en las de equipo o proyecto: quien valida la revisión; `null`, quien la asignó. */
 	revisorId?: number | null;
 }
 

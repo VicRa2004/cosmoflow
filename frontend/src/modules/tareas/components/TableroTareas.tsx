@@ -14,6 +14,7 @@ import {
 	type EstadoTarea,
 	type ObtenerTareasParams,
 	type TareaDto,
+	tieneRevision,
 } from "../api/tareasApi";
 import { useActualizarTareaMutation } from "../hooks/useTareasMutation";
 import { useTareasQuery } from "../hooks/useTareasQuery";
@@ -65,8 +66,7 @@ export function TableroTareas({
 		);
 	}
 
-	// «En revisión» solo existe en las tareas de equipo.
-	const conRevision = data.datos.some((t) => t.equipoId !== null);
+	const conRevision = data.datos.some(tieneRevision);
 	const columnas = ESTADOS.filter((e) => conRevision || e !== "en_revision");
 
 	return (
@@ -177,7 +177,7 @@ export function TableroTareas({
 										>
 											{ESTADOS.filter(
 												(valor) =>
-													tarea.equipoId !== null || valor !== "en_revision",
+													tieneRevision(tarea) || valor !== "en_revision",
 											).map((valor) => (
 												<option key={valor} value={valor}>
 													{ETIQUETAS_ESTADO[valor]}
