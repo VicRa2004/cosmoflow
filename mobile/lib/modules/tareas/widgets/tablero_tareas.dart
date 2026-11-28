@@ -70,9 +70,8 @@ class TableroTareas extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
               'Se muestran ${tareas.length} de $totalElementos tareas. Usa la búsqueda o la lista para ver el resto.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.colores.tintaTenue,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: context.colores.tintaTenue),
             ),
           ),
       ],
@@ -146,10 +145,7 @@ class _ColumnaKanban extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        estado.etiqueta,
-                        style: textTheme.titleSmall,
-                      ),
+                      child: Text(estado.etiqueta, style: textTheme.titleSmall),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -254,33 +250,36 @@ class _TarjetaKanban extends StatelessWidget {
       showDragHandle: true,
       useSafeArea: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                'Mover a columna',
-                style: Theme.of(ctx).textTheme.titleMedium,
-              ),
-            ),
-            for (final estado in EstadoTarea.values)
-              ListTile(
-                leading: Icon(
-                  estado == tarea.estado
-                      ? LucideIcons.circleCheck
-                      : LucideIcons.circle,
-                  size: 20,
-                  color: estado == tarea.estado
-                      ? colores.indigoMarca
-                      : colores.tintaTenue,
+        // Desplazable: con cinco estados no cabe en pantallas bajas.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  'Mover a columna',
+                  style: Theme.of(ctx).textTheme.titleMedium,
                 ),
-                title: Text(estado.etiqueta),
-                onTap: () => Navigator.of(ctx).pop(estado),
               ),
-            const SizedBox(height: 8),
-          ],
+              for (final estado in EstadoTarea.values)
+                ListTile(
+                  leading: Icon(
+                    estado == tarea.estado
+                        ? LucideIcons.circleCheck
+                        : LucideIcons.circle,
+                    size: 20,
+                    color: estado == tarea.estado
+                        ? colores.indigoMarca
+                        : colores.tintaTenue,
+                  ),
+                  title: Text(estado.etiqueta),
+                  onTap: () => Navigator.of(ctx).pop(estado),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
