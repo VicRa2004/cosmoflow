@@ -97,6 +97,70 @@ String? consultaMencionActiva(String textoAntesCursor) {
   return match?.group(1);
 }
 
+/// Detecta si el cursor en [cursor] está escribiendo una mención `@consulta`
+/// (paridad con `detectarConsultaMencion` en web).
+({int inicio, String consulta})? detectarConsultaMencionEnCursor(
+  String texto,
+  int cursor,
+) {
+  final pos = cursor.clamp(0, texto.length);
+  final antes = texto.substring(0, pos);
+  final match = RegExp(r'(?:^|[\s(\[{"\x27¿¡])@([^\n@]{0,40})$')
+      .firstMatch(antes);
+  if (match == null) return null;
+  final consulta = match.group(1) ?? '';
+  final inicio = pos - consulta.length - 1;
+  return (inicio: inicio, consulta: consulta);
+}
+
+final RegExp _regexMencionSerializada = RegExp(
+  r'\[@([^\]]+)\]\(mencion:(\d+)\)',
+);
+
+/// Convierte `[@Ana](mencion:5)` a texto limpio `@Ana` para editar sin mostrar
+/// sintaxis Markdown cruda, conservando el mapa nombre -> id.
+({String texto, Map<String, int> menciones}) deserializarMencionesParaEditor(
+  String contenido,
+) {
+  final menciones = <String, int>{};
+  final texto = contenido.replaceAllMapped(_regexMencionSerializada, (m) {
+    final nombre = m.group(1)!;
+    final id = int.parse(m.group(2)!);
+    menciones[nombre] = id;
+    return '@$nombre';
+  });
+  return (texto: texto, menciones: menciones);
+}
+
+/// Convierte `@Nombre` en el editor a `[@Nombre](mencion:ID)` para que el
+/// backend extraiga menciones y envíe notificaciones.
+String serializarMencionesDesdeEditor(
+  String texto, {
+  Map<String, int> mencionesSeleccionadas = const <String, int>{},
+  List<({int id, String nombre})> miembros =
+      const <({int id, String nombre})>[],
+}) {
+  final mapa = <String, int>{
+    for (final m in miembros) m.nombre: m.id,
+    ...mencionesSeleccionadas,
+  };
+  if (mapa.isEmpty) return texto;
+  final nombres = mapa.keys.where((n) => n.isNotEmpty).toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  if (nombres.isEmpty) return texto;
+
+  final alternancia = nombres.map(RegExp.escape).join('|');
+  final regex = RegExp(
+    '(^|[\\s(\\[{"\'¿¡])@($alternancia)(?=\$|[\\s.,;:!?\\])}"\'])',
+  );
+  return texto.replaceAllMapped(regex, (m) {
+    final prefijo = m.group(1) ?? '';
+    final nombre = m.group(2)!;
+    final id = mapa[nombre];
+    return id != null ? '$prefijo[@$nombre](mencion:$id)' : m.group(0)!;
+  });
+}
+
 /// Reemplaza `@consulta` al final de [texto] por el formato Markdown `[@Nombre](mencion:ID) `.
 String insertarMencionEnTexto(
   String texto, {

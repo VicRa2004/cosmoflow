@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../tareas/models/tarea_model.dart';
+import '../../tareas/widgets/tarea_form.dart';
 import '../api/organizaciones_api.dart';
 import '../models/organizacion_models.dart';
 
@@ -205,5 +206,23 @@ class ContextoOrganizacionCache {
   Future<List<MiembroDto>> obtenerMiembros(int organizacionId) async {
     final datos = await _cargar(organizacionId);
     return datos?.miembros ?? const <MiembroDto>[];
+  }
+
+  /// Devuelve los miembros elegibles para el destino de la tarea (RN-23):
+  /// equipo, proyecto o toda la organización si no hay grupo específico.
+  Future<List<ResponsableCandidato>> obtenerMencionables({
+    required int organizacionId,
+    int? equipoId,
+    int? proyectoId,
+  }) async {
+    final datos = await _cargar(organizacionId);
+    if (datos == null) return const <ResponsableCandidato>[];
+    return filtrarMiembrosDestino(
+      miembros: datos.miembros,
+      equipos: datos.equipos,
+      proyectos: datos.proyectos,
+      equipoId: equipoId,
+      proyectoId: proyectoId,
+    );
   }
 }
