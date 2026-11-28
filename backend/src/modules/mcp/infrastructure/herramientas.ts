@@ -75,7 +75,7 @@ const camposTarea = {
 		.nullable()
 		.optional()
 		.describe(
-			"Solo en tareas de equipo: miembro que aprueba o devuelve la revisión; null, quien la asignó",
+			"Solo en tareas de equipo o proyecto: miembro que aprueba o devuelve la revisión; null, quien la asignó",
 		),
 	dependeDeId: id
 		.nullable()
@@ -310,7 +310,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		"completar_tarea",
 		{
 			description:
-				"Marca una tarea como completada. En las de equipo pasa a «en revisión» salvo que lo haga su revisor (revisorIds), que es quien la aprueba.",
+				"Marca una tarea como completada. En las de equipo o proyecto pasa a «en revisión» salvo que lo haga su revisor (revisorIds), que es quien la aprueba.",
 			inputSchema: { id: z.number().int().positive() },
 			annotations: { idempotentHint: true },
 		},
