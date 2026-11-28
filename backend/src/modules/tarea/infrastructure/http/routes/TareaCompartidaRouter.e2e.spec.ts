@@ -495,6 +495,58 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		).toBe(400);
 	});
 
+	it("en el equipo, completar pasa por revisión y solo el revisor la resuelve", async () => {
+		const tarea = await (
+			await post("/api/tareas", t.beto, {
+				titulo: "Revisar el despliegue",
+				equipoId: equipo,
+				responsableIds: [id.caro],
+			})
+		).json();
+		const estado = async (token: string, cuerpo: object) =>
+			put(`/api/tareas/${tarea.id}`, token, cuerpo);
+
+		// Sin revisor, revisa quien la asignó (beto).
+		expect(tarea).toMatchObject({ revisorId: null, revisorIds: [id.beto] });
+		const enRevision = await estado(t.caro, { estado: "completada" });
+		expect((await enRevision.json()).estado).toBe("en_revision");
+		expect((await estado(t.caro, { estado: "completada" })).status).toBe(403);
+		const devuelta = await estado(t.beto, { estado: "en_progreso" });
+		expect((await devuelta.json()).estado).toBe("en_progreso");
+
+		// Revisor elegido: debe ser del equipo y sustituye a quien asignó.
+		expect((await estado(t.beto, { revisorId: 999_999 })).status).toBe(400);
+		expect((await estado(t.caro, { revisorId: id.ana })).status).toBe(403);
+		const conRevisor = await (
+			await estado(t.beto, { revisorId: id.ana })
+		).json();
+		expect(conRevisor).toMatchObject({
+			revisorId: id.ana,
+			revisorIds: [id.ana],
+		});
+		await estado(t.caro, { estado: "completada" });
+		const aprobada = await estado(t.ana, { estado: "completada" });
+		expect((await aprobada.json()).estado).toBe("completada");
+	});
+
+	it("fuera de un equipo se completa directo y no admite revisor", async () => {
+		const tarea = await (
+			await post("/api/tareas", t.ana, {
+				titulo: "Del proyecto",
+				proyectoId: proyecto,
+				responsableIds: [id.caro],
+			})
+		).json();
+		const completada = await put(`/api/tareas/${tarea.id}`, t.caro, {
+			estado: "completada",
+		});
+		expect((await completada.json()).estado).toBe("completada");
+		expect(
+			(await put(`/api/tareas/${tarea.id}`, t.ana, { revisorId: id.caro }))
+				.status,
+		).toBe(400);
+	});
+
 	it("salir de la organización lo quita como responsable (decisión 20)", async () => {
 		expect(
 			(

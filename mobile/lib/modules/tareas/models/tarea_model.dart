@@ -2,6 +2,7 @@
 enum EstadoTarea {
   pendiente('pendiente', 'Pendiente'),
   enProgreso('en_progreso', 'En progreso'),
+  enRevision('en_revision', 'En revisión'),
   completada('completada', 'Completada'),
   cancelada('cancelada', 'Cancelada');
 
@@ -10,7 +11,9 @@ enum EstadoTarea {
   final String etiqueta;
 
   bool get isAbierta =>
-      this == EstadoTarea.pendiente || this == EstadoTarea.enProgreso;
+      this == EstadoTarea.pendiente ||
+      this == EstadoTarea.enProgreso ||
+      this == EstadoTarea.enRevision;
 
   static EstadoTarea fromValorApi(String? valor) {
     for (final estado in EstadoTarea.values) {

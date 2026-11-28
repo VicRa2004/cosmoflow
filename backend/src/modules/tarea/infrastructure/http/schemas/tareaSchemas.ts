@@ -38,6 +38,8 @@ const campos = {
 	tagIds: z.array(z.number().int().positive()).max(50).optional(),
 	/** Solo en las compartidas (RN-44). */
 	responsableIds: z.array(z.number().int().positive()).max(50).optional(),
+	/** Solo en las de equipo: quien valida la revisión; `null`, quien la asignó. */
+	revisorId: z.number().int().positive().nullable().optional(),
 	/** Tarea principal del mismo sitio; `null` quita la dependencia. */
 	dependeDeId: z.number().int().positive().nullable().optional(),
 	/** Recurrencia (#57); `null` la desactiva. */
@@ -211,6 +213,10 @@ export const tareaDtoSchema = z
 		/** Responsable → quien lo asignó; sin entrada en las asignaciones antiguas. */
 		asignadoPor: z.record(z.string(), z.number().int()),
 		dependeDeId: z.number().int().nullable(),
+		/** Tareas de equipo: el revisor elegido; `null`, quien la asignó. */
+		revisorId: z.number().int().nullable(),
+		/** Quienes aprueban o devuelven la tarea en revisión. */
+		revisorIds: z.array(z.number().int()),
 		recurrencia: z.enum(RECURRENCIAS_TAREA).nullable(),
 		subtareas: z.array(
 			z.object({
@@ -238,6 +244,7 @@ export const estadisticasTareasDtoSchema = z
 		porEstado: z.object({
 			pendiente: conteo,
 			en_progreso: conteo,
+			en_revision: conteo,
 			completada: conteo,
 			cancelada: conteo,
 		}),

@@ -10,6 +10,7 @@ import type {
 export const ETIQUETAS_ESTADO: Record<EstadoTarea, string> = {
 	pendiente: "Pendiente",
 	en_progreso: "En progreso",
+	en_revision: "En revisión",
 	completada: "Completada",
 	cancelada: "Cancelada",
 };
@@ -90,6 +91,8 @@ export const tareaFormSchema = z
 		color: z.string().transform((v) => v || null),
 		tagIds: z.array(z.number()),
 		responsableIds: z.array(z.number()),
+		// "" = sin revisor: revisa quien la asignó.
+		revisorId: z.string().transform((v) => (v ? Number(v) : null)),
 		// "" = no depende de ninguna: `null` la quita.
 		dependeDeId: z.string().transform((v) => (v ? Number(v) : null)),
 		// "" = no se repite: `null` la quita.
@@ -141,6 +144,7 @@ export const tareaFormVacio = (): TareaFormValues => ({
 	color: "",
 	tagIds: [],
 	responsableIds: [],
+	revisorId: "",
 	dependeDeId: "",
 	recurrencia: "",
 	subtareas: [],
@@ -156,6 +160,7 @@ export const tareaAFormValues = (dto: TareaDto): TareaFormValues => ({
 	color: dto.color ?? "",
 	tagIds: dto.tagIds,
 	responsableIds: dto.responsableIds,
+	revisorId: dto.revisorId ? String(dto.revisorId) : "",
 	dependeDeId: dto.dependeDeId ? String(dto.dependeDeId) : "",
 	recurrencia: dto.recurrencia ?? "",
 	subtareas: dto.subtareas.map((s) => ({

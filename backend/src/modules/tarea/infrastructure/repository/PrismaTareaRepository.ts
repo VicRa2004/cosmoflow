@@ -37,7 +37,9 @@ type PrismaTareaRecord = Prisma.TareaGetPayload<{ include: typeof include }>;
 const aDia = (fecha: Date | null) => fecha?.toISOString().slice(0, 10) ?? null;
 const aFecha = (dia: string | null) => (dia ? new Date(dia) : null);
 
-const ABIERTAS = { in: ["pendiente" as const, "en_progreso" as const] };
+const ABIERTAS = {
+	in: ["pendiente" as const, "en_progreso" as const, "en_revision" as const],
+};
 
 /**
  * Las que asignó a otros y aún ve. Las asignaciones anteriores a guardar quién
@@ -98,6 +100,7 @@ export class PrismaTareaRepository implements TareaRepository {
 				tagIds: raw.tags.map((t) => t.tagId),
 				dependeDeId: raw.dependeDeId,
 				recurrencia: raw.recurrencia,
+				revisorId: raw.revisorId,
 				subtareas: raw.subtareas.map((s) => ({
 					id: s.id,
 					titulo: s.titulo,
@@ -135,6 +138,7 @@ export class PrismaTareaRepository implements TareaRepository {
 			fijada: datos.isFijada,
 			dependeDeId: datos.dependeDeId,
 			recurrencia: datos.recurrencia,
+			revisorId: datos.revisorId,
 		};
 	}
 
@@ -184,7 +188,7 @@ export class PrismaTareaRepository implements TareaRepository {
 					{ responsables: { some: { usuarioId } } },
 				],
 				deletedAt: null,
-				estado: { in: ["pendiente", "en_progreso"] },
+				estado: ABIERTAS,
 			},
 			ORDEN_POR_VENCIMIENTO,
 			pagina,

@@ -93,6 +93,7 @@ describe("ActualizarTareaUseCase", () => {
 				data: {
 					tareaId: 1,
 					creadorId: OTRO,
+					revisorIds: [USUARIO],
 					anterior: "pendiente",
 					nuevo: "completada",
 				},

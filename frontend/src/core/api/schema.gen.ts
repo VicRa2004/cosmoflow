@@ -4002,7 +4002,7 @@ export interface paths {
                     pagina?: string;
                     limite?: string;
                     busqueda?: string;
-                    estado?: "pendiente" | "en_progreso" | "completada" | "cancelada";
+                    estado?: "pendiente" | "en_progreso" | "en_revision" | "completada" | "cancelada";
                     fijada?: "true";
                     tagId?: string;
                     responsableId?: string;
@@ -4079,7 +4079,7 @@ export interface paths {
                         titulo: string;
                         contenido?: string;
                         /** @enum {string} */
-                        estado?: "pendiente" | "en_progreso" | "completada" | "cancelada";
+                        estado?: "pendiente" | "en_progreso" | "en_revision" | "completada" | "cancelada";
                         /** @enum {string} */
                         prioridad?: "baja" | "media" | "alta";
                         /**
@@ -4097,6 +4097,7 @@ export interface paths {
                         isFijada?: boolean;
                         tagIds?: number[];
                         responsableIds?: number[];
+                        revisorId?: number | null;
                         dependeDeId?: number | null;
                         /** @enum {string|null} */
                         recurrencia?: "diaria" | "semanal" | "mensual" | null;
@@ -4617,7 +4618,7 @@ export interface paths {
                         /** @enum {string} */
                         accion: "estado";
                         /** @enum {string} */
-                        estado: "pendiente" | "en_progreso" | "completada" | "cancelada";
+                        estado: "pendiente" | "en_progreso" | "en_revision" | "completada" | "cancelada";
                     } | {
                         ids: number[];
                         /** @enum {string} */
@@ -4842,7 +4843,7 @@ export interface paths {
                         titulo?: string;
                         contenido?: string;
                         /** @enum {string} */
-                        estado?: "pendiente" | "en_progreso" | "completada" | "cancelada";
+                        estado?: "pendiente" | "en_progreso" | "en_revision" | "completada" | "cancelada";
                         /** @enum {string} */
                         prioridad?: "baja" | "media" | "alta";
                         /**
@@ -4860,6 +4861,7 @@ export interface paths {
                         isFijada?: boolean;
                         tagIds?: number[];
                         responsableIds?: number[];
+                        revisorId?: number | null;
                         dependeDeId?: number | null;
                         /** @enum {string|null} */
                         recurrencia?: "diaria" | "semanal" | "mensual" | null;
@@ -11088,7 +11090,7 @@ export interface components {
             /** @example - [ ] Diapositivas */
             contenido: string;
             /** @enum {string} */
-            estado: "pendiente" | "en_progreso" | "completada" | "cancelada";
+            estado: "pendiente" | "en_progreso" | "en_revision" | "completada" | "cancelada";
             /** @enum {string} */
             prioridad: "baja" | "media" | "alta";
             /**
@@ -11113,6 +11115,8 @@ export interface components {
                 [key: string]: number;
             };
             dependeDeId: number | null;
+            revisorId: number | null;
+            revisorIds: number[];
             /** @enum {string|null} */
             recurrencia: "diaria" | "semanal" | "mensual" | null;
             subtareas: {
@@ -11130,6 +11134,8 @@ export interface components {
                 pendiente: number;
                 /** @example 3 */
                 en_progreso: number;
+                /** @example 3 */
+                en_revision: number;
                 /** @example 3 */
                 completada: number;
                 /** @example 3 */

@@ -1,6 +1,7 @@
 import { extraerMenciones } from "@/core/shared/domain/menciones";
 import { Entity } from "@/core/shared/domain/Entity";
 import { EntityId } from "@/core/shared/domain/EntityId";
+import { SinPermisoRevisionError } from "./error/SinPermisoRevisionError";
 import { TareaInvalidaError } from "./error/TareaInvalidaError";
 import { ResponsablesAsignadosEvent } from "./event/ResponsablesAsignadosEvent";
 import {
@@ -15,6 +16,7 @@ import { TareaMencionadosEvent } from "./event/TareaMencionadosEvent";
 export const ESTADOS_TAREA = [
 	"pendiente",
 	"en_progreso",
+	"en_revision",
 	"completada",
 	"cancelada",
 ] as const;
@@ -53,6 +55,8 @@ export interface DatosTarea {
 	recurrencia: RecurrenciaTarea | null;
 	/** Checklist de subtareas en orden (#57). */
 	subtareas: SubtareaTarea[];
+	/** Tareas de equipo: quien valida la revisión; `null`, quien la asignó. */
+	revisorId: number | null;
 }
 
 /** Organización (sin equipo ni proyecto), equipo o proyecto de una tarea compartida. */
@@ -141,6 +145,7 @@ export class Tarea extends Entity {
 			dependeDeId: null,
 			recurrencia: null,
 			subtareas: [],
+			revisorId: null,
 			...sinIndefinidos(datos),
 			titulo: datos.titulo,
 		};
@@ -353,6 +358,37 @@ export class Tarea extends Entity {
 		);
 	}
 
+	/** Quienes aprueban o devuelven la revisión: el revisor o, sin él, quienes la asignaron (o su creador). */
+	getRevisorIds(): number[] {
+		if (this.datos.revisorId !== null) return [this.datos.revisorId];
+		const asignadores = [...new Set(Object.values(this.asignadoPor))];
+		return asignadores.length > 0 ? asignadores : [this.usuarioId];
+	}
+
+	/**
+	 * Estado que queda al pedir `pedido`: en las de equipo, completar pasa a revisión salvo
+	 * que lo haga un revisor, y solo un revisor saca una tarea de revisión.
+	 */
+	public estadoPedidoPor(
+		pedido: EstadoTarea | undefined,
+		usuarioId: number,
+	): EstadoTarea | undefined {
+		if (pedido === undefined || pedido === this.datos.estado) return pedido;
+		if (this.ubicacion.equipoId === null) {
+			if (pedido === "en_revision") {
+				throw new TareaInvalidaError(
+					"Solo las tareas de equipo pasan por revisión",
+				);
+			}
+			return pedido;
+		}
+		const esRevisor = this.getRevisorIds().includes(usuarioId);
+		if (this.datos.estado === "en_revision" && !esRevisor) {
+			throw new SinPermisoRevisionError();
+		}
+		return pedido === "completada" && !esRevisor ? "en_revision" : pedido;
+	}
+
 	/** `undefined` deja el campo como está; `null` vacía una fecha o el color. */
 	public actualizar(cambios: Partial<DatosTarea>): void {
 		const previos = this.datos;
@@ -385,6 +421,7 @@ export class Tarea extends Entity {
 				new TareaEstadoCambiadoEvent({
 					tareaId: this.getId(),
 					creadorId: this.usuarioId,
+					revisorIds: this.getRevisorIds(),
 					anterior,
 					nuevo: this.datos.estado,
 				}),

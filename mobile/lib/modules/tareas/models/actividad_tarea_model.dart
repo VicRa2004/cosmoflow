@@ -97,6 +97,7 @@ String _estadoCambiado(String actor, Map<String, dynamic> d) {
 String? _etiquetaEstado(String? valor) => switch (valor) {
   'pendiente' => 'Pendiente',
   'en_progreso' => 'En progreso',
+  'en_revision' => 'En revisión',
   'completada' => 'Completada',
   'cancelada' => 'Cancelada',
   _ => null,

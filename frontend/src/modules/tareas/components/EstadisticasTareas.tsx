@@ -13,6 +13,7 @@ import { PrioridadBadge } from "./celdas";
 const COLOR_ESTADO: Record<EstadoTarea, string> = {
 	pendiente: "bg-amber-400",
 	en_progreso: "bg-indigo-500",
+	en_revision: "bg-sky-500",
 	completada: "bg-emerald-500",
 	cancelada: "bg-borde-fuerte",
 };

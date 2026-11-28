@@ -8,6 +8,7 @@ import type { Context } from "hono";
 import { idDeTraza } from "@/core/shared/infrastructure/monitoreo";
 import { type Api, registrarHerramientas } from "../../herramientas";
 import { instrucciones } from "../../instrucciones";
+import { skills } from "../../skills";
 
 /** Despacha una petición contra la propia app, por ejemplo `app.request`. */
 type Despachar = (
@@ -35,6 +36,7 @@ export class McpController {
 			servidor,
 			this.api(requestInfo?.headers.get("Authorization") ?? "", traceparent),
 		);
+		skills.attach(servidor);
 		return servidor;
 	});
 

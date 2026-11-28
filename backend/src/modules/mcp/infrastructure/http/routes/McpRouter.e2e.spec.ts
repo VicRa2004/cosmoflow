@@ -579,7 +579,8 @@ describe("Conector MCP (e2e)", () => {
 				"listar_tareas_por_fechas",
 				"marcar_notificaciones_leidas",
 				"marcar_subtarea",
-				"mostrar_tablero",
+				"mostrar_nota",
+				"mostrar_pendientes",
 				"mostrar_tarea",
 				"mover_tarea",
 				"obtener_nota",
@@ -683,10 +684,13 @@ describe("Conector MCP (e2e)", () => {
 			expect(await datos(token, "obtener_tarea", { id: tarea.id })).toEqual(
 				asignada,
 			);
-			const tablero = await datos(token, "mostrar_tablero", {
-				proyectoId: proyecto.id,
+			const ficha = await datos(token, "mostrar_tarea", { id: tarea.id });
+			expect(ficha).toMatchObject(asignada);
+			expect(ficha.detalles).toMatchObject({
+				lugar: ["Granja", "Ganadero"],
+				responsables: [{ nombre: yo.nombre }],
+				url: expect.stringMatching(new RegExp(`/tareas/${tarea.id}$`)),
 			});
-			expect(tablero.datos).toEqual([asignada]);
 		});
 
 		it("debería comentar una tarea y leer sus comentarios", async () => {
@@ -880,11 +884,13 @@ describe("Conector MCP (e2e)", () => {
 			const vistas = Object.fromEntries(
 				tools.map((t) => [t.name, t._meta?.ui?.resourceUri]),
 			);
+			expect(vistas.mostrar_pendientes).toBe("ui://cosmoflow/pendientes");
 			expect(vistas.mostrar_tarea).toBe("ui://cosmoflow/tarea");
-			expect(vistas.mostrar_tablero).toBe("ui://cosmoflow/tablero");
+			expect(vistas.mostrar_nota).toBe("ui://cosmoflow/nota");
 			expect(vistas.obtener_tarea).toBeUndefined();
 
-			for (const uri of ["ui://cosmoflow/tarea", "ui://cosmoflow/tablero"]) {
+			for (const vista of ["pendientes", "tarea", "nota"]) {
+				const uri = `ui://cosmoflow/${vista}`;
 				const { contents } = await rpc(token, "resources/read", { uri });
 				expect(contents[0]?.mimeType).toBe("text/html;profile=mcp-app");
 				expect(contents[0]?.text).toStartWith("<!doctype html>");
@@ -893,23 +899,61 @@ describe("Conector MCP (e2e)", () => {
 			}
 		});
 
-		it("mostrar_tarea y mostrar_tablero deberían devolver los datos que pinta la vista", async () => {
+		it("las tools de vista deberían devolver los datos que pinta la vista", async () => {
+			const tag = await datos(token, "crear_tag", { nombre: "Ficha" });
 			const tarea = await datos(token, "crear_tarea", {
 				titulo: "Para la tarjeta",
 				subtareas: [{ titulo: "Paso" }],
+				tagIds: [tag.id],
 			});
+			const nota = await datos(token, "crear_nota", {
+				titulo: "Para la ficha",
+				contenido: "Hola",
+			});
+
 			expect(
 				await datos(token, "mostrar_tarea", { id: tarea.id }),
 			).toMatchObject({
 				id: tarea.id,
 				subtareas: [{ titulo: "Paso", completada: false }],
+				detalles: { lugar: ["Personal"], responsables: [], tags: ["Ficha"] },
 			});
-
-			for (const args of [{}, { proyectoId: 1, equipoId: 1 }]) {
-				expect(
-					(await herramienta(token, "mostrar_tablero", args)).isError,
-				).toBe(true);
+			expect(await datos(token, "mostrar_nota", { id: nota.id })).toMatchObject(
+				{
+					id: nota.id,
+					contenido: "Hola",
+					detalles: { lugar: ["Personal"], tags: [] },
+				},
+			);
+			// De 10 en 10, aunque haya más.
+			for (let i = 0; i < 10; i++) {
+				await datos(token, "crear_tarea", { titulo: `Relleno ${i}` });
 			}
+			const primera = await datos(token, "mostrar_pendientes");
+			expect(primera.datos).toHaveLength(10);
+			expect(primera.totalPaginas).toBeGreaterThan(1);
+			expect(
+				(await datos(token, "mostrar_pendientes", { pagina: 2 })).pagina,
+			).toBe(2);
+		});
+
+		it("debería servir las skills (SEP-2640)", async () => {
+			const descubierto = await rpc(token, "server/discover");
+			expect(JSON.stringify(descubierto)).toContain(
+				"io.modelcontextprotocol/skills",
+			);
+			const { skills } = (await rpc(token, "skills/list")) as unknown as {
+				skills: { frontmatter: { name: string }; uri: string }[];
+			};
+			expect(skills.map((s) => s.frontmatter.name).sort()).toEqual([
+				"planear-semana",
+				"resumen-del-dia",
+				"standup-equipo",
+				"trabajar-con-cosmoflow",
+			]);
+			const uri = "skill://cosmoflow/trabajar-con-cosmoflow/SKILL.md";
+			const { contents } = await rpc(token, "resources/read", { uri });
+			expect(contents[0]?.text).toContain("mostrar_pendientes");
 		});
 
 		it("debería ofrecer prompts y leer tareas y notas como recursos", async () => {

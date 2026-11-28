@@ -29,6 +29,16 @@ export async function validarTarea(
 			"Los responsables deben ser miembros del destino de la tarea",
 		);
 	}
+	const { revisorId } = tarea.getDatos();
+	if (
+		revisorId !== null &&
+		(tarea.getUbicacion().equipoId === null ||
+			!contexto?.miembroIds.includes(revisorId))
+	) {
+		throw new TareaInvalidaError(
+			"El revisor debe ser miembro del equipo de la tarea",
+		);
+	}
 	await validarDependencia(repo, tarea, antes);
 }
 
