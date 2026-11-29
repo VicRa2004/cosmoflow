@@ -24,7 +24,12 @@ const include = {
 		orderBy: { usuarioId: "asc" },
 	},
 	menciones: { select: { usuarioId: true } },
-	dependeDe: { select: { estado: true, deletedAt: true } },
+	// Las que están en la papelera conservan la fila pero no cuentan (#229).
+	dependencias: {
+		where: { dependeDe: { deletedAt: null } },
+		select: { dependeDe: { select: { id: true, titulo: true, estado: true } } },
+		orderBy: { dependeDeId: "asc" },
+	},
 	subtareas: {
 		select: { id: true, titulo: true, completada: true },
 		orderBy: [{ orden: "asc" }, { id: "asc" }],
@@ -98,7 +103,7 @@ export class PrismaTareaRepository implements TareaRepository {
 				color: raw.color,
 				isFijada: raw.fijada,
 				tagIds: raw.tags.map((t) => t.tagId),
-				dependeDeId: raw.dependeDeId,
+				dependeDeIds: raw.dependencias.map((d) => d.dependeDe.id),
 				recurrencia: raw.recurrencia,
 				revisorId: raw.revisorId,
 				subtareas: raw.subtareas.map((s) => ({
@@ -114,10 +119,7 @@ export class PrismaTareaRepository implements TareaRepository {
 			},
 			raw.responsables.map((r) => r.usuarioId),
 			raw.menciones.map((m) => m.usuarioId),
-			// Una principal borrada ya no bloquea.
-			!!raw.dependeDe &&
-				!raw.dependeDe.deletedAt &&
-				raw.dependeDe.estado !== "completada",
+			raw.dependencias.map((d) => d.dependeDe),
 			Object.fromEntries(
 				raw.responsables.flatMap((r) =>
 					r.asignadoPorId === null ? [] : [[r.usuarioId, r.asignadoPorId]],
@@ -136,7 +138,6 @@ export class PrismaTareaRepository implements TareaRepository {
 			fechaVencimiento: aFecha(datos.fechaVencimiento),
 			color: datos.color,
 			fijada: datos.isFijada,
-			dependeDeId: datos.dependeDeId,
 			recurrencia: datos.recurrencia,
 			revisorId: datos.revisorId,
 		};
@@ -354,6 +355,11 @@ export class PrismaTareaRepository implements TareaRepository {
 				...data.getUbicacion(),
 				...this.columnas(datos),
 				tags: { create: datos.tagIds.map((tagId) => ({ tagId })) },
+				dependencias: {
+					createMany: {
+						data: datos.dependeDeIds.map((dependeDeId) => ({ dependeDeId })),
+					},
+				},
 				responsables: {
 					createMany: {
 						data: this.responsables(data),
@@ -381,6 +387,15 @@ export class PrismaTareaRepository implements TareaRepository {
 
 	async actualizar(data: Tarea): Promise<Tarea> {
 		const datos = data.getDatos();
+		// Solo quita las vivas: las de la papelera vuelven al restaurarlas. Fuera del
+		// `update` porque el `deleteMany` anidado no admite filtrar por la relación.
+		await prisma.dependenciaTarea.deleteMany({
+			where: {
+				tareaId: data.getId(),
+				dependeDeId: { notIn: datos.dependeDeIds },
+				dependeDe: { deletedAt: null },
+			},
+		});
 		const registro = await prisma.tarea.update({
 			where: { id: data.getId() },
 			data: {
@@ -403,6 +418,12 @@ export class PrismaTareaRepository implements TareaRepository {
 					},
 				},
 				subtareas: this.sincronizarSubtareas(datos.subtareas),
+				dependencias: {
+					createMany: {
+						data: datos.dependeDeIds.map((dependeDeId) => ({ dependeDeId })),
+						skipDuplicates: true,
+					},
+				},
 			},
 			include,
 		});

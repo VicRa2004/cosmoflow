@@ -77,10 +77,13 @@ const camposTarea = {
 		.describe(
 			"Solo en tareas de equipo: miembro que aprueba o devuelve la revisión; null, quien la asignó",
 		),
-	dependeDeId: id
-		.nullable()
+	dependeDeIds: z
+		.array(id)
+		.max(50)
 		.optional()
-		.describe("Tarea del mismo sitio de la que depende; null la quita"),
+		.describe(
+			"Tareas del mismo sitio de las que depende (sin ciclos); reemplaza la lista, [] la vacía",
+		),
 	recurrencia: z
 		.enum(["diaria", "semanal", "mensual"])
 		.nullable()

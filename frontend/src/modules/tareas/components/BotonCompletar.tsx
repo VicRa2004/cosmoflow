@@ -4,6 +4,7 @@ import { usePermisos } from "@/core/auth/usePermisos";
 import { Button } from "@/core/components/ui/Button";
 import type { EstadoTarea, TareaDto } from "../api/tareasApi";
 import { useActualizarTareaMutation } from "../hooks/useTareasMutation";
+import { bloqueadaPor } from "./celdas";
 
 /**
  * Dice lo que hará: «Completar» si está abierta, «Reabrir» si está completada; nada si
@@ -59,13 +60,9 @@ export function BotonCompletar({ tarea }: { tarea: TareaDto }) {
 			variant="outline"
 			size="sm"
 			isLoading={actualizar.isPending}
-			// Hasta completar la tarea de la que depende (el backend también lo exige).
+			// Hasta resolver sus dependencias (el backend también lo exige).
 			disabled={tarea.bloqueada && !completada}
-			title={
-				tarea.bloqueada && !completada
-					? "Depende de una tarea sin completar"
-					: undefined
-			}
+			title={tarea.bloqueada && !completada ? bloqueadaPor(tarea) : undefined}
 			aria-label={`${completada ? "Reabrir" : "Completar"} «${tarea.titulo}»`}
 			onClick={() => cambiar(completada ? "pendiente" : "completada")}
 		>

@@ -16,6 +16,8 @@ export const TareaMapper = {
 			responsableIds: [...tarea.getResponsableIds()],
 			asignadoPor: { ...tarea.getAsignadoPor() },
 			revisorIds: tarea.getRevisorIds(),
+			dependeDeId: datos.dependeDeIds[0] ?? null,
+			dependencias: tarea.getDependencias().map((d) => ({ ...d })),
 			bloqueada: tarea.isBloqueada(),
 		};
 	},

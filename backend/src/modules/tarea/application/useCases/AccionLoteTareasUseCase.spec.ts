@@ -17,7 +17,7 @@ const tareaPersonal = (id: number, tagIds: number[] = []) =>
 		fechaVencimiento: null,
 		color: null,
 		tagIds,
-		dependeDeId: null,
+		dependeDeIds: [],
 		recurrencia: null,
 		subtareas: [],
 		revisorId: null,

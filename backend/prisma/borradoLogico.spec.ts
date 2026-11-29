@@ -10,6 +10,7 @@ const EXENTOS: Record<string, string> = {
 	RolPermiso: "relación",
 	UsuarioPermiso: "relación",
 	TareaTag: "relación",
+	DependenciaTarea: "relación",
 	NotaTag: "relación",
 	// Salir o ser expulsado borra la fila; quién lo hizo queda en auditoría.
 	MiembroOrganizacion: "relación",

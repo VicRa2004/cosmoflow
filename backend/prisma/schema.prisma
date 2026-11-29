@@ -381,8 +381,6 @@ model Tarea {
   fijada           Boolean           @default(false) @map("tar_fijada")
   /// Recurrencia (#57): al completarla se crea la siguiente con las fechas desplazadas
   recurrencia      RecurrenciaTarea? @map("tar_recurrencia")
-  /// Tarea principal: esta no se empieza ni se completa hasta que aquella esté completada
-  dependeDeId      Int?              @map("tar_fkdepende_de")
   /// Tareas de equipo: valida la tarea en revisión; sin él, quien la asignó
   revisorId        Int?              @map("tar_fkrevisor")
   createdAt        DateTime          @default(now()) @map("created_at")
@@ -406,8 +404,9 @@ model Tarea {
   menciones    TareaMencion[]
   comentarios  ComentarioTarea[]
   subtareas    Subtarea[]
-  dependeDe    Tarea?             @relation("DependenciaTarea", fields: [dependeDeId], references: [id], onDelete: SetNull)
-  dependientes Tarea[]            @relation("DependenciaTarea")
+  /// De las que depende (#229): no se empieza ni se completa hasta resolverlas todas
+  dependencias DependenciaTarea[] @relation("DependenciaDeTarea")
+  dependientes DependenciaTarea[] @relation("TareaBloqueante")
   revisor      Usuario?           @relation("RevisorTarea", fields: [revisorId], references: [id], onDelete: SetNull)
 
   /// Destino de la FK compuesta de `TareaResponsable`
@@ -423,6 +422,20 @@ model Tarea {
 }
 
 /// Subtarea o elemento de checklist dentro de una tarea (#57).
+/// #229: `tareaId` depende de `dependeDeId` (mismo sitio, sin ciclos). Si la bloqueante
+/// va a la papelera la fila se conserva y deja de contar; se borra con la tarea.
+model DependenciaTarea {
+  tareaId     Int @map("dta_fktarea")
+  dependeDeId Int @map("dta_fkdepende_de")
+
+  tarea     Tarea @relation("DependenciaDeTarea", fields: [tareaId], references: [id], onDelete: Cascade)
+  dependeDe Tarea @relation("TareaBloqueante", fields: [dependeDeId], references: [id], onDelete: Cascade)
+
+  @@id([tareaId, dependeDeId])
+  @@index([dependeDeId])
+  @@map("dependencia_tarea")
+}
+
 model Subtarea {
   id         Int     @id @default(autoincrement()) @map("sub_id")
   tareaId    Int     @map("sub_fktarea")

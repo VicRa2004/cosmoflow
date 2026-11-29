@@ -9,6 +9,20 @@ import type { ContextosTarea } from "../services/ContextosTarea";
 import { buscarTareaVisible } from "./buscarTareaVisible";
 import { validarTarea } from "./validarTarea";
 
+/**
+ * `dependeDeId` obsoleto (clientes antiguos): reenvían la primera que recibieron, así
+ * que solo se aplica si cambia; si no, las demás dependencias se perderían.
+ */
+function dependenciasCompatibles(
+	dependeDeId: number | null | undefined,
+	actuales: number[],
+): number[] | undefined {
+	if (dependeDeId === undefined || dependeDeId === (actuales[0] ?? null)) {
+		return undefined;
+	}
+	return dependeDeId === null ? [] : [dependeDeId];
+}
+
 /** Quien la ve la edita; cambiar responsables o revisor exige poder crear tareas ahí (RN-22). */
 export class ActualizarTareaUseCase {
 	constructor(
@@ -30,7 +44,14 @@ export class ActualizarTareaUseCase {
 			id,
 		);
 		const antes = tarea.getDatos();
-		const { responsableIds, subtareas, estado, ...campos } = dto;
+		const {
+			responsableIds,
+			subtareas,
+			estado,
+			dependeDeId,
+			dependeDeIds,
+			...campos
+		} = dto;
 		if (responsableIds !== undefined) {
 			if (contexto && !contexto.puedeCrear) throw new SinPermisoTareasError();
 			tarea.asignar(responsableIds, usuarioId);
@@ -47,6 +68,9 @@ export class ActualizarTareaUseCase {
 		tarea.actualizar({
 			...campos,
 			estado: tarea.estadoPedidoPor(estado, usuarioId),
+			dependeDeIds:
+				dependeDeIds ??
+				dependenciasCompatibles(dependeDeId, antes.dependeDeIds),
 			...(subtareas !== undefined && {
 				subtareas: subtareas.map((sub) => ({
 					id: sub.id,
