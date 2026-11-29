@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as DescargarRouteImport } from './routes/descargar'
+import { Route as EliminarCuentaRouteImport } from './routes/eliminar-cuenta'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacidadRouteImport } from './routes/privacidad'
 import { Route as RecuperarPasswordRouteImport } from './routes/recuperar-password'
 import { Route as RegistroRouteImport } from './routes/registro'
 import { Route as RestablecerPasswordRouteImport } from './routes/restablecer-password'
@@ -72,9 +74,19 @@ const DescargarRoute = DescargarRouteImport.update({
   path: '/descargar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EliminarCuentaRoute = EliminarCuentaRouteImport.update({
+  id: '/eliminar-cuenta',
+  path: '/eliminar-cuenta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadRoute = PrivacidadRouteImport.update({
+  id: '/privacidad',
+  path: '/privacidad',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecuperarPasswordRoute = RecuperarPasswordRouteImport.update({
@@ -325,7 +337,9 @@ const AuthenticatedOrganizacionesIdEquiposEquipoIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/descargar': typeof DescargarRoute
+  '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/login': typeof LoginRoute
+  '/privacidad': typeof PrivacidadRoute
   '/recuperar-password': typeof RecuperarPasswordRoute
   '/registro': typeof RegistroRoute
   '/restablecer-password': typeof RestablecerPasswordRoute
@@ -374,7 +388,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/descargar': typeof DescargarRoute
+  '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/login': typeof LoginRoute
+  '/privacidad': typeof PrivacidadRoute
   '/recuperar-password': typeof RecuperarPasswordRoute
   '/registro': typeof RegistroRoute
   '/restablecer-password': typeof RestablecerPasswordRoute
@@ -422,7 +438,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/descargar': typeof DescargarRoute
+  '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/login': typeof LoginRoute
+  '/privacidad': typeof PrivacidadRoute
   '/recuperar-password': typeof RecuperarPasswordRoute
   '/registro': typeof RegistroRoute
   '/restablecer-password': typeof RestablecerPasswordRoute
@@ -473,7 +491,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/descargar'
+    | '/eliminar-cuenta'
     | '/login'
+    | '/privacidad'
     | '/recuperar-password'
     | '/registro'
     | '/restablecer-password'
@@ -522,7 +542,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/descargar'
+    | '/eliminar-cuenta'
     | '/login'
+    | '/privacidad'
     | '/recuperar-password'
     | '/registro'
     | '/restablecer-password'
@@ -569,7 +591,9 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/descargar'
+    | '/eliminar-cuenta'
     | '/login'
+    | '/privacidad'
     | '/recuperar-password'
     | '/registro'
     | '/restablecer-password'
@@ -620,7 +644,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   DescargarRoute: typeof DescargarRoute
+  EliminarCuentaRoute: typeof EliminarCuentaRoute
   LoginRoute: typeof LoginRoute
+  PrivacidadRoute: typeof PrivacidadRoute
   RecuperarPasswordRoute: typeof RecuperarPasswordRoute
   RegistroRoute: typeof RegistroRoute
   RestablecerPasswordRoute: typeof RestablecerPasswordRoute
@@ -651,11 +677,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DescargarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/eliminar-cuenta': {
+      id: '/eliminar-cuenta'
+      path: '/eliminar-cuenta'
+      fullPath: '/eliminar-cuenta'
+      preLoaderRoute: typeof EliminarCuentaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidad': {
+      id: '/privacidad'
+      path: '/privacidad'
+      fullPath: '/privacidad'
+      preLoaderRoute: typeof PrivacidadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recuperar-password': {
@@ -1106,7 +1146,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   DescargarRoute: DescargarRoute,
+  EliminarCuentaRoute: EliminarCuentaRoute,
   LoginRoute: LoginRoute,
+  PrivacidadRoute: PrivacidadRoute,
   RecuperarPasswordRoute: RecuperarPasswordRoute,
   RegistroRoute: RegistroRoute,
   RestablecerPasswordRoute: RestablecerPasswordRoute,

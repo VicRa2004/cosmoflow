@@ -50,6 +50,10 @@ export function LoginPage({
 					<Link to="/descargar" className="hover:text-tinta hover:underline">
 						Apps para escritorio y Android
 					</Link>
+					{" · "}
+					<Link to="/privacidad" className="hover:text-tinta hover:underline">
+						Privacidad
+					</Link>
 				</p>
 			</div>
 		</AuthLayout>

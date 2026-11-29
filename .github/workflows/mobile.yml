@@ -2,6 +2,7 @@ name: APK Android
 
 # Al subir un tag vX.Y.Z compila el APK y lo publica en un Release de GitHub.
 # A mano (Actions → APK Android → Run workflow) deja el APK como artefacto del run.
+# En ambos casos deja también el .aab para Google Play (docs/google-play.md).
 on:
   push:
     tags: ["v*"]
@@ -57,10 +58,22 @@ jobs:
             --build-number=${{ github.run_number }} \
             --dart-define=APP_VERSION=${{ steps.version.outputs.version }}
           mv build/app/outputs/flutter-apk/app-release.apk cosmoflow-${{ steps.version.outputs.version }}.apk
+      # Play solo acepta App Bundle; versionCode = número de run, siempre creciente.
+      - name: Compilar App Bundle (Google Play)
+        run: |
+          flutter build appbundle --release \
+            --build-name=${{ steps.version.outputs.version }} \
+            --build-number=${{ github.run_number }} \
+            --dart-define=APP_VERSION=${{ steps.version.outputs.version }}
+          mv build/app/outputs/bundle/release/app-release.aab cosmoflow-${{ steps.version.outputs.version }}.aab
       - uses: actions/upload-artifact@v5
         with:
           name: cosmoflow-${{ steps.version.outputs.version }}-apk
           path: mobile/cosmoflow-*.apk
+      - uses: actions/upload-artifact@v5
+        with:
+          name: cosmoflow-${{ steps.version.outputs.version }}-aab
+          path: mobile/cosmoflow-*.aab
       - name: Release de GitHub
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
