@@ -66,7 +66,7 @@ export interface DatosTarea {
 	recurrencia: RecurrenciaTarea | null;
 	/** Checklist de subtareas en orden (#57). */
 	subtareas: SubtareaTarea[];
-	/** Tareas de equipo: quien valida la revisión; `null`, quien la asignó. */
+	/** Tareas de equipo o proyecto: quien valida la revisión; `null`, quien la asignó. */
 	revisorId: number | null;
 }
 
@@ -382,8 +382,15 @@ export class Tarea extends Entity {
 		return asignadores.length > 0 ? asignadores : [this.usuarioId];
 	}
 
+	/** Solo las de equipo o proyecto pasan por «En revisión». */
+	public tieneRevision(): boolean {
+		return (
+			this.ubicacion.equipoId !== null || this.ubicacion.proyectoId !== null
+		);
+	}
+
 	/**
-	 * Estado que queda al pedir `pedido`: en las de equipo, completar pasa a revisión salvo
+	 * Estado que queda al pedir `pedido`: en las de equipo o proyecto, completar pasa a revisión salvo
 	 * que lo haga un revisor, y solo un revisor saca una tarea de revisión.
 	 */
 	public estadoPedidoPor(
@@ -391,10 +398,10 @@ export class Tarea extends Entity {
 		usuarioId: number,
 	): EstadoTarea | undefined {
 		if (pedido === undefined || pedido === this.datos.estado) return pedido;
-		if (this.ubicacion.equipoId === null) {
+		if (!this.tieneRevision()) {
 			if (pedido === "en_revision") {
 				throw new TareaInvalidaError(
-					"Solo las tareas de equipo pasan por revisión",
+					"Solo las tareas de equipo o proyecto pasan por revisión",
 				);
 			}
 			return pedido;

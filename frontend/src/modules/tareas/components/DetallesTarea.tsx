@@ -19,7 +19,7 @@ import { Badge } from "@/core/components/ui/Badge";
 import { cn } from "@/core/utils/cn";
 import { useMiembrosQuery } from "@/modules/organizaciones/hooks/useMiembros";
 import { TagsBadges } from "@/modules/tags/components/TagsBadges";
-import type { TareaDto } from "../api/tareasApi";
+import { type TareaDto, tieneRevision } from "../api/tareasApi";
 import {
 	ETIQUETAS_ESTADO,
 	ETIQUETAS_PRIORIDAD,
@@ -161,7 +161,7 @@ export function DetallesTarea({ tarea }: { tarea: TareaDto }) {
 					/>
 				</Propiedad>
 			)}
-			{tarea.organizacionId !== null && tarea.equipoId !== null && (
+			{tarea.organizacionId !== null && tieneRevision(tarea) && (
 				<Propiedad icono={UserCheck} etiqueta="Revisor">
 					<Revisores
 						tarea={{ ...tarea, organizacionId: tarea.organizacionId }}

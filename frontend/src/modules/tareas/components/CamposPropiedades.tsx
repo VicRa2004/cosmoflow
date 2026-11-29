@@ -25,7 +25,7 @@ interface CampoProps<T> {
 
 const iconoTenue = "size-4 shrink-0 text-tinta-tenue";
 
-/** `conRevision`: tareas de equipo, las únicas que pasan por «En revisión». */
+/** `conRevision`: tareas de equipo o proyecto, las únicas que pasan por «En revisión». */
 export const CampoEstado = ({
 	valor,
 	onChange,

@@ -57,6 +57,12 @@ export const destinoDe = ({
 }): DestinoTarea =>
 	equipoId ? { equipoId } : proyectoId ? { proyectoId } : { organizacionId };
 
+/** Solo las de equipo o proyecto pasan por «En revisión» (igual que el backend). */
+export const tieneRevision = (t: {
+	equipoId?: number | null;
+	proyectoId?: number | null;
+}) => !!(t.equipoId || t.proyectoId);
+
 export const tareasApi = {
 	async obtenerTodos(params: ObtenerTareasParams = {}): Promise<TareasPagina> {
 		const response = await apiClient.get<TareasPagina>("/tareas", { params });

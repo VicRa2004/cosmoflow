@@ -32,11 +32,10 @@ export async function validarTarea(
 	const { revisorId } = tarea.getDatos();
 	if (
 		revisorId !== null &&
-		(tarea.getUbicacion().equipoId === null ||
-			!contexto?.miembroIds.includes(revisorId))
+		(!tarea.tieneRevision() || !contexto?.miembroIds.includes(revisorId))
 	) {
 		throw new TareaInvalidaError(
-			"El revisor debe ser miembro del equipo de la tarea",
+			"El revisor debe ser miembro del equipo o proyecto de la tarea",
 		);
 	}
 	await validarDependencias(repo, tarea, antes);
