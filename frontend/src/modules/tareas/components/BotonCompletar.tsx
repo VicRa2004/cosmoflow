@@ -8,6 +8,7 @@ import {
 	type TareaDto,
 } from "../api/tareasApi";
 import { useActualizarTareaMutation } from "../hooks/useTareasMutation";
+import { bloqueadaPor } from "./celdas";
 
 /**
  * Dice lo que hará: «Completar» si está abierta («Entregar» si en una de equipo o proyecto la manda
@@ -70,11 +71,11 @@ export function BotonCompletar({ tarea }: { tarea: TareaDto }) {
 			variant="outline"
 			size="sm"
 			isLoading={actualizar.isPending}
-			// Hasta completar la tarea de la que depende (el backend también lo exige).
+			// Hasta resolver sus dependencias (el backend también lo exige).
 			disabled={tarea.bloqueada && !completada}
 			title={
 				tarea.bloqueada && !completada
-					? "Depende de una tarea sin completar"
+					? bloqueadaPor(tarea)
 					: entrega
 						? "Enviar a revisión"
 						: undefined

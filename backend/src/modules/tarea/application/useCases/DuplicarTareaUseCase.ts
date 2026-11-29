@@ -65,7 +65,7 @@ export class DuplicarTareaUseCase {
 				color: datos.color,
 				isFijada: false,
 				tagIds: datos.tagIds,
-				dependeDeId: null,
+				dependeDeIds: [],
 				recurrencia: datos.recurrencia,
 				subtareas: datos.subtareas.map((sub) => ({
 					titulo: sub.titulo,

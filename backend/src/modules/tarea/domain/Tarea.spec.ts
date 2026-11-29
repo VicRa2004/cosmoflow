@@ -15,7 +15,7 @@ describe("Tarea", () => {
 			color: null,
 			isFijada: false,
 			tagIds: [],
-			dependeDeId: null,
+			dependeDeIds: [],
 			recurrencia: null,
 			subtareas: [],
 			revisorId: null,
@@ -31,7 +31,7 @@ describe("Tarea", () => {
 				{ organizacionId: 10, equipoId: 3, proyectoId: null },
 				[8],
 				[],
-				false,
+				[],
 				{ 8: 9 },
 			);
 
@@ -128,7 +128,7 @@ describe("Tarea", () => {
 			{ organizacionId: 10, equipoId: null, proyectoId: null },
 			[8, 9],
 			[],
-			false,
+			[],
 			{ 8: 7 },
 		);
 
@@ -210,7 +210,7 @@ describe("Tarea", () => {
 				prioridad: "alta",
 				fechaInicio: "2026-11-16",
 				fechaVencimiento: "2026-11-20",
-				dependeDeId: 3,
+				dependeDeIds: [3],
 				recurrencia: "semanal",
 				subtareas: [
 					{ titulo: "Reunir métricas", completada: true },
@@ -220,7 +220,7 @@ describe("Tarea", () => {
 			{ organizacionId: 1, equipoId: null, proyectoId: 2 },
 			[7, 8],
 			[],
-			false,
+			[],
 			{ 8: 7 },
 		);
 
@@ -232,7 +232,7 @@ describe("Tarea", () => {
 			prioridad: "alta",
 			fechaInicio: "2026-11-23",
 			fechaVencimiento: "2026-11-27",
-			dependeDeId: null,
+			dependeDeIds: [],
 			recurrencia: "semanal",
 			subtareas: [
 				{ titulo: "Reunir métricas", completada: false },
@@ -258,7 +258,7 @@ describe("Tarea", () => {
 				{ organizacionId: null, equipoId: null, proyectoId: null },
 				[],
 				[],
-				false,
+				[],
 				{},
 			);
 

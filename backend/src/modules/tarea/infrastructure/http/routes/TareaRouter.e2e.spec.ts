@@ -335,4 +335,77 @@ describe("Tareas personales (e2e)", () => {
 		expect(final[2]).toMatchObject({ titulo: "Cuatro", completada: false });
 		expect(await prisma.subtarea.count({ where: { id: dos.id } })).toBe(0);
 	});
+
+	it("varias dependencias: bloquean hasta resolverse, sin ciclos y con papelera (#229)", async () => {
+		const crear = async (titulo: string, extra: object = {}) =>
+			(await (await post(ana, "/api/tareas", { titulo, ...extra })).json())
+				.id as number;
+		const put = (id: number, body: unknown, token = ana) =>
+			api(`/api/tareas/${id}`, { method: "PUT", token, body });
+		const leer = async (id: number) =>
+			(await api(`/api/tareas/${id}`, { token: ana })).json();
+		const [a, b, c] = [
+			await crear("Dep A"),
+			await crear("Dep B"),
+			await crear("Dep C"),
+		];
+		const hija = await crear("Hija", { dependeDeIds: [a, b, c] });
+
+		expect(await leer(hija)).toMatchObject({
+			dependeDeIds: [a, b, c],
+			dependeDeId: a,
+			bloqueada: true,
+			dependencias: [
+				{ id: a, titulo: "Dep A", estado: "pendiente" },
+				{ id: b, titulo: "Dep B", estado: "pendiente" },
+				{ id: c, titulo: "Dep C", estado: "pendiente" },
+			],
+		});
+		expect((await put(hija, { estado: "en_progreso" })).status).toBe(400);
+
+		await put(a, { estado: "completada" });
+		await put(b, { estado: "cancelada" });
+		expect((await leer(hija)).bloqueada).toBe(true);
+		await put(c, { estado: "completada" });
+		expect((await leer(hija)).bloqueada).toBe(false);
+		// Reabrir una dependencia vuelve a bloquear.
+		await put(c, { estado: "pendiente" });
+		expect((await leer(hija)).bloqueada).toBe(true);
+
+		// Ciclo indirecto: c → hija → c.
+		const ciclo = await put(c, { dependeDeIds: [hija] });
+		expect(ciclo.status).toBe(400);
+		expect(JSON.stringify(await ciclo.json())).toContain(
+			"Dependencia circular",
+		);
+		// De otro usuario (otro sitio): rechazada.
+		const ajena = (
+			await (await post(beto, "/api/tareas", { titulo: "Ajena" })).json()
+		).id;
+		expect((await put(hija, { dependeDeIds: [ajena] })).status).toBe(400);
+
+		// En la papelera deja de contar y vuelve al restaurarla, aunque se edite entretanto.
+		await api(`/api/tareas/${c}`, { method: "DELETE", token: ana });
+		expect(await leer(hija)).toMatchObject({
+			dependeDeIds: [a, b],
+			bloqueada: false,
+		});
+		await put(hija, { titulo: "Hija editada", dependeDeIds: [a, b] });
+		await api(`/api/tareas/papelera/${c}/restaurar`, {
+			method: "POST",
+			token: ana,
+		});
+		expect(await leer(hija)).toMatchObject({
+			dependeDeIds: [a, b, c],
+			bloqueada: true,
+		});
+
+		// `dependeDeId` obsoleto: reenviar el mismo no pierde las demás; otro las sustituye.
+		await put(hija, { dependeDeId: a });
+		expect((await leer(hija)).dependeDeIds).toEqual([a, b, c]);
+		await put(hija, { dependeDeId: b });
+		expect((await leer(hija)).dependeDeIds).toEqual([b]);
+		await put(hija, { dependeDeId: null });
+		expect((await leer(hija)).dependeDeIds).toEqual([]);
+	});
 });

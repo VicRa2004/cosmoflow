@@ -40,8 +40,16 @@ const campos = {
 	responsableIds: z.array(z.number().int().positive()).max(50).optional(),
 	/** Solo en las de equipo o proyecto: quien valida la revisión; `null`, quien la asignó. */
 	revisorId: z.number().int().positive().nullable().optional(),
-	/** Tarea principal del mismo sitio; `null` quita la dependencia. */
-	dependeDeId: z.number().int().positive().nullable().optional(),
+	/** Tareas del mismo sitio de las que depende (#229); reemplaza el conjunto, `[]` lo vacía. */
+	dependeDeIds: z.array(z.number().int().positive()).max(50).optional(),
+	/** Obsoleto: usar `dependeDeIds`. Sin `dependeDeIds`, sustituye el conjunto por esta (si cambia). */
+	dependeDeId: z
+		.number()
+		.int()
+		.positive()
+		.nullable()
+		.optional()
+		.openapi({ deprecated: true }),
 	/** Recurrencia (#57); `null` la desactiva. */
 	recurrencia: z.enum(RECURRENCIAS_TAREA).nullable().optional(),
 	/** Checklist de subtareas en orden (#57). */
@@ -212,7 +220,17 @@ export const tareaDtoSchema = z
 		responsableIds: z.array(z.number().int()),
 		/** Responsable → quien lo asignó; sin entrada en las asignaciones antiguas. */
 		asignadoPor: z.record(z.string(), z.number().int()),
-		dependeDeId: z.number().int().nullable(),
+		/** Obsoleto: la primera de `dependeDeIds`. */
+		dependeDeId: z.number().int().nullable().openapi({ deprecated: true }),
+		dependeDeIds: z.array(z.number().int()),
+		/** Las de `dependeDeIds` con su título y estado. */
+		dependencias: z.array(
+			z.object({
+				id: z.number().int(),
+				titulo: z.string(),
+				estado: z.enum(ESTADOS_TAREA),
+			}),
+		),
 		/** Tareas de equipo o proyecto: el revisor elegido; `null`, quien la asignó. */
 		revisorId: z.number().int().nullable(),
 		/** Quienes aprueban o devuelven la tarea en revisión. */
@@ -225,6 +243,7 @@ export const tareaDtoSchema = z
 				completada: z.boolean(),
 			}),
 		),
+		/** Alguna dependencia sin completar ni cancelar: no se puede empezar ni completar. */
 		bloqueada: z.boolean(),
 	})
 	.openapi("TareaDto");

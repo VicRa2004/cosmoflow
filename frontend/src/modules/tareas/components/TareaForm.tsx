@@ -9,7 +9,7 @@ import { destinoDe, type TareaDto, tieneRevision } from "../api/tareasApi";
 import { CampoResponsables, CampoRevisor } from "./CampoResponsables";
 import {
 	AtajosFecha,
-	CampoDependeDe,
+	CampoDependencias,
 	CampoEstado,
 	CampoPrioridad,
 	CampoRecurrencia,
@@ -65,9 +65,9 @@ export function TareaForm({
 			? destinoDe({ organizacionId, equipoId, proyectoId })
 			: undefined;
 
-	// Candidatas a principal: las del mismo sitio (las personales sin destino).
+	// Candidatas a dependencia: las del mismo sitio (las personales sin destino).
 	const { data: delSitio } = useTareasQuery({ ...destino, limite: 100 });
-	const principales = (delSitio?.datos ?? []).filter(
+	const candidatas = (delSitio?.datos ?? []).filter(
 		(t) => t.id !== inicial?.id,
 	);
 
@@ -182,12 +182,13 @@ export function TareaForm({
 					</form.AppField>
 				</div>
 				<div className="grid gap-4 sm:grid-cols-2">
-					<form.AppField name="dependeDeId">
+					<form.AppField name="dependeDeIds">
 						{(campo) => (
-							<CampoDependeDe
+							<CampoDependencias
 								valor={campo.state.value}
 								onChange={campo.handleChange}
-								candidatas={principales}
+								candidatas={candidatas}
+								actuales={inicial?.dependencias ?? []}
 							/>
 						)}
 					</form.AppField>

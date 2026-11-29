@@ -1,4 +1,8 @@
-import type { DatosTarea, UbicacionTarea } from "../../domain/Tarea";
+import type {
+	DatosTarea,
+	DependenciaTarea,
+	UbicacionTarea,
+} from "../../domain/Tarea";
 
 export interface SubtareaDto {
 	id: number;
@@ -16,6 +20,10 @@ export interface TareaDto
 	asignadoPor: Record<number, number>;
 	/** Quienes aprueban o devuelven la tarea en revisión. */
 	revisorIds: number[];
-	/** Depende de una tarea aún sin completar: no se puede empezar ni completar. */
+	/** @deprecated la primera de `dependeDeIds`, para clientes antiguos. */
+	dependeDeId: number | null;
+	/** Las de `dependeDeIds` con su título y estado. */
+	dependencias: DependenciaTarea[];
+	/** Alguna dependencia sin completar ni cancelar: no se puede empezar ni completar. */
 	bloqueada: boolean;
 }

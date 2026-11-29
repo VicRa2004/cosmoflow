@@ -4098,6 +4098,8 @@ export interface paths {
                         tagIds?: number[];
                         responsableIds?: number[];
                         revisorId?: number | null;
+                        dependeDeIds?: number[];
+                        /** @deprecated */
                         dependeDeId?: number | null;
                         /** @enum {string|null} */
                         recurrencia?: "diaria" | "semanal" | "mensual" | null;
@@ -4862,6 +4864,8 @@ export interface paths {
                         tagIds?: number[];
                         responsableIds?: number[];
                         revisorId?: number | null;
+                        dependeDeIds?: number[];
+                        /** @deprecated */
                         dependeDeId?: number | null;
                         /** @enum {string|null} */
                         recurrencia?: "diaria" | "semanal" | "mensual" | null;
@@ -11114,7 +11118,15 @@ export interface components {
             asignadoPor: {
                 [key: string]: number;
             };
+            /** @deprecated */
             dependeDeId: number | null;
+            dependeDeIds: number[];
+            dependencias: {
+                id: number;
+                titulo: string;
+                /** @enum {string} */
+                estado: "pendiente" | "en_progreso" | "en_revision" | "completada" | "cancelada";
+            }[];
             revisorId: number | null;
             revisorIds: number[];
             /** @enum {string|null} */

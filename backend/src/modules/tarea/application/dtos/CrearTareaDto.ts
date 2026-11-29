@@ -21,6 +21,8 @@ export interface CamposTareaDto {
 	color?: string | null;
 	isFijada?: boolean;
 	tagIds?: number[];
+	dependeDeIds?: number[];
+	/** @deprecated usar `dependeDeIds`. */
 	dependeDeId?: number | null;
 	recurrencia?: RecurrenciaTarea | null;
 	subtareas?: SubtareaInputDto[];
