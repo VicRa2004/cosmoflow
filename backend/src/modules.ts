@@ -1,3 +1,4 @@
+import { tiempoRealModule } from "@/modules/tiempo-real/module";
 import type { AppModule } from "@/core/shared/infrastructure/di/AppModule";
 import { usuarioModule } from "@/core/usuario/module";
 import { authModule } from "@/modules/auth/module";
@@ -39,4 +40,5 @@ export const modules: AppModule[] = [
 	preferenciaModule,
 	mcpModule,
 	busquedaModule,
+	tiempoRealModule,
 ];
