@@ -510,6 +510,14 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		expect(tarea).toMatchObject({ revisorId: null, revisorIds: [id.beto] });
 		const enRevision = await estado(t.caro, { estado: "completada" });
 		expect((await enRevision.json()).estado).toBe("en_revision");
+		const porRevisar = async (token: string) =>
+			(
+				(await (
+					await api("/api/tareas?porRevisar=true", { token })
+				).json()) as { datos: { id: number }[] }
+			).datos.map((d) => d.id);
+		expect(await porRevisar(t.beto)).toContain(tarea.id);
+		expect(await porRevisar(t.caro)).not.toContain(tarea.id);
 		expect((await estado(t.caro, { estado: "completada" })).status).toBe(403);
 		const devuelta = await estado(t.beto, { estado: "en_progreso" });
 		expect((await devuelta.json()).estado).toBe("en_progreso");
@@ -525,7 +533,10 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 			revisorIds: [id.ana],
 		});
 		await estado(t.caro, { estado: "completada" });
+		expect(await porRevisar(t.ana)).toContain(tarea.id);
+		expect(await porRevisar(t.beto)).not.toContain(tarea.id);
 		const aprobada = await estado(t.ana, { estado: "completada" });
+		expect(await porRevisar(t.ana)).not.toContain(tarea.id);
 		expect((await aprobada.json()).estado).toBe("completada");
 	});
 

@@ -89,10 +89,11 @@ export function TareasPage({
 		proyectoId,
 		asignadas,
 		asignadasPorMi,
+		porRevisar,
 		vista,
 	} = contexto;
-	// Las asignadas (a mí o por mí) mezclan organizaciones.
-	const cruzadas = asignadas || asignadasPorMi;
+	// Las asignadas (a mí o por mí) y las por revisar mezclan organizaciones.
+	const cruzadas = asignadas || asignadasPorMi || porRevisar;
 	const enTablero = vista === "tablero";
 	const enContexto = organizacionId !== undefined;
 	const [pagina, setPagina] = useState(1);
@@ -148,10 +149,18 @@ export function TareasPage({
 			? { asignadas }
 			: asignadasPorMi
 				? { asignadasPorMi }
-				: enContexto && destinoDe({ organizacionId, equipoId, proyectoId })),
+				: porRevisar
+					? { porRevisar }
+					: enContexto && destinoDe({ organizacionId, equipoId, proyectoId })),
 	};
 	const { data, isLoading, error } = useTareasQuery(
-		{ ...filtros, pagina, limite: 10, estado: estado || undefined },
+		{
+			...filtros,
+			pagina,
+			limite: 10,
+			// «Por revisar» ya son solo las «En revisión».
+			estado: (!porRevisar && estado) || undefined,
+		},
 		!enTablero,
 	);
 
@@ -169,6 +178,8 @@ export function TareasPage({
 						"Tareas · Asignadas a mí"
 					) : asignadasPorMi ? (
 						"Tareas · Asignadas por mí"
+					) : porRevisar ? (
+						"Tareas · Por revisar"
 					) : (
 						"Tareas"
 					)
@@ -212,7 +223,7 @@ export function TareasPage({
 						}}
 					/>
 				</div>
-				<div className={enTablero ? "hidden" : "w-full sm:w-44"}>
+				<div className={enTablero || porRevisar ? "hidden" : "w-full sm:w-44"}>
 					<Select
 						aria-label="Filtrar por estado"
 						value={estado}
