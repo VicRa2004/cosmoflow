@@ -67,6 +67,31 @@ const asignadasPor = (usuarioId: number): Prisma.TareaWhereInput => ({
 	],
 });
 
+/**
+ * «En revisión» que le toca revisar, con la misma regla que `Tarea.getRevisorIds`:
+ * el revisor elegido; sin él, quien asignó a algún responsable; si nadie consta, quien la creó.
+ */
+const porRevisarDe = (usuarioId: number): Prisma.TareaWhereInput => ({
+	AND: [
+		{ estado: "en_revision" },
+		{
+			OR: [
+				{ revisorId: usuarioId },
+				{
+					revisorId: null,
+					responsables: { some: { asignadoPorId: usuarioId } },
+				},
+				{
+					revisorId: null,
+					usuarioId,
+					responsables: { none: { asignadoPorId: { not: null } } },
+				},
+			],
+		},
+		visiblePara(usuarioId),
+	],
+});
+
 /** Las personales son las suyas sin organización: las que movió ya no. */
 const dondeAmbito = (ambito: AmbitoTareas): Prisma.TareaWhereInput =>
 	"usuarioId" in ambito
@@ -75,9 +100,11 @@ const dondeAmbito = (ambito: AmbitoTareas): Prisma.TareaWhereInput =>
 			? { responsables: { some: { usuarioId: ambito.responsableId } } }
 			: "asignadorId" in ambito
 				? asignadasPor(ambito.asignadorId)
-				: "organizacionId" in ambito
-					? { ...ambito, equipoId: null, proyectoId: null }
-					: ambito;
+				: "revisorId" in ambito
+					? porRevisarDe(ambito.revisorId)
+					: "organizacionId" in ambito
+						? { ...ambito, equipoId: null, proyectoId: null }
+						: ambito;
 
 /** Fijadas primero, luego vencimiento más próximo (sin fecha al final) y, a igual fecha, prioridad (RN-43). */
 const ORDEN_POR_VENCIMIENTO: Prisma.TareaOrderByWithRelationInput[] = [

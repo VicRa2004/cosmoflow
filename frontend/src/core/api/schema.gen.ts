@@ -4011,6 +4011,7 @@ export interface paths {
                     proyectoId?: string;
                     asignadas?: "true";
                     asignadasPorMi?: "true";
+                    porRevisar?: "true";
                 };
                 header?: never;
                 path?: never;

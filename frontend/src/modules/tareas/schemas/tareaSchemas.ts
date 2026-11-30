@@ -64,11 +64,13 @@ export type NuevaTareaSearch = z.infer<typeof nuevaTareaSearch>;
 
 /**
  * Lista de `/tareas`: un contexto, `?asignadas=true` (en las que se es responsable)
- * o `?asignadasPorMi=true` (las que se asignaron a otros).
+ * `?asignadasPorMi=true` (las que se asignaron a otros) o `?porRevisar=true`
+ * (las «En revisión» que le toca revisar).
  */
 export const listaTareasSearch = contextoTareaSearch.extend({
 	asignadas: z.literal(true).optional().catch(undefined),
 	asignadasPorMi: z.literal(true).optional().catch(undefined),
+	porRevisar: z.literal(true).optional().catch(undefined),
 	/** Kanban por estado en lugar de la tabla. */
 	vista: z.literal("tablero").optional().catch(undefined),
 });

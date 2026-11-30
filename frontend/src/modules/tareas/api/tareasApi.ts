@@ -35,6 +35,8 @@ export interface ObtenerTareasParams {
 	asignadas?: boolean;
 	/** Las que se asignaron a otros, de cualquier contexto (sin destino). */
 	asignadasPorMi?: boolean;
+	/** Las «En revisión» que le toca revisar, de cualquier contexto (sin destino). */
+	porRevisar?: boolean;
 	equipoId?: number;
 	proyectoId?: number;
 }
