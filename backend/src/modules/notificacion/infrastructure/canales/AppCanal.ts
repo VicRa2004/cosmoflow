@@ -2,6 +2,7 @@ import type {
 	Aviso,
 	CanalNotificacion,
 	Destinatario,
+	ResultadoEnvioCanal,
 } from "../../domain/CanalNotificacion";
 import type { BandejaNotificacionRepository } from "../../domain/repository/BandejaNotificacionRepository";
 
@@ -11,8 +12,11 @@ export class AppCanal implements CanalNotificacion {
 
 	constructor(private readonly bandeja: BandejaNotificacionRepository) {}
 
-	async enviar(destinatario: Destinatario, aviso: Aviso): Promise<void> {
-		await this.bandeja.crear({
+	async enviar(
+		destinatario: Destinatario,
+		aviso: Aviso,
+	): Promise<ResultadoEnvioCanal> {
+		const notificacionId = await this.bandeja.crear({
 			usuarioId: destinatario.usuarioId,
 			asunto: aviso.asunto,
 			texto: aviso.texto,
@@ -22,5 +26,6 @@ export class AppCanal implements CanalNotificacion {
 			evento: aviso.evento ?? null,
 			actorId: aviso.actorId ?? null,
 		});
+		return { notificacionId };
 	}
 }

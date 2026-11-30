@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/api/api_client.dart';
 import '../models/bandeja_notificacion_models.dart';
 import '../models/notificacion_models.dart';
@@ -5,6 +7,14 @@ import '../models/notificacion_models.dart';
 /// Cliente de API para `/api/notificaciones/*`.
 class NotificacionesApi {
   const NotificacionesApi({required this.apiClient});
+
+  /// Emite una señal cuando una notificación cambia de estado fuera de la bandeja
+  /// (p. ej. al abrirla desde un push) para refrescar el contador de la campana.
+  static final ValueNotifier<int> cambiosExternos = ValueNotifier<int>(0);
+
+  static void notificarCambioExterno() {
+    cambiosExternos.value += 1;
+  }
 
   final ApiClient apiClient;
 

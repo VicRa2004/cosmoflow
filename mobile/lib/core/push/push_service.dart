@@ -68,6 +68,7 @@ class PushService {
   bool _registrado = false;
   void Function(String ruta)? _navegar;
   String? _rutaPendiente;
+  int? _notificacionIdPendiente;
   int _contadorNotificaciones = 0;
 
   StreamSubscription<String>? _subRefrescos;
@@ -86,6 +87,12 @@ class PushService {
     return null;
   }
 
+  /// Extrae el ID de la notificación en bandeja (`notificacionId`) del payload FCM.
+  static int? notificacionIdDesdeDatos(Map<String, dynamic> data) {
+    final id = int.tryParse(data['notificacionId']?.toString().trim() ?? '');
+    return (id != null && id > 0) ? id : null;
+  }
+
   /// Conecta el navegador (`go_router`) para abrir la ruta al tocar una notificación.
   void vincularNavegador(void Function(String ruta) navegar) {
     _navegar = navegar;
@@ -98,6 +105,9 @@ class PushService {
     sesion.addListener(_onCambioSesion);
     _onCambioSesion();
 
+    if (notificacionesLocales != null) {
+      notificacionesLocales!.vincularAlAbrirNotificacion(_marcarComoLeida);
+    }
     if (_mostrarNotificacionLocal == null) {
       if (notificacionesLocales != null) {
         unawaited(notificacionesLocales!.inicializar());
@@ -243,7 +253,10 @@ class PushService {
         mensaje.notification?.body ?? mensaje.data['cuerpo']?.toString() ?? '';
     if (titulo.trim().isEmpty && cuerpo.trim().isEmpty) return;
 
-    final payload = rutaDesdeDatos(mensaje.data);
+    final payload = NotificacionesLocales.codificarPayload(
+      ruta: rutaDesdeDatos(mensaje.data),
+      notificacionId: notificacionIdDesdeDatos(mensaje.data),
+    );
     if (_mostrarNotificacionLocal != null) {
       await _mostrarNotificacionLocal(
         titulo: titulo,
@@ -286,23 +299,55 @@ class PushService {
   }
 
   void _alAbrirMensaje(RemoteMessage mensaje) {
-    _manejarPayload(rutaDesdeDatos(mensaje.data));
+    _encolarAccion(
+      ruta: rutaDesdeDatos(mensaje.data),
+      notificacionId: notificacionIdDesdeDatos(mensaje.data),
+    );
   }
 
-  void _manejarPayload(String? ruta) {
-    if (ruta == null || ruta.isEmpty) return;
-    _rutaPendiente = ruta;
+  void _manejarPayload(String? payload) {
+    final (:ruta, :notificacionId) = NotificacionesLocales.decodificarPayload(
+      payload,
+    );
+    _encolarAccion(ruta: ruta, notificacionId: notificacionId);
+  }
+
+  void _encolarAccion({String? ruta, int? notificacionId}) {
+    final tieneRuta = ruta != null && ruta.isNotEmpty;
+    final tieneId = notificacionId != null && notificacionId > 0;
+    if (!tieneRuta && !tieneId) return;
+    if (tieneRuta) _rutaPendiente = ruta;
+    if (tieneId) _notificacionIdPendiente = notificacionId;
     _intentarNavegarPendiente();
   }
 
   void _intentarNavegarPendiente() {
-    final ruta = _rutaPendiente;
-    final navegar = _navegar;
-    if (ruta == null || navegar == null) return;
     final sesion = apiClient.sesionStore;
     if (!sesion.isAutenticado || sesion.restaurando) return;
-    _rutaPendiente = null;
-    navegar(ruta);
+    final notificacionId = _notificacionIdPendiente;
+    if (notificacionId != null) {
+      _notificacionIdPendiente = null;
+      _marcarComoLeida(notificacionId);
+    }
+    final ruta = _rutaPendiente;
+    final navegar = _navegar;
+    if (ruta != null && navegar != null) {
+      _rutaPendiente = null;
+      navegar(ruta);
+    }
+  }
+
+  void _marcarComoLeida(int notificacionId) {
+    unawaited(
+      _notificacionesApi
+          .marcarLeida(notificacionId)
+          .then((_) => NotificacionesApi.notificarCambioExterno())
+          .catchError((Object e) {
+            debugPrint(
+              'No se pudo marcar la notificación $notificacionId como leída: $e',
+            );
+          }),
+    );
   }
 
   void dispose() {

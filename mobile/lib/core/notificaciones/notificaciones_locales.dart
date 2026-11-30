@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_10y.dart' as tz_data;
@@ -16,6 +18,46 @@ class NotificacionesLocales {
     FlutterLocalNotificationsPlugin? plugin,
   }) : _pluginInyectado = plugin {
     sesionStore.addListener(_intentarNavegarPendiente);
+  }
+
+  /// Codifica ruta y opcionalmente `notificacionId` en el payload de una
+  /// notificación local. Si no hay `notificacionId`, conserva la ruta literal.
+  static String? codificarPayload({String? ruta, int? notificacionId}) {
+    final rutaLimpia = ruta?.trim();
+    final tieneRuta = rutaLimpia != null && rutaLimpia.isNotEmpty;
+    final tieneId = notificacionId != null && notificacionId > 0;
+    if (!tieneRuta && !tieneId) return null;
+    if (!tieneId) return rutaLimpia;
+    final mapa = <String, dynamic>{'notificacionId': notificacionId};
+    if (tieneRuta) mapa['ruta'] = rutaLimpia;
+    return jsonEncode(mapa);
+  }
+
+  /// Decodifica el payload de una notificación local (JSON o ruta literal).
+  static ({String? ruta, int? notificacionId}) decodificarPayload(
+    String? payload,
+  ) {
+    final limpio = payload?.trim();
+    if (limpio == null || limpio.isEmpty) {
+      return (ruta: null, notificacionId: null);
+    }
+    if (limpio.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(limpio);
+        if (decoded is Map<String, dynamic>) {
+          final rutaRaw = decoded['ruta']?.toString().trim();
+          final ruta = (rutaRaw == null || rutaRaw.isEmpty) ? null : rutaRaw;
+          final id = int.tryParse(
+            decoded['notificacionId']?.toString().trim() ?? '',
+          );
+          final notificacionId = (id != null && id > 0) ? id : null;
+          return (ruta: ruta, notificacionId: notificacionId);
+        }
+      } catch (_) {
+        // Si no es JSON válido, se trata como ruta literal.
+      }
+    }
+    return (ruta: limpio, notificacionId: null);
   }
 
   static const String _canalAvisosId = 'cosmoflow_avisos';
@@ -38,7 +80,9 @@ class NotificacionesLocales {
   bool _permisoSolicitado = false;
   int _contadorAvisos = 0;
   void Function(String ruta)? _navegar;
+  void Function(int notificacionId)? _alAbrirNotificacion;
   String? _rutaPendiente;
+  int? _notificacionIdPendiente;
 
   static void _asegurarZonas() {
     if (_zonasInicializadas) return;
@@ -51,6 +95,15 @@ class NotificacionesLocales {
     _navegar = navegar;
     _intentarNavegarPendiente();
   }
+
+  /// Registra un callback para marcar la notificación como leída al abrirla.
+  void vincularAlAbrirNotificacion(void Function(int notificacionId) callback) {
+    _alAbrirNotificacion = callback;
+    _intentarNavegarPendiente();
+  }
+
+  @visibleForTesting
+  void simularToquePayload(String? payload) => _manejarPayload(payload);
 
   /// Inicializa el plugin y los canales Android una sola vez.
   Future<bool> inicializar() async {
@@ -218,19 +271,28 @@ class NotificacionesLocales {
     return lista.map((r) => r.id).toList(growable: false);
   }
 
-  void _manejarPayload(String? ruta) {
-    if (ruta == null || ruta.isEmpty) return;
-    _rutaPendiente = ruta;
+  void _manejarPayload(String? payload) {
+    final (:ruta, :notificacionId) = decodificarPayload(payload);
+    if (ruta == null && notificacionId == null) return;
+    if (ruta != null) _rutaPendiente = ruta;
+    if (notificacionId != null) _notificacionIdPendiente = notificacionId;
     _intentarNavegarPendiente();
   }
 
   void _intentarNavegarPendiente() {
+    if (!sesionStore.isAutenticado || sesionStore.restaurando) return;
+    final notificacionId = _notificacionIdPendiente;
+    final alAbrir = _alAbrirNotificacion;
+    if (notificacionId != null && alAbrir != null) {
+      _notificacionIdPendiente = null;
+      alAbrir(notificacionId);
+    }
     final ruta = _rutaPendiente;
     final navegar = _navegar;
-    if (ruta == null || navegar == null) return;
-    if (!sesionStore.isAutenticado || sesionStore.restaurando) return;
-    _rutaPendiente = null;
-    navegar(ruta);
+    if (ruta != null && navegar != null) {
+      _rutaPendiente = null;
+      navegar(ruta);
+    }
   }
 
   void dispose() {
