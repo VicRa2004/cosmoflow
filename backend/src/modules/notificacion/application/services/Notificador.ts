@@ -46,6 +46,7 @@ export class Notificador {
 				await this.repo.preferencias(destinatario.usuarioId),
 				deOrganizacion,
 			);
+			let notificacionId: number | undefined;
 			for (const canal of this.canales) {
 				const activo = preferencias.some(
 					(p) => p.evento === evento && p.canal === canal.canal && p.activo,
@@ -54,7 +55,15 @@ export class Notificador {
 				const claveEnvio = `${clave}:${destinatario.usuarioId}:${canal.canal}`;
 				if (!(await this.repo.registrarEnvio(claveEnvio))) continue;
 				try {
-					await canal.enviar(destinatario, { ...aviso, evento, actorId });
+					const resultado = await canal.enviar(destinatario, {
+						...aviso,
+						evento,
+						actorId,
+						...(notificacionId !== undefined ? { notificacionId } : {}),
+					});
+					if (resultado?.notificacionId !== undefined) {
+						notificacionId = resultado.notificacionId;
+					}
 				} catch (error) {
 					await this.repo.anularEnvio(claveEnvio);
 					throw error;

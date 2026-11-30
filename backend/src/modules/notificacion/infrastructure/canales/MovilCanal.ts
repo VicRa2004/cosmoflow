@@ -27,6 +27,9 @@ export class MovilCanal implements CanalNotificacion {
 			datos.tipo = aviso.destino.tipo;
 			datos.id = String(aviso.destino.id);
 		}
+		if (aviso.notificacionId !== undefined) {
+			datos.notificacionId = String(aviso.notificacionId);
+		}
 
 		let entregados = 0;
 		let ultimoError: unknown = null;

@@ -49,7 +49,7 @@ export interface FiltrosBandeja {
 
 /** Bandeja de notificaciones dentro de la app (campana, #51). */
 export interface BandejaNotificacionRepository {
-	crear(entrada: CrearNotificacionApp): Promise<void>;
+	crear(entrada: CrearNotificacionApp): Promise<number>;
 	buscar(
 		usuarioId: number,
 		filtros: FiltrosBandeja,

@@ -97,4 +97,61 @@ describe("Notificador", () => {
 			"tarea.responsablesAsignados:1:fecha:2:correo",
 		);
 	});
+
+	it("propaga el notificacionId de app hacia movil por cada destinatario", async () => {
+		const CLARA = 3;
+		let secuencia = 100;
+		const repo = {
+			destinatarios: mock(async (ids: number[]) =>
+				ids.map((usuarioId) => ({
+					usuarioId,
+					email: `${usuarioId}@x.dev`,
+					nombre: "X",
+					telegramChatId: null,
+					pushTokens: [`tok-${usuarioId}`],
+				})),
+			),
+			preferencias: mock(async () => [
+				{
+					evento: "tareaAsignada" as const,
+					canal: "app" as const,
+					activo: true,
+				},
+				{
+					evento: "tareaAsignada" as const,
+					canal: "movil" as const,
+					activo: true,
+				},
+			]),
+			preferenciasOrganizacion: mock(async () => []),
+			registrarEnvio: mock(async () => true),
+			anularEnvio: mock(async () => {}),
+		};
+		const app = {
+			canal: "app" as const,
+			enviar: mock(async () => ({ notificacionId: ++secuencia })),
+		};
+		const movil = {
+			canal: "movil" as const,
+			enviar: mock(async () => {}),
+		};
+		const notificador = new Notificador(repo as never, [app, movil]);
+
+		await notificador.notificar({
+			evento: "tareaAsignada",
+			usuarioIds: [BETO, CLARA],
+			actorId: ANA,
+			organizacionId: 10,
+			clave: "tarea.responsablesAsignados:1:fecha",
+			aviso: { ...aviso, destino: { tipo: "tarea", id: 1 } },
+		});
+
+		expect(movil.enviar).toHaveBeenCalledTimes(2);
+		expect(movil.enviar.mock.calls[0]?.[1]).toMatchObject({
+			notificacionId: 101,
+		});
+		expect(movil.enviar.mock.calls[1]?.[1]).toMatchObject({
+			notificacionId: 102,
+		});
+	});
 });

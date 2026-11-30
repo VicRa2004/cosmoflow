@@ -27,7 +27,18 @@ class _BotonNotificacionesState extends State<BotonNotificaciones> {
   @override
   void initState() {
     super.initState();
-    if (widget.cargarAlIniciar) _refrescarContador();
+    if (widget.cargarAlIniciar) {
+      NotificacionesApi.cambiosExternos.addListener(_refrescarContador);
+      _refrescarContador();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.cargarAlIniciar) {
+      NotificacionesApi.cambiosExternos.removeListener(_refrescarContador);
+    }
+    super.dispose();
   }
 
   Future<void> _refrescarContador() async {
