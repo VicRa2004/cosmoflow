@@ -22,6 +22,8 @@ Sobre los testers: un tester que sale y vuelve a entrar reinicia sus 14 días. C
 - **API:** la build de release apunta a `https://cosmoflow.saasil.mx/api` (`lib/core/config/entorno.dart`).
 - **Firma:** `android/app/build.gradle.kts` firma con `android/key.properties` si existe. El CI lo crea a partir de los secrets `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD` (alias `cosmoflow`). Esa misma clave es la **clave de subida** para Play.
 - **Versiones:** `versionName` sale de `pnpm version:bump`. `versionCode` es el número de ejecución del workflow, que siempre crece, como exige Play.
+- **Símbolos nativos:** el `.aab` incluye la tabla de símbolos del código nativo (`ndk.debugSymbolLevel = "SYMBOL_TABLE"` en `build.gradle.kts`), así Play no avisa de que faltan y simboliza los fallos nativos en Android vitals.
+- **Login con Google:** va por el navegador y vuelve con `cosmoflow://login-callback`, así que no depende de la huella SHA de la clave de firma. Que Play firme con su propia clave (Play App Signing) no lo rompe. Firebase Cloud Messaging tampoco necesita la huella.
 - **CI:** el workflow `APK Android` (tag `vX.Y.Z` o lanzado a mano) deja el APK y además el artefacto `cosmoflow-X.Y.Z-aab` para subir a Play.
 
 ## Pasos en la consola (manuales)
@@ -40,6 +42,47 @@ Sobre los testers: un tester que sale y vuelve a entrar reinicia sus 14 días. C
 6. **Prueba interna:** subir el `.aab` del CI y añadir al equipo como testers.
 7. **Prueba cerrada:** lista de 12 testers o más (por correo o grupo de Google), que se suscriban desde el enlace de la prueba y mantengan la app instalada 14 días seguidos.
 8. **Producción:** pedir acceso desde el panel cuando se cumplan los 14 días, responder el cuestionario sobre la prueba y lanzar de forma escalonada (p. ej. 20 % → 100 %).
+
+### Textos de la ficha
+
+**Nombre:** Cosmoflow
+
+**Descripción corta** (máx. 80 caracteres):
+
+> Tareas, notas y proyectos de tu equipo, organizados en un solo lugar.
+
+**Descripción completa** (máx. 4000 caracteres):
+
+> Cosmoflow reúne tus tareas, tus notas y el trabajo de tu equipo en una sola app.
+>
+> **Tareas**
+> • Pendientes ordenados por vencimiento y prioridad, con subtareas, tags y colores.
+> • Tareas personales o de tu organización, equipo o proyecto, con responsables.
+> • Flujo de revisión: entrega una tarea y quien la revisa la aprueba o la devuelve.
+> • Dependencias entre tareas y tareas recurrentes (diarias, semanales o mensuales).
+> • Calendario con todo lo que vence.
+>
+> **Notas**
+> • Notas en Markdown con imágenes, organizadas en carpetas y con tags.
+> • Notas personales o compartidas con tu proyecto.
+>
+> **Trabajo en equipo**
+> • Organizaciones, equipos y proyectos con permisos por rol.
+> • Comentarios con menciones.
+> • Notificaciones push cuando te asignan una tarea, te mencionan o algo cambia.
+>
+> **Siempre a mano**
+> • Recordatorios en el dispositivo.
+> • Sigue creando tareas y notas sin conexión: se envían al recuperarla.
+> • La misma cuenta en la web, el escritorio y el móvil.
+>
+> Tus datos viajan cifrados y puedes eliminar tu cuenta cuando quieras desde la app.
+
+Antes de pegarlo, comprobar que cada función sigue en la app de esa versión.
+
+**Gráficos:**
+- Icono 512 × 512 px: `frontend/public/icono-512.png` (el mismo de la PWA).
+- Gráfico destacado 1024 × 500 px y capturas de teléfono: pendientes (hay que crearlos).
 
 ### Seguridad de los datos
 
