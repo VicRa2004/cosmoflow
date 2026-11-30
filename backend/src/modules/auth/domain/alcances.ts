@@ -7,6 +7,8 @@ export const ALCANCES = [
 	"tareas:escribir",
 	"notas:leer",
 	"notas:escribir",
+	"recordatorios:leer",
+	"recordatorios:escribir",
 	"notificaciones:leer",
 	"notificaciones:escribir",
 	"organizaciones:leer",
@@ -21,6 +23,7 @@ const AREAS: [RegExp, string][] = [
 	[/^\/api\/organizaciones\/\d+\/notificaciones(\/|$)/, "notificaciones"],
 	[/^\/api\/(tareas|plantillas|tags|calendario)(\/|$)/, "tareas"],
 	[/^\/api\/(notas|carpetas)(\/|$)/, "notas"],
+	[/^\/api\/recordatorios(\/|$)/, "recordatorios"],
 	[/^\/api\/notificaciones(\/|$)/, "notificaciones"],
 	[/^\/api\/(organizaciones|invitaciones)(\/|$)/, "organizaciones"],
 ];

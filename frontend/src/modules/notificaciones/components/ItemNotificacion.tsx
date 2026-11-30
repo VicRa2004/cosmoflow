@@ -1,4 +1,5 @@
 import {
+	AlarmClock,
 	AtSign,
 	Bell,
 	CalendarClock,
@@ -23,6 +24,7 @@ const ICONOS: Record<NonNullable<NotificacionApp["evento"]>, LucideIcon> = {
 	estadoCambiado: RefreshCw,
 	vencimiento: CalendarClock,
 	resumenDiario: CalendarDays,
+	recordatorio: AlarmClock,
 };
 
 const formatoRelativo = new Intl.RelativeTimeFormat("es", { numeric: "auto" });

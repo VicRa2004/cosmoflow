@@ -47,6 +47,7 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 		await prisma.tarea.deleteMany({ where: personal });
 		await prisma.nota.deleteMany({ where: personal });
 		await prisma.carpetaNota.deleteMany({ where: personal });
+		await prisma.recordatorio.deleteMany({ where: personal });
 		await prisma.adjunto.deleteMany({ where: personal });
 		await prisma.tag.deleteMany(delUsuario);
 		await prisma.plantillaTarea.deleteMany(delUsuario);
@@ -91,7 +92,7 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 	}
 
 	async exportar(usuarioId: number): Promise<DatosExportados> {
-		const [tareas, notas, carpetas] = await Promise.all([
+		const [tareas, notas, carpetas, recordatorios] = await Promise.all([
 			prisma.tarea.findMany({
 				where: { usuarioId, deletedAt: null },
 				orderBy: { id: "asc" },
@@ -132,7 +133,28 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 				where: { usuarioId, deletedAt: null },
 				select: { id: true, nombre: true, padreId: true },
 			}),
+			prisma.recordatorio.findMany({
+				where: { usuarioId, deletedAt: null },
+				orderBy: { id: "asc" },
+				select: {
+					id: true,
+					titulo: true,
+					descripcion: true,
+					estado: true,
+					zonaHoraria: true,
+					fechaInicio: true,
+					horaLocal: true,
+					tipoRepeticion: true,
+					intervalo: true,
+					diasSemana: true,
+					fechaFin: true,
+					maxRepeticiones: true,
+					organizacionId: true,
+					createdAt: true,
+					updatedAt: true,
+				},
+			}),
 		]);
-		return { tareas, notas, carpetas };
+		return { tareas, notas, carpetas, recordatorios };
 	}
 }

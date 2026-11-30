@@ -33,6 +33,16 @@ const ESTADOS = [
 	"cancelada",
 ] as const;
 
+// Copia de los de Recordatorio: el MCP no importa internos de otro módulo.
+const ESTADOS_RECORDATORIO = ["activo", "pausado", "terminado"] as const;
+const TIPOS_REPETICION = [
+	"una_vez",
+	"diaria",
+	"semanal",
+	"mensual",
+	"anual",
+] as const;
+
 const destino = {
 	organizacionId: id.optional(),
 	equipoId: id.optional(),
@@ -138,6 +148,7 @@ const consulta = (valores: Record<string, string | number | undefined>) => {
 /** Todo pasa por la API REST con el token del usuario: mismos permisos y validaciones, nunca más. */
 export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	registrarExtras(servidor, api);
+	registrarRecordatorios(servidor, api);
 	registrarPrompts(servidor);
 	registrarRecursos(servidor, api);
 	registrarVistas(servidor, api);
@@ -667,6 +678,126 @@ function registrarExtras(servidor: McpServer, api: Api): void {
 					cambios,
 				),
 			),
+	);
+}
+
+function registrarRecordatorios(servidor: McpServer, api: Api): void {
+	const camposRecordatorio = {
+		descripcion: z.string().max(5_000).optional(),
+		paraTodos: z
+			.boolean()
+			.optional()
+			.describe(
+				"Solo en organización: true avisa a todos los miembros; false usa destinatarioIds",
+			),
+		destinatarioIds: z
+			.array(id)
+			.max(200)
+			.optional()
+			.describe("Ids de miembros de listar_miembros cuando paraTodos=false"),
+		zonaHoraria: z
+			.string()
+			.min(1)
+			.max(64)
+			.optional()
+			.describe("Zona IANA, p. ej. America/Mexico_City"),
+		fechaInicio: z.iso.date().describe("AAAA-MM-DD"),
+		horaLocal: z
+			.string()
+			.regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+			.describe("HH:mm en 24h"),
+		tipoRepeticion: z.enum(TIPOS_REPETICION).optional(),
+		intervalo: z.number().int().min(1).max(365).optional(),
+		diasSemana: z
+			.array(z.number().int().min(1).max(7))
+			.max(7)
+			.optional()
+			.describe("1=lunes .. 7=domingo para tipoRepeticion=semanal"),
+		fechaFin: z.iso.date().nullable().optional(),
+		maxRepeticiones: z.number().int().min(1).max(10_000).nullable().optional(),
+	};
+
+	servidor.registerTool(
+		"listar_recordatorios",
+		{
+			description:
+				"Lista los recordatorios visibles para el usuario (personales y de organización), con filtros opcionales de ámbito, organización y estado.",
+			inputSchema: {
+				...paginacion,
+				ambito: z.enum(["personal", "organizacion"]).optional(),
+				organizacionId: id.optional(),
+				estado: z.enum(ESTADOS_RECORDATORIO).optional(),
+			},
+			annotations: { readOnlyHint: true },
+		},
+		(args) =>
+			resultado(() => api("GET", `/api/recordatorios?${consulta(args)}`)),
+	);
+
+	servidor.registerTool(
+		"crear_recordatorio",
+		{
+			description:
+				"Crea un recordatorio independiente (personal si no se pasa organizacionId, o de organización para toda la organización o miembros concretos).",
+			inputSchema: {
+				titulo: z.string().min(1).max(255),
+				organizacionId: id.nullable().optional(),
+				...camposRecordatorio,
+			},
+		},
+		(args) => resultado(() => api("POST", "/api/recordatorios", args)),
+	);
+
+	servidor.registerTool(
+		"actualizar_recordatorio",
+		{
+			description:
+				"Edita un recordatorio existente (en organización solo puede el creador o un administrador).",
+			inputSchema: {
+				id,
+				titulo: z.string().min(1).max(255).optional(),
+				...camposRecordatorio,
+				fechaInicio: camposRecordatorio.fechaInicio.optional(),
+				horaLocal: camposRecordatorio.horaLocal.optional(),
+			},
+			annotations: { idempotentHint: true },
+		},
+		({ id, ...cambios }) =>
+			resultado(() => api("PUT", `/api/recordatorios/${id}`, cambios)),
+	);
+
+	servidor.registerTool(
+		"pausar_recordatorio",
+		{
+			description:
+				"Pausa un recordatorio activo para que deje de enviar avisos hasta reactivarlo.",
+			inputSchema: { id },
+			annotations: { idempotentHint: true },
+		},
+		({ id }) => resultado(() => api("POST", `/api/recordatorios/${id}/pausar`)),
+	);
+
+	servidor.registerTool(
+		"activar_recordatorio",
+		{
+			description:
+				"Reactiva un recordatorio pausado o terminado (calcula su siguiente ocurrencia futura).",
+			inputSchema: { id },
+			annotations: { idempotentHint: true },
+		},
+		({ id }) =>
+			resultado(() => api("POST", `/api/recordatorios/${id}/activar`)),
+	);
+
+	servidor.registerTool(
+		"eliminar_recordatorio",
+		{
+			description:
+				"Envía un recordatorio a la papelera (en organización solo el creador o un administrador).",
+			inputSchema: { id },
+			annotations: { destructiveHint: true },
+		},
+		({ id }) => resultado(() => api("DELETE", `/api/recordatorios/${id}`)),
 	);
 }
 

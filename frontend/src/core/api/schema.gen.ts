@@ -9707,6 +9707,674 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recordatorios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar recordatorios visibles para el usuario */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: string;
+                    limite?: string;
+                    ambito?: "personal" | "organizacion";
+                    organizacionId?: string;
+                    estado?: "activo" | "pausado" | "terminado";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lista paginada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecordatorioDto"][];
+                            /** @example 1 */
+                            pagina: number;
+                            /** @example 1 */
+                            totalElementos: number;
+                            /** @example 1 */
+                            totalPaginas: number;
+                        };
+                    };
+                };
+                /** @description Parámetros inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Organización no encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Crear recordatorio personal o de organización */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrearRecordatorio"];
+                };
+            };
+            responses: {
+                /** @description Recordatorio creado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordatorioDto"];
+                    };
+                };
+                /** @description Validación fallida o destinatarios inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:crear) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Organización no encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recordatorios/papelera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Papelera de recordatorios */
+        get: {
+            parameters: {
+                query?: {
+                    pagina?: string;
+                    limite?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lista paginada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            datos: components["schemas"]["RecordatorioDto"][];
+                            /** @example 1 */
+                            pagina: number;
+                            /** @example 1 */
+                            totalElementos: number;
+                            /** @example 1 */
+                            totalPaginas: number;
+                        };
+                    };
+                };
+                /** @description Parámetros inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recordatorios/papelera/{id}/restaurar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restaurar un recordatorio de la papelera */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recordatorio restaurado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:eliminar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No está en la papelera */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recordatorios/papelera/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borrar definitivamente un recordatorio de la papelera */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recordatorio borrado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:eliminar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No está en la papelera */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recordatorios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener un recordatorio por ID */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recordatorio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordatorioDto"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Recordatorio no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Actualizar un recordatorio (solo creador o admin en org) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ActualizarRecordatorio"];
+                };
+            };
+            responses: {
+                /** @description Recordatorio actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordatorioDto"];
+                    };
+                };
+                /** @description Validación fallida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Recordatorio no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Enviar un recordatorio a la papelera */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recordatorio enviado a la papelera */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:eliminar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Recordatorio no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recordatorios/{id}/pausar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pausar un recordatorio activo */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recordatorio pausado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordatorioDto"];
+                    };
+                };
+                /** @description El recordatorio ya está terminado */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Recordatorio no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recordatorios/{id}/activar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivar un recordatorio pausado o terminado */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recordatorio activado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordatorioDto"];
+                    };
+                };
+                /** @description Sin ocurrencias futuras válidas */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere recordatorios:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Recordatorio no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notificaciones": {
         parameters: {
             query?: never;
@@ -10947,6 +11615,27 @@ export interface components {
                 nombre: string;
                 padreId: number | null;
             }[];
+            recordatorios: {
+                id: number;
+                titulo: string;
+                descripcion: string;
+                estado: string;
+                zonaHoraria: string;
+                /** Format: date-time */
+                fechaInicio: string;
+                horaLocal: string;
+                tipoRepeticion: string;
+                intervalo: number;
+                diasSemana: number[];
+                /** Format: date-time */
+                fechaFin: string | null;
+                maxRepeticiones: number | null;
+                organizacionId: number | null;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string | null;
+            }[];
         };
         TokenPersonalCreado: components["schemas"]["TokenPersonalDto"] & {
             /** @description Solo se devuelve aquí */
@@ -10972,10 +11661,10 @@ export interface components {
             /** @description Conexión OAuth (p. ej. Claude) en vez de un token a mano */
             esConexion: boolean;
             /** @description null = acceso completo */
-            alcances: ("tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir")[] | null;
+            alcances: ("tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "recordatorios:leer" | "recordatorios:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir")[] | null;
         };
         /** @enum {string} */
-        AlcanceToken: "tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir";
+        AlcanceToken: "tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "recordatorios:leer" | "recordatorios:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir";
         PermisoDto: {
             /** @example 1 */
             id: number;
@@ -11403,6 +12092,92 @@ export interface components {
         };
         /** @enum {string} */
         EstadoProyecto: "activo" | "en_pausa" | "terminado";
+        RecordatorioDto: {
+            /** @example 1 */
+            id: number;
+            /** @example 1 */
+            usuarioId: number;
+            /** @example Ana */
+            creadorNombre: string;
+            organizacionId: number | null;
+            organizacionNombre: string | null;
+            /** @example Pagar factura de internet */
+            titulo: string;
+            descripcion: string;
+            /** @enum {string} */
+            estado: "activo" | "pausado" | "terminado";
+            paraTodos: boolean;
+            destinatarioIds: number[];
+            destinatarios: {
+                id: number;
+                nombre: string;
+            }[];
+            /** @example America/Mexico_City */
+            zonaHoraria: string;
+            /** @example 2026-12-01 */
+            fechaInicio: string;
+            /** @example 09:00 */
+            horaLocal: string;
+            /** @enum {string} */
+            tipoRepeticion: "una_vez" | "diaria" | "semanal" | "mensual" | "anual";
+            intervalo: number;
+            diasSemana: number[];
+            fechaFin: string | null;
+            maxRepeticiones: number | null;
+            /** Format: date-time */
+            proximaOcurrencia: string | null;
+            /** Format: date-time */
+            ultimoEnvioEn: string | null;
+            ocurrenciasEnviadas: number;
+            puedeEditar: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        CrearRecordatorio: {
+            /** @example Pagar factura de internet */
+            titulo: string;
+            /** @example Revisar cargo automático en la cuenta */
+            descripcion?: string;
+            paraTodos?: boolean;
+            destinatarioIds?: number[];
+            /** @example America/Mexico_City */
+            zonaHoraria?: string;
+            /** @example 2026-12-01 */
+            fechaInicio: string;
+            /** @example 09:00 */
+            horaLocal: string;
+            /** @enum {string} */
+            tipoRepeticion?: "una_vez" | "diaria" | "semanal" | "mensual" | "anual";
+            intervalo?: number;
+            diasSemana?: number[];
+            /** @example 2026-12-01 */
+            fechaFin?: string | null;
+            maxRepeticiones?: number | null;
+            organizacionId?: number | null;
+        };
+        ActualizarRecordatorio: {
+            /** @example Pagar factura de internet */
+            titulo?: string;
+            /** @example Revisar cargo automático en la cuenta */
+            descripcion?: string;
+            paraTodos?: boolean;
+            destinatarioIds?: number[];
+            /** @example America/Mexico_City */
+            zonaHoraria?: string;
+            /** @example 2026-12-01 */
+            fechaInicio?: string;
+            /** @example 09:00 */
+            horaLocal?: string;
+            /** @enum {string} */
+            tipoRepeticion?: "una_vez" | "diaria" | "semanal" | "mensual" | "anual";
+            intervalo?: number;
+            diasSemana?: number[];
+            /** @example 2026-12-01 */
+            fechaFin?: string | null;
+            maxRepeticiones?: number | null;
+        };
         BandejaNotificaciones: {
             datos: components["schemas"]["NotificacionApp"][];
             /** @example 1 */
@@ -11424,10 +12199,10 @@ export interface components {
             /** @example https://app.cosmoflow.dev/tareas/42 */
             enlace: string;
             /** @enum {string|null} */
-            tipo: "tarea" | "nota" | null;
+            tipo: "tarea" | "nota" | "recordatorio" | null;
             recursoId: number | null;
             /** @enum {string|null} */
-            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario" | null;
+            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario" | "recordatorio" | null;
             actor: {
                 id: number;
                 /** @example Ana */
@@ -11459,7 +12234,7 @@ export interface components {
              * @example tareaAsignada
              * @enum {string}
              */
-            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario";
+            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario" | "recordatorio";
             /**
              * @example correo
              * @enum {string}
@@ -11584,6 +12359,9 @@ export type RespuestaInvitacionDto = components['schemas']['RespuestaInvitacionD
 export type EquipoDto = components['schemas']['EquipoDto'];
 export type ProyectoDto = components['schemas']['ProyectoDto'];
 export type EstadoProyecto = components['schemas']['EstadoProyecto'];
+export type RecordatorioDto = components['schemas']['RecordatorioDto'];
+export type CrearRecordatorio = components['schemas']['CrearRecordatorio'];
+export type ActualizarRecordatorio = components['schemas']['ActualizarRecordatorio'];
 export type BandejaNotificaciones = components['schemas']['BandejaNotificaciones'];
 export type NotificacionApp = components['schemas']['NotificacionApp'];
 export type PreferenciaNotificacionUsuario = components['schemas']['PreferenciaNotificacionUsuario'];

@@ -7,13 +7,16 @@ import {
 import { toast } from "sonner";
 import { getErrorMessage } from "@/core/api/client";
 import { notasKeys } from "@/modules/notas/hooks/useNotasQuery";
+import { recordatoriosKeys } from "@/modules/recordatorios/hooks/useRecordatorios";
 import { tareasKeys } from "@/modules/tareas/hooks/useTareasQuery";
 import { papeleraApi, type TipoPapelera } from "../api/papeleraApi";
 
-// Bajo las claves de cada módulo: borrar una tarea o nota también refresca su papelera.
+// Bajo las claves de cada módulo: borrar una tarea, nota o recordatorio también refresca su papelera.
 const claves = {
 	tareas: (pagina: number) => [...tareasKeys.all, "papelera", pagina] as const,
 	notas: (pagina: number) => [...notasKeys.all, "papelera", pagina] as const,
+	recordatorios: (pagina: number) =>
+		[...recordatoriosKeys.all, "papelera", pagina] as const,
 };
 
 export function usePapeleraTareasQuery(pagina: number) {
@@ -32,20 +35,49 @@ export function usePapeleraNotasQuery(pagina: number) {
 	});
 }
 
+export function usePapeleraRecordatoriosQuery(pagina: number) {
+	return useQuery({
+		queryKey: claves.recordatorios(pagina),
+		queryFn: () => papeleraApi.recordatorios(pagina),
+		placeholderData: keepPreviousData,
+	});
+}
+
+const KEYS_POR_TIPO = {
+	tareas: tareasKeys.all,
+	notas: notasKeys.all,
+	recordatorios: recordatoriosKeys.all,
+} as const;
+
+const NOMBRE_POR_TIPO: Record<
+	TipoPapelera,
+	{ titulo: string; borrado: string }
+> = {
+	tareas: {
+		titulo: "Tarea restaurada",
+		borrado: "Tarea borrada definitivamente",
+	},
+	notas: { titulo: "Nota restaurada", borrado: "Nota borrada definitivamente" },
+	recordatorios: {
+		titulo: "Recordatorio restaurado",
+		borrado: "Recordatorio borrado definitivamente",
+	},
+};
+
 /** Restaurar o borrar del todo; refresca las listas del módulo (también la papelera). */
 export function usePapeleraMutation(tipo: TipoPapelera) {
 	const queryClient = useQueryClient();
 	const invalidar = () =>
 		queryClient.invalidateQueries({
-			queryKey: tipo === "tareas" ? tareasKeys.all : notasKeys.all,
+			queryKey: KEYS_POR_TIPO[tipo],
 		});
 	const onError = (error: unknown) => toast.error(getErrorMessage(error));
-	const nombre = tipo === "tareas" ? "Tarea" : "Nota";
+	const textos = NOMBRE_POR_TIPO[tipo];
 
 	const restaurar = useMutation({
 		mutationFn: (id: number) => papeleraApi.restaurar(tipo, id),
 		onSuccess: () => {
-			toast.success(`${nombre} restaurada`);
+			toast.success(textos.titulo);
 			return invalidar();
 		},
 		onError,
@@ -53,7 +85,7 @@ export function usePapeleraMutation(tipo: TipoPapelera) {
 	const eliminar = useMutation({
 		mutationFn: (id: number) => papeleraApi.eliminar(tipo, id),
 		onSuccess: () => {
-			toast.success(`${nombre} borrada definitivamente`);
+			toast.success(textos.borrado);
 			return invalidar();
 		},
 		onError,

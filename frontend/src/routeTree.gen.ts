@@ -29,6 +29,7 @@ import { Route as AuthenticatedNotasRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedPapeleraRouteImport } from './routes/_authenticated/papelera'
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 import { Route as AuthenticatedPlantillasRouteImport } from './routes/_authenticated/plantillas'
+import { Route as AuthenticatedRecordatoriosRouteImport } from './routes/_authenticated/recordatorios'
 import { Route as AuthenticatedRolesRouteImport } from './routes/_authenticated/roles'
 import { Route as AuthenticatedTagsRouteImport } from './routes/_authenticated/tags'
 import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
@@ -161,6 +162,12 @@ const AuthenticatedPlantillasRoute = AuthenticatedPlantillasRouteImport.update({
   path: '/plantillas',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedRecordatoriosRoute =
+  AuthenticatedRecordatoriosRouteImport.update({
+    id: '/recordatorios',
+    path: '/recordatorios',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedRolesRoute = AuthenticatedRolesRouteImport.update({
   id: '/roles',
   path: '/roles',
@@ -354,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/papelera': typeof AuthenticatedPapeleraRoute
   '/perfil': typeof AuthenticatedPerfilRouteWithChildren
   '/plantillas': typeof AuthenticatedPlantillasRoute
+  '/recordatorios': typeof AuthenticatedRecordatoriosRoute
   '/roles': typeof AuthenticatedRolesRoute
   '/tags': typeof AuthenticatedTagsRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
@@ -403,6 +411,7 @@ export interface FileRoutesByTo {
   '/invitacion': typeof AuthenticatedInvitacionRoute
   '/papelera': typeof AuthenticatedPapeleraRoute
   '/plantillas': typeof AuthenticatedPlantillasRoute
+  '/recordatorios': typeof AuthenticatedRecordatoriosRoute
   '/roles': typeof AuthenticatedRolesRoute
   '/tags': typeof AuthenticatedTagsRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
@@ -455,6 +464,7 @@ export interface FileRoutesById {
   '/_authenticated/papelera': typeof AuthenticatedPapeleraRoute
   '/_authenticated/perfil': typeof AuthenticatedPerfilRouteWithChildren
   '/_authenticated/plantillas': typeof AuthenticatedPlantillasRoute
+  '/_authenticated/recordatorios': typeof AuthenticatedRecordatoriosRoute
   '/_authenticated/roles': typeof AuthenticatedRolesRoute
   '/_authenticated/tags': typeof AuthenticatedTagsRoute
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
@@ -508,6 +518,7 @@ export interface FileRouteTypes {
     | '/papelera'
     | '/perfil'
     | '/plantillas'
+    | '/recordatorios'
     | '/roles'
     | '/tags'
     | '/usuarios'
@@ -557,6 +568,7 @@ export interface FileRouteTypes {
     | '/invitacion'
     | '/papelera'
     | '/plantillas'
+    | '/recordatorios'
     | '/roles'
     | '/tags'
     | '/usuarios'
@@ -608,6 +620,7 @@ export interface FileRouteTypes {
     | '/_authenticated/papelera'
     | '/_authenticated/perfil'
     | '/_authenticated/plantillas'
+    | '/_authenticated/recordatorios'
     | '/_authenticated/roles'
     | '/_authenticated/tags'
     | '/_authenticated/usuarios'
@@ -794,6 +807,13 @@ declare module '@tanstack/react-router' {
       path: '/plantillas'
       fullPath: '/plantillas'
       preLoaderRoute: typeof AuthenticatedPlantillasRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/recordatorios': {
+      id: '/_authenticated/recordatorios'
+      path: '/recordatorios'
+      fullPath: '/recordatorios'
+      preLoaderRoute: typeof AuthenticatedRecordatoriosRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/roles': {
@@ -1104,6 +1124,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedPapeleraRoute: typeof AuthenticatedPapeleraRoute
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRouteWithChildren
   AuthenticatedPlantillasRoute: typeof AuthenticatedPlantillasRoute
+  AuthenticatedRecordatoriosRoute: typeof AuthenticatedRecordatoriosRoute
   AuthenticatedRolesRoute: typeof AuthenticatedRolesRoute
   AuthenticatedTagsRoute: typeof AuthenticatedTagsRoute
   AuthenticatedUsuariosRoute: typeof AuthenticatedUsuariosRoute
@@ -1126,6 +1147,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedPapeleraRoute: AuthenticatedPapeleraRoute,
   AuthenticatedPerfilRoute: AuthenticatedPerfilRouteWithChildren,
   AuthenticatedPlantillasRoute: AuthenticatedPlantillasRoute,
+  AuthenticatedRecordatoriosRoute: AuthenticatedRecordatoriosRoute,
   AuthenticatedRolesRoute: AuthenticatedRolesRoute,
   AuthenticatedTagsRoute: AuthenticatedTagsRoute,
   AuthenticatedUsuariosRoute: AuthenticatedUsuariosRoute,
