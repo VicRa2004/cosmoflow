@@ -4381,13 +4381,14 @@ export interface paths {
         };
         /**
          * Tareas pendientes
-         * @description Pendientes y en progreso, por vencimiento más próximo (sin fecha al final) y, a igual fecha, por prioridad (RN-43).
+         * @description Pendientes, en progreso y en revisión (con `sinRevision=true`, sin estas), por vencimiento más próximo (sin fecha al final) y, a igual fecha, por prioridad (RN-43).
          */
         get: {
             parameters: {
                 query?: {
                     pagina?: string;
                     limite?: string;
+                    sinRevision?: "true";
                 };
                 header?: never;
                 path?: never;

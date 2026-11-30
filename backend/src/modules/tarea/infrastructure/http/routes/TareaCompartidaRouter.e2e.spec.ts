@@ -518,6 +518,14 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 			).datos.map((d) => d.id);
 		expect(await porRevisar(t.beto)).toContain(tarea.id);
 		expect(await porRevisar(t.caro)).not.toContain(tarea.id);
+		const pendientes = async (consulta = "") =>
+			(
+				(await (
+					await api(`/api/tareas/pendientes${consulta}`, { token: t.caro })
+				).json()) as { datos: { id: number }[] }
+			).datos.map((d) => d.id);
+		expect(await pendientes()).toContain(tarea.id);
+		expect(await pendientes("?sinRevision=true")).not.toContain(tarea.id);
 		expect((await estado(t.caro, { estado: "completada" })).status).toBe(403);
 		const devuelta = await estado(t.beto, { estado: "en_progreso" });
 		expect((await devuelta.json()).estado).toBe("en_progreso");

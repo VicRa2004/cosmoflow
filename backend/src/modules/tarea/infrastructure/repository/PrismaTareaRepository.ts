@@ -207,7 +207,11 @@ export class PrismaTareaRepository implements TareaRepository {
 
 	async buscarPendientes(
 		usuarioId: number,
-		{ pagina, limite }: { pagina: number; limite: number },
+		{
+			pagina,
+			limite,
+			sinRevision,
+		}: { pagina: number; limite: number; sinRevision?: boolean },
 	): Promise<Paginacion<Tarea>> {
 		return this.paginar(
 			{
@@ -216,7 +220,7 @@ export class PrismaTareaRepository implements TareaRepository {
 					{ responsables: { some: { usuarioId } } },
 				],
 				deletedAt: null,
-				estado: ABIERTAS,
+				estado: sinRevision ? { in: ["pendiente", "en_progreso"] } : ABIERTAS,
 			},
 			ORDEN_POR_VENCIMIENTO,
 			pagina,
