@@ -119,6 +119,15 @@ export const notaIndiceDtoSchema = z
 	})
 	.openapi("NotaIndiceDto");
 
+export const enlacesEntrantesSchema = z
+	.array(
+		z.object({
+			id: z.number().int().openapi({ example: 2 }),
+			titulo: z.string().openapi({ example: "Viaje a Portugal" }),
+		}),
+	)
+	.openapi("EnlacesEntrantesDto");
+
 export const resultadoImportacionSchema = z
 	.object({
 		notas: z.number().int().openapi({ example: 12 }),

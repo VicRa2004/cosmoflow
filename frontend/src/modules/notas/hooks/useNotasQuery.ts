@@ -10,6 +10,7 @@ export const notasKeys = {
 	lists: () => [...notasKeys.all, "list"] as const,
 	list: (params: ObtenerNotasParams) => [...notasKeys.lists(), params] as const,
 	detalle: (id: number) => [...notasKeys.all, "detalle", id] as const,
+	enlaces: (id: number) => [...notasKeys.all, "enlaces", id] as const,
 	explorador: () => [...notasKeys.all, "explorador"] as const,
 };
 
@@ -41,5 +42,13 @@ export function useNotaQuery(id?: number) {
 		queryFn: id === undefined ? skipToken : () => notasApi.obtenerUno(id),
 		gcTime: 0,
 		refetchOnWindowFocus: false,
+	});
+}
+
+/** Sin `id` no pide nada (alta). */
+export function useEnlacesEntrantesQuery(id?: number) {
+	return useQuery({
+		queryKey: notasKeys.enlaces(id ?? 0),
+		queryFn: id === undefined ? skipToken : () => notasApi.enlacesEntrantes(id),
 	});
 }

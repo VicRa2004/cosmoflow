@@ -17,6 +17,7 @@ export type ActualizarCarpetaInput =
 export type ImportarNotasInput =
 	paths["/api/notas/importar"]["post"]["requestBody"]["content"]["application/json"];
 type ResultadoImportacion = components["schemas"]["ResultadoImportacionDto"];
+export type EnlacesEntrantesDto = components["schemas"]["EnlacesEntrantesDto"];
 
 export interface ObtenerNotasParams {
 	pagina?: number;
@@ -82,6 +83,14 @@ export const notasApi = {
 
 	async eliminar(id: number): Promise<void> {
 		await apiClient.delete(`/notas/${id}`);
+	},
+
+	/** Backlinks: notas del mismo ámbito que la enlazan con `[[…]]`. */
+	async enlacesEntrantes(id: number): Promise<EnlacesEntrantesDto> {
+		const response = await apiClient.get<EnlacesEntrantesDto>(
+			`/notas/${id}/enlaces-entrantes`,
+		);
+		return response.data;
 	},
 
 	async duplicar(id: number): Promise<NotaDto> {
