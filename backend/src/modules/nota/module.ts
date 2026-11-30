@@ -3,6 +3,7 @@ import { TOKENS } from "@/core/shared/infrastructure/di/tokens";
 import { AUTH_TOKENS } from "@/modules/auth";
 import { PROYECTO_TOKENS } from "@/modules/proyecto";
 import { CarpetasNota } from "./application/services/CarpetasNota";
+import { HistorialNota } from "./application/services/HistorialNota";
 import { ProyectosNota } from "./application/services/ProyectosNota";
 import { ActualizarCarpetaUseCase } from "./application/useCases/ActualizarCarpetaUseCase";
 import { ActualizarNotaUseCase } from "./application/useCases/ActualizarNotaUseCase";
@@ -23,13 +24,20 @@ import {
 	ObtenerPapeleraNotasUseCase,
 } from "./application/useCases/ObtenerPapeleraNotasUseCase";
 import { RestaurarNotaUseCase } from "./application/useCases/RestaurarNotaUseCase";
+import {
+	ObtenerVersionesNotaUseCase,
+	ObtenerVersionNotaUseCase,
+	RestaurarVersionNotaUseCase,
+} from "./application/useCases/VersionesNotaUseCases";
 import { CarpetaController } from "./infrastructure/http/controllers/CarpetaController";
 import { NotaController } from "./infrastructure/http/controllers/NotaController";
 import { PapeleraNotaController } from "./infrastructure/http/controllers/PapeleraNotaController";
+import { VersionNotaController } from "./infrastructure/http/controllers/VersionNotaController";
 import { CarpetaRouter } from "./infrastructure/http/routes/CarpetaRouter";
 import { NotaRouter } from "./infrastructure/http/routes/NotaRouter";
 import { PrismaCarpetaNotaRepository } from "./infrastructure/repository/PrismaCarpetaNotaRepository";
 import { PrismaNotaRepository } from "./infrastructure/repository/PrismaNotaRepository";
+import { PrismaNotaVersionRepository } from "./infrastructure/repository/PrismaNotaVersionRepository";
 
 const repo = new PrismaNotaRepository();
 
@@ -45,6 +53,8 @@ export const notaModule: AppModule = {
 			repo,
 			container.get(PROYECTO_TOKENS.TareasProyecto),
 		);
+		const versionRepo = new PrismaNotaVersionRepository();
+		const historial = new HistorialNota(versionRepo);
 		const carpetaRepo = new PrismaCarpetaNotaRepository();
 		const carpetas = new CarpetasNota(carpetaRepo, proyectos);
 		const auth = container.get(AUTH_TOKENS.AuthMiddleware);
@@ -57,7 +67,7 @@ export const notaModule: AppModule = {
 				obtenerTodos: new ObtenerNotasUseCase(repo, proyectos),
 				obtenerIndice: new ObtenerIndiceNotasUseCase(repo, proyectos),
 				obtenerUno: new ObtenerNotaUseCase(proyectos),
-				actualizar: new ActualizarNotaUseCase(repo, proyectos),
+				actualizar: new ActualizarNotaUseCase(repo, proyectos, historial),
 				eliminar: new EliminarNotaUseCase(repo, proyectos),
 				duplicar: new DuplicarNotaUseCase(repo, proyectos),
 				importar: new ImportarNotasUseCase(
@@ -72,6 +82,16 @@ export const notaModule: AppModule = {
 				obtenerTodos: new ObtenerPapeleraNotasUseCase(repo),
 				restaurar: new RestaurarNotaUseCase(repo, proyectos),
 				eliminar: new EliminarNotaDefinitivoUseCase(repo, proyectos),
+			}),
+			new VersionNotaController({
+				obtenerTodas: new ObtenerVersionesNotaUseCase(versionRepo, proyectos),
+				obtenerUna: new ObtenerVersionNotaUseCase(versionRepo, proyectos),
+				restaurar: new RestaurarVersionNotaUseCase(
+					repo,
+					versionRepo,
+					historial,
+					proyectos,
+				),
 			}),
 		);
 		app.route("/api/notas", router.router);

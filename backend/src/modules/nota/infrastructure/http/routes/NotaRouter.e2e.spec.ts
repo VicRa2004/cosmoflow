@@ -107,6 +107,52 @@ describe("Notas personales (e2e)", () => {
 		expect(ajena.status).toBe(404);
 	});
 
+	it("historial: guarda lo anterior al editar (una vez por tramo) y lo restaura", async () => {
+		const nota = await post(ana, "/api/notas", {
+			titulo: "Diario",
+			contenido: "v1",
+		});
+		const editar = (contenido: string) =>
+			api(`/api/notas/${nota.id}`, {
+				method: "PUT",
+				token: ana,
+				body: { contenido },
+			});
+		const versiones = async () =>
+			(await (
+				await api(`/api/notas/${nota.id}/versiones`, { token: ana })
+			).json()) as { id: number; titulo: string }[];
+
+		await editar("v2");
+		await editar("v3");
+		const [v1, ...resto] = await versiones();
+		expect(resto).toEqual([]);
+		expect(v1).toMatchObject({ titulo: "Diario" });
+		const detalle = await (
+			await api(`/api/notas/${nota.id}/versiones/${v1?.id}`, { token: ana })
+		).json();
+		expect(detalle.contenido).toBe("v1");
+
+		const restaurada = await post(
+			ana,
+			`/api/notas/${nota.id}/versiones/${v1?.id}/restaurar`,
+			{},
+		);
+		expect(restaurada.contenido).toBe("v1");
+		// Lo que había (v3) queda como versión nueva.
+		const [ultima] = await versiones();
+		const v3 = await (
+			await api(`/api/notas/${nota.id}/versiones/${ultima?.id}`, {
+				token: ana,
+			})
+		).json();
+		expect(v3.contenido).toBe("v3");
+
+		expect(
+			(await api(`/api/notas/${nota.id}/versiones`, { token: beto })).status,
+		).toBe(404);
+	});
+
 	it("una nota personal solo la ve su dueño (404) y no admite tags ajenos (400)", async () => {
 		const [nota] = (await (await api("/api/notas", { token: ana })).json())
 			.datos;
