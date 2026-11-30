@@ -84,6 +84,29 @@ describe("Notas personales (e2e)", () => {
 		).toBe(404);
 	});
 
+	it("backlinks: las notas del dueño que la enlazan con [[…]], sin ella misma", async () => {
+		const destino = await post(ana, "/api/notas", {
+			titulo: "Oporto",
+			contenido: "Me enlazo a [[Oporto]]",
+		});
+		await post(ana, "/api/notas", {
+			titulo: "Ruta",
+			contenido: "Primero [[oporto|la ciudad]] y luego [[Oporto 2]]",
+		});
+		await post(ana, "/api/notas", { titulo: "Otra", contenido: "Oporto" });
+
+		const res = await api(`/api/notas/${destino.id}/enlaces-entrantes`, {
+			token: ana,
+		});
+		expect((await res.json()).map((n: { titulo: string }) => n.titulo)).toEqual(
+			["Ruta"],
+		);
+		const ajena = await api(`/api/notas/${destino.id}/enlaces-entrantes`, {
+			token: beto,
+		});
+		expect(ajena.status).toBe(404);
+	});
+
 	it("una nota personal solo la ve su dueño (404) y no admite tags ajenos (400)", async () => {
 		const [nota] = (await (await api("/api/notas", { token: ana })).json())
 			.datos;
