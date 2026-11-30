@@ -12,6 +12,7 @@ import type { PapeleraNotaController } from "../controllers/PapeleraNotaControll
 import {
 	actualizarNotaSchema,
 	crearNotaSchema,
+	enlacesEntrantesSchema,
 	importarNotasSchema,
 	obtenerIndiceNotasSchema,
 	obtenerNotasSchema,
@@ -212,6 +213,27 @@ export class NotaRouter {
 			"/:id",
 			guard.handle(recurso, "leer"),
 			controller.obtenerUno,
+		);
+
+		docs.registerPath({
+			method: "get",
+			path: "/{id}/enlaces-entrantes",
+			tags,
+			security,
+			summary: "Backlinks de una nota",
+			description:
+				"Notas del mismo ámbito (personales o del proyecto) que la enlazan con `[[Título]]`, sin distinguir mayúsculas.",
+			request: { params: notaIdSchema },
+			responses: {
+				200: jsonResponse(enlacesEntrantesSchema, "Notas que la enlazan"),
+				...protectedErrorResponses(`${recurso}:leer`),
+				404: errorResponse("Nota no encontrada"),
+			},
+		});
+		this.router.get(
+			"/:id/enlaces-entrantes",
+			guard.handle(recurso, "leer"),
+			controller.enlacesEntrantes,
 		);
 
 		docs.registerPath({

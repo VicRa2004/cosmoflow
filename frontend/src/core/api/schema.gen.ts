@@ -6556,6 +6556,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notas/{id}/enlaces-entrantes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backlinks de una nota
+         * @description Notas del mismo ámbito (personales o del proyecto) que la enlazan con `[[Título]]`, sin distinguir mayúsculas.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Notas que la enlazan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EnlacesEntrantesDto"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere notas:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Nota no encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notas/{id}/duplicar": {
         parameters: {
             query?: never;
@@ -11245,6 +11313,12 @@ export interface components {
             /** @example 2026-11-27T10:00:00.000Z */
             updatedAt: string;
         };
+        EnlacesEntrantesDto: {
+            /** @example 2 */
+            id: number;
+            /** @example Viaje a Portugal */
+            titulo: string;
+        }[];
         CarpetaDto: {
             /** @example 1 */
             id: number;
@@ -11572,6 +11646,7 @@ export type UrlCalendario = components['schemas']['UrlCalendario'];
 export type NotaDto = components['schemas']['NotaDto'];
 export type ResultadoImportacionDto = components['schemas']['ResultadoImportacionDto'];
 export type NotaIndiceDto = components['schemas']['NotaIndiceDto'];
+export type EnlacesEntrantesDto = components['schemas']['EnlacesEntrantesDto'];
 export type CarpetaDto = components['schemas']['CarpetaDto'];
 export type AdjuntoDto = components['schemas']['AdjuntoDto'];
 export type OrganizacionDto = components['schemas']['OrganizacionDto'];

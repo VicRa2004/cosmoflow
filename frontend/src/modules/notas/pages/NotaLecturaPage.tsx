@@ -3,7 +3,8 @@ import { Spinner } from "@/core/components/ui/Spinner";
 import { PaginaLectura } from "@/modules/adjuntos/components/PaginaLectura";
 import { TagsBadges } from "@/modules/tags/components/TagsBadges";
 import { AccionesNota } from "../components/AccionesNota";
-import { useNotaQuery } from "../hooks/useNotasQuery";
+import { EnlacesEntrantes } from "../components/EnlacesEntrantes";
+import { useEnlacesEntrantesQuery, useNotaQuery } from "../hooks/useNotasQuery";
 
 /** Lectura de una nota para quien no puede editarla (quien puede, abre el editor). */
 export function NotaLecturaPage({ id }: { id: number }) {
@@ -11,6 +12,7 @@ export function NotaLecturaPage({ id }: { id: number }) {
 	const navigate = useNavigate();
 	const puedeVolver = useCanGoBack();
 	const { data: nota, error } = useNotaQuery(id);
+	const { data: enlaces = [] } = useEnlacesEntrantesQuery(id);
 	// Vuelve a donde se abrió; si se entró por URL, a la carpeta de la nota.
 	const volver = () =>
 		puedeVolver
@@ -54,6 +56,7 @@ export function NotaLecturaPage({ id }: { id: number }) {
 				)
 			}
 			acciones={<AccionesNota nota={nota} onEliminada={volver} />}
+			pie={enlaces.length > 0 && <EnlacesEntrantes enlaces={enlaces} />}
 		/>
 	);
 }

@@ -14,6 +14,7 @@ import { EliminarNotaDefinitivoUseCase } from "./application/useCases/EliminarNo
 import { EliminarNotaUseCase } from "./application/useCases/EliminarNotaUseCase";
 import { ImportarNotasUseCase } from "./application/useCases/ImportarNotasUseCase";
 import { ObtenerCarpetasUseCase } from "./application/useCases/ObtenerCarpetasUseCase";
+import { ObtenerEnlacesEntrantesUseCase } from "./application/useCases/ObtenerEnlacesEntrantesUseCase";
 import { ObtenerIndiceNotasUseCase } from "./application/useCases/ObtenerIndiceNotasUseCase";
 import { ObtenerNotaUseCase } from "./application/useCases/ObtenerNotaUseCase";
 import { ObtenerNotasUseCase } from "./application/useCases/ObtenerNotasUseCase";
@@ -65,6 +66,7 @@ export const notaModule: AppModule = {
 					proyectos,
 					container.get(TOKENS.UnitOfWork),
 				),
+				enlacesEntrantes: new ObtenerEnlacesEntrantesUseCase(repo, proyectos),
 			}),
 			new PapeleraNotaController({
 				obtenerTodos: new ObtenerPapeleraNotasUseCase(repo),
