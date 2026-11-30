@@ -25,10 +25,29 @@ export interface NotaExportada {
 	updatedAt: Date;
 }
 
+export interface RecordatorioExportado {
+	id: number;
+	titulo: string;
+	descripcion: string;
+	estado: string;
+	zonaHoraria: string;
+	fechaInicio: Date;
+	horaLocal: string;
+	tipoRepeticion: string;
+	intervalo: number;
+	diasSemana: number[];
+	fechaFin: Date | null;
+	maxRepeticiones: number | null;
+	organizacionId: number | null;
+	createdAt: Date;
+	updatedAt: Date | null;
+}
+
 export interface DatosExportados {
 	tareas: TareaExportada[];
 	notas: NotaExportada[];
 	carpetas: { id: number; nombre: string; padreId: number | null }[];
+	recordatorios: RecordatorioExportado[];
 }
 
 /** Datos del propio usuario para exportarlos o darse de baja. */

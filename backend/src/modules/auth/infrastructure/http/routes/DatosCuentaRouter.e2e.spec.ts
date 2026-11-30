@@ -35,10 +35,19 @@ describe("Datos de la cuenta (e2e)", () => {
 		await prisma.nota.create({
 			data: { usuarioId: ana.id, titulo: "Diario", contenido: "# Hola" },
 		});
+		await prisma.recordatorio.create({
+			data: {
+				usuarioId: ana.id,
+				titulo: "Pagar internet",
+				zonaHoraria: "America/Mexico_City",
+				fechaInicio: new Date("2026-12-01T00:00:00.000Z"),
+				horaLocal: "09:00",
+			},
+		});
 		token = await login("ana.baja@e2e.dev");
 	});
 
-	it("exporta las tareas y notas que creó", async () => {
+	it("exporta las tareas, notas y recordatorios que creó", async () => {
 		const res = await api("/api/cuenta/exportacion", { token });
 		expect(res.status).toBe(200);
 		const datos = await res.json();
@@ -52,6 +61,10 @@ describe("Datos de la cuenta (e2e)", () => {
 		expect(datos.notas[0]).toMatchObject({
 			titulo: "Diario",
 			contenido: "# Hola",
+		});
+		expect(datos.recordatorios[0]).toMatchObject({
+			titulo: "Pagar internet",
+			horaLocal: "09:00",
 		});
 	});
 
@@ -91,6 +104,9 @@ describe("Datos de la cuenta (e2e)", () => {
 			await prisma.tarea.findUnique({ where: { id: personal.id } }),
 		).toBeNull();
 		expect(await prisma.nota.count({ where: { usuarioId: ana.id } })).toBe(0);
+		expect(
+			await prisma.recordatorio.count({ where: { usuarioId: ana.id } }),
+		).toBe(0);
 		expect(
 			await prisma.tarea.findUnique({ where: { id: compartida.id } }),
 		).not.toBeNull();

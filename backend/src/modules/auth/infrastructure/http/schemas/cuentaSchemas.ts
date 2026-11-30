@@ -33,6 +33,24 @@ const notaExportadaSchema = z.object({
 	updatedAt: z.iso.datetime(),
 });
 
+const recordatorioExportadoSchema = z.object({
+	id: z.number().int(),
+	titulo: z.string(),
+	descripcion: z.string(),
+	estado: z.string(),
+	zonaHoraria: z.string(),
+	fechaInicio: z.iso.datetime(),
+	horaLocal: z.string(),
+	tipoRepeticion: z.string(),
+	intervalo: z.number().int(),
+	diasSemana: z.array(z.number().int()),
+	fechaFin: fecha,
+	maxRepeticiones: z.number().int().nullable(),
+	organizacionId: z.number().int().nullable(),
+	createdAt: z.iso.datetime(),
+	updatedAt: fecha,
+});
+
 export const datosExportadosSchema = z
 	.object({
 		tareas: z.array(tareaExportadaSchema),
@@ -44,5 +62,6 @@ export const datosExportadosSchema = z
 				padreId: z.number().int().nullable(),
 			}),
 		),
+		recordatorios: z.array(recordatorioExportadoSchema),
 	})
 	.openapi("DatosExportados");

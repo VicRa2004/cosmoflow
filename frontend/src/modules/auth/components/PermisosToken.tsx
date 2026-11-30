@@ -8,6 +8,7 @@ import { useCambiarAlcancesTokenMutation } from "../hooks/useTokensPersonales";
 const AREAS = [
 	["tareas", "Tareas, tags y plantillas"],
 	["notas", "Notas y carpetas"],
+	["recordatorios", "Recordatorios"],
 	["notificaciones", "Notificaciones"],
 	["organizaciones", "Organizaciones, equipos y proyectos"],
 ] as const;

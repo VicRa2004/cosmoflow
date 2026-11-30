@@ -6,6 +6,7 @@ export const EVENTOS_NOTIFICACION = [
 	"vencimiento",
 	"comentario",
 	"resumenDiario",
+	"recordatorio",
 ] as const;
 export type EventoNotificacion = (typeof EVENTOS_NOTIFICACION)[number];
 

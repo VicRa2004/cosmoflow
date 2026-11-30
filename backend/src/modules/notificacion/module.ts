@@ -8,6 +8,7 @@ import { AvisarVencimientos } from "./application/services/AvisarVencimientos";
 import { EnviarResumenDiario } from "./application/services/EnviarResumenDiario";
 import { Notificador } from "./application/services/Notificador";
 import { AtenderBotTelegram } from "./application/telegram/AtenderBotTelegram";
+import { NotificarRecordatorios } from "./application/subscribers/NotificarRecordatorios";
 import { NotificarTareas } from "./application/subscribers/NotificarTareas";
 import { ActualizarPreferenciasOrganizacionUseCase } from "./application/useCases/ActualizarPreferenciasOrganizacionUseCase";
 import { ActualizarPreferenciasUseCase } from "./application/useCases/ActualizarPreferenciasUseCase";
@@ -70,12 +71,10 @@ const crearNotificador = (container: DependencyContainer) =>
  */
 export const notificacionModule: AppModule = {
 	mount(app, container) {
-		new NotificarTareas(
-			container.get(TOKENS.EventBus),
-			repo,
-			crearNotificador(container),
-			env.APP_URL,
-		).suscribir();
+		const eventBus = container.get(TOKENS.EventBus);
+		const notificador = crearNotificador(container);
+		new NotificarTareas(eventBus, repo, notificador, env.APP_URL).suscribir();
+		new NotificarRecordatorios(eventBus, notificador, env.APP_URL).suscribir();
 
 		const acceso = container.get(ORGANIZACION_TOKENS.AccesoOrganizacion);
 		const authMiddleware = container.get(AUTH_TOKENS.AuthMiddleware);

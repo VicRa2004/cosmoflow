@@ -12,7 +12,9 @@ import type {
 } from "../../domain/repository/BandejaNotificacionRepository";
 
 const aTipo = (valor: string | null): DestinoAviso["tipo"] | null =>
-	valor === "tarea" || valor === "nota" ? valor : null;
+	valor === "tarea" || valor === "nota" || valor === "recordatorio"
+		? valor
+		: null;
 
 const aEvento = (valor: string | null): EventoNotificacion | null =>
 	EVENTOS_NOTIFICACION.find((e) => e === valor) ?? null;

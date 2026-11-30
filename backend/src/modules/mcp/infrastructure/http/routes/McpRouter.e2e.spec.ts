@@ -549,8 +549,10 @@ describe("Conector MCP (e2e)", () => {
 				descubierto._meta["io.modelcontextprotocol/serverInfo"]?.name,
 			).toBe("cosmoflow");
 			expect(tools.map((t) => t.name).sort()).toEqual([
+				"activar_recordatorio",
 				"actualizar_nota",
 				"actualizar_proyecto",
+				"actualizar_recordatorio",
 				"actualizar_tag",
 				"actualizar_tarea",
 				"buscar_notas",
@@ -560,9 +562,11 @@ describe("Conector MCP (e2e)", () => {
 				"crear_equipo",
 				"crear_nota",
 				"crear_proyecto",
+				"crear_recordatorio",
 				"crear_tag",
 				"crear_tarea",
 				"eliminar_nota",
+				"eliminar_recordatorio",
 				"eliminar_tag",
 				"eliminar_tarea",
 				"listar_carpetas",
@@ -574,6 +578,7 @@ describe("Conector MCP (e2e)", () => {
 				"listar_pendientes",
 				"listar_plantillas",
 				"listar_proyectos",
+				"listar_recordatorios",
 				"listar_tags",
 				"listar_tareas",
 				"listar_tareas_por_fechas",
@@ -585,6 +590,7 @@ describe("Conector MCP (e2e)", () => {
 				"mover_tarea",
 				"obtener_nota",
 				"obtener_tarea",
+				"pausar_recordatorio",
 				"restaurar_nota",
 				"restaurar_tarea",
 			]);
@@ -977,6 +983,50 @@ describe("Conector MCP (e2e)", () => {
 				id: tarea.id,
 				titulo: "Recurso",
 			});
+		});
+
+		it("debería crear, listar, editar, pausar, activar y eliminar recordatorios por MCP", async () => {
+			const manana = new Date(Date.now() + 2 * 86_400_000)
+				.toISOString()
+				.slice(0, 10);
+			const creado = await datos(token, "crear_recordatorio", {
+				titulo: "Pago anual MCP",
+				fechaInicio: manana,
+				horaLocal: "09:30",
+				zonaHoraria: "UTC",
+				tipoRepeticion: "anual",
+			});
+			expect(creado).toMatchObject({
+				titulo: "Pago anual MCP",
+				estado: "activo",
+				tipoRepeticion: "anual",
+			});
+
+			const listado = await datos(token, "listar_recordatorios", {});
+			expect(
+				listado.datos.some((r: { id: number }) => r.id === creado.id),
+			).toBe(true);
+
+			const editado = await datos(token, "actualizar_recordatorio", {
+				id: creado.id,
+				titulo: "Pago anual editado",
+			});
+			expect(editado.titulo).toBe("Pago anual editado");
+
+			const pausado = await datos(token, "pausar_recordatorio", {
+				id: creado.id,
+			});
+			expect(pausado.estado).toBe("pausado");
+
+			const activado = await datos(token, "activar_recordatorio", {
+				id: creado.id,
+			});
+			expect(activado.estado).toBe("activo");
+
+			const eliminado = await herramienta(token, "eliminar_recordatorio", {
+				id: creado.id,
+			});
+			expect(eliminado.isError).toBe(false);
 		});
 
 		it("una conexión limitada solo debería hacer lo que permiten sus alcances", async () => {

@@ -59,6 +59,7 @@ model Usuario {
   comentariosTarea         ComentarioTarea[]
   asignacionesTarea        TareaResponsable[]
   clavesIdempotencia       ClaveIdempotencia[]
+  recordatorios            Recordatorio[]
 
   @@map("usuario")
 }
@@ -664,6 +665,7 @@ model Organizacion {
   tareas                   Tarea[]
   adjuntos                 Adjunto[]
   preferenciasNotificacion PreferenciaNotificacionOrganizacion[]
+  recordatorios            Recordatorio[]
 
   @@map("organizacion")
 }
@@ -682,6 +684,7 @@ model MiembroOrganizacion {
   equipos      MiembroEquipo[]
   proyectos    IntegranteProyecto[]
   tareas       TareaResponsable[]
+  recordatoriosDestinatario RecordatorioDestinatario[]
 
   @@id([organizacionId, usuarioId])
   @@index([usuarioId])
@@ -1025,4 +1028,78 @@ model PlantillaTarea {
   @@index([usuarioId])
   @@index([organizacionId])
   @@map("plantilla_tarea")
+}
+
+// ─────────────────────────────────────────────
+//  Recordatorios independientes
+// ─────────────────────────────────────────────
+
+enum EstadoRecordatorio {
+  activo
+  pausado
+  terminado
+
+  @@map("estado_recordatorio")
+}
+
+enum TipoRepeticion {
+  una_vez
+  diaria
+  semanal
+  mensual
+  anual
+
+  @@map("tipo_repeticion")
+}
+
+/// Recordatorio independiente de tareas (personal o de organización).
+model Recordatorio {
+  id                  Int                @id @default(autoincrement()) @map("rec_id")
+  usuarioId           Int                @map("rec_fkusuario")
+  organizacionId      Int?               @map("rec_fkorganizacion")
+  titulo              String             @map("rec_titulo") @db.VarChar(255)
+  descripcion         String             @default("") @map("rec_descripcion") @db.Text
+  estado              EstadoRecordatorio @default(activo) @map("rec_estado")
+  paraTodos           Boolean            @default(false) @map("rec_para_todos")
+  zonaHoraria         String             @map("rec_zona_horaria") @db.VarChar(64)
+  fechaInicio         DateTime           @map("rec_fecha_inicio") @db.Date
+  horaLocal           String             @map("rec_hora_local") @db.VarChar(5)
+  tipoRepeticion      TipoRepeticion     @default(una_vez) @map("rec_tipo_repeticion")
+  intervalo           Int                @default(1) @map("rec_intervalo")
+  /// Días ISO (1=lunes .. 7=domingo) para repetición semanal
+  diasSemana          Int[]              @default([]) @map("rec_dias_semana")
+  fechaFin            DateTime?          @map("rec_fecha_fin") @db.Date
+  maxRepeticiones     Int?               @map("rec_max_repeticiones")
+  proximaOcurrencia   DateTime?          @map("rec_proxima_ocurrencia")
+  ultimoEnvioEn       DateTime?          @map("rec_ultimo_envio_en")
+  ocurrenciasEnviadas Int                @default(0) @map("rec_ocurrencias_enviadas")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime?          @updatedAt @map("updated_at")
+  deletedAt           DateTime?          @map("deleted_at")
+
+  usuario       Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  organizacion  Organizacion?              @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  destinatarios RecordatorioDestinatario[]
+
+  @@unique([organizacionId, id])
+  @@index([usuarioId])
+  @@index([organizacionId])
+  @@index([estado, deletedAt, proximaOcurrencia])
+  @@map("recordatorio")
+}
+
+/// Destinatarios concretos de un recordatorio de organización (`paraTodos = false`).
+/// Las FK compuestas garantizan que pertenezcan a la misma organización y que al salir
+/// de la organización dejen de ser destinatarios.
+model RecordatorioDestinatario {
+  organizacionId Int @map("rde_fkorganizacion")
+  recordatorioId Int @map("rde_fkrecordatorio")
+  usuarioId      Int @map("rde_fkusuario")
+
+  recordatorio Recordatorio        @relation(fields: [organizacionId, recordatorioId], references: [organizacionId, id], onDelete: Cascade)
+  miembro      MiembroOrganizacion @relation(fields: [organizacionId, usuarioId], references: [organizacionId, usuarioId], onDelete: Cascade)
+
+  @@id([recordatorioId, usuarioId])
+  @@index([organizacionId, usuarioId])
+  @@map("recordatorio_destinatario")
 }

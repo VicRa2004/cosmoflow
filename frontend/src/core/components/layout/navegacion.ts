@@ -1,6 +1,7 @@
 import type { LinkProps } from "@tanstack/react-router";
 import { cn } from "@/core/utils/cn";
 import {
+	AlarmClock,
 	CalendarDays,
 	CircleDot,
 	LayoutTemplate,
@@ -51,6 +52,12 @@ export const NAVEGACION: GrupoNavegacion[] = [
 				etiqueta: "Calendario",
 				icono: CalendarDays,
 				permiso: "tareas:leer",
+			},
+			{
+				to: "/recordatorios",
+				etiqueta: "Recordatorios",
+				icono: AlarmClock,
+				permiso: "recordatorios:leer",
 			},
 			{
 				to: "/notas",

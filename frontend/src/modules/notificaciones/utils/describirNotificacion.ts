@@ -9,6 +9,7 @@ export const ETIQUETAS_EVENTO: Record<Evento, string> = {
 	estadoCambiado: "Cambio de estado",
 	vencimiento: "Vence pronto",
 	resumenDiario: "Resumen del día",
+	recordatorio: "Recordatorio",
 };
 
 interface Persona {

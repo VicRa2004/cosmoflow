@@ -1,5 +1,11 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ListTodo, RotateCcw, StickyNote, Trash2 } from "lucide-react";
+import {
+	AlarmClock,
+	ListTodo,
+	RotateCcw,
+	StickyNote,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/core/components/ui/Button";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
@@ -10,6 +16,7 @@ import type { TipoPapelera } from "../api/papeleraApi";
 import {
 	usePapeleraMutation,
 	usePapeleraNotasQuery,
+	usePapeleraRecordatoriosQuery,
 	usePapeleraTareasQuery,
 } from "../hooks/usePapelera";
 
@@ -17,6 +24,30 @@ interface Elemento {
 	id: number;
 	titulo: string;
 }
+
+const METADATOS_PAPELERA: Record<
+	TipoPapelera,
+	{ titulo: string; articulo: string; singular: string; icono: typeof ListTodo }
+> = {
+	tareas: {
+		titulo: "Tareas",
+		articulo: "la",
+		singular: "tarea",
+		icono: ListTodo,
+	},
+	notas: {
+		titulo: "Notas",
+		articulo: "la",
+		singular: "nota",
+		icono: StickyNote,
+	},
+	recordatorios: {
+		titulo: "Recordatorios",
+		articulo: "el",
+		singular: "recordatorio",
+		icono: AlarmClock,
+	},
+};
 
 /** Una lista de la papelera con restaurar y borrar del todo (con confirmación). */
 function SeccionPapelera({
@@ -30,8 +61,7 @@ function SeccionPapelera({
 	const { data, isLoading, error } = useLista(pagina);
 	const { restaurar, eliminar } = usePapeleraMutation(tipo);
 	const [aBorrar, setABorrar] = useState<Elemento | null>(null);
-	const [titulo, singular] =
-		tipo === "tareas" ? ["Tareas", "tarea"] : ["Notas", "nota"];
+	const { titulo, articulo, singular, icono } = METADATOS_PAPELERA[tipo];
 
 	return (
 		<section className="space-y-3">
@@ -74,15 +104,12 @@ function SeccionPapelera({
 				isLoading={isLoading}
 				error={error}
 				vacio={
-					<EmptyState
-						icono={tipo === "tareas" ? ListTodo : StickyNote}
-						titulo={`No hay ${tipo} en la papelera`}
-					/>
+					<EmptyState icono={icono} titulo={`No hay ${tipo} en la papelera`} />
 				}
 			/>
 			<ConfirmDialog
 				abierto={aBorrar !== null}
-				titulo={`¿Borrar la ${singular} definitivamente?`}
+				titulo={`¿Borrar ${articulo} ${singular} definitivamente?`}
 				mensaje={`«${aBorrar?.titulo ?? ""}» se borrará para siempre y no se podrá recuperar.`}
 				textoConfirmar="Borrar definitivamente"
 				peligroso
@@ -97,7 +124,7 @@ function SeccionPapelera({
 	);
 }
 
-/** Tareas y notas borradas que el usuario aún vería; se borran solas a los 30 días. */
+/** Tareas, notas y recordatorios borrados; se borran solos a los 30 días. */
 export function PapeleraPage() {
 	return (
 		<div className="space-y-8">
@@ -107,6 +134,10 @@ export function PapeleraPage() {
 			/>
 			<SeccionPapelera tipo="tareas" useLista={usePapeleraTareasQuery} />
 			<SeccionPapelera tipo="notas" useLista={usePapeleraNotasQuery} />
+			<SeccionPapelera
+				tipo="recordatorios"
+				useLista={usePapeleraRecordatoriosQuery}
+			/>
 		</div>
 	);
 }

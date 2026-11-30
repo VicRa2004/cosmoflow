@@ -23,6 +23,7 @@ const EVENTOS: Record<PreferenciaNotificacion["evento"], string> = {
 	comentario: "Comentan una tarea que creaste o de la que eres responsable",
 	resumenDiario:
 		"Resumen cada mañana: lo que vence hoy, lo atrasado y lo que empieza hoy",
+	recordatorio: "Llega la hora de un recordatorio",
 };
 /** Es de cada persona (junta todas sus organizaciones): la organización no lo decide. */
 const SOLO_PERSONAL = "resumenDiario";
