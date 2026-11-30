@@ -43,6 +43,8 @@ const EXENTOS: Record<string, string> = {
 	PreferenciaNotificacionOrganizacion:
 		"ajuste de la organización; se sobrescribe, no se borra",
 	Auditoria: "registro histórico, nunca se borra",
+	NotaVersion:
+		"historial de su nota: cae con ella y se recorta por tope (las más antiguas)",
 	Adjunto:
 		"sin endpoint de borrado; la limpieza de huérfanos borra los que nada enlaza",
 	ComentarioTarea:

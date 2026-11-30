@@ -18,6 +18,8 @@ export type ImportarNotasInput =
 	paths["/api/notas/importar"]["post"]["requestBody"]["content"]["application/json"];
 type ResultadoImportacion = components["schemas"]["ResultadoImportacionDto"];
 export type EnlacesEntrantesDto = components["schemas"]["EnlacesEntrantesDto"];
+type VersionesNota = components["schemas"]["VersionesNotaDto"];
+type VersionNota = components["schemas"]["VersionNotaDto"];
 
 export interface ObtenerNotasParams {
 	pagina?: number;
@@ -89,6 +91,29 @@ export const notasApi = {
 	async enlacesEntrantes(id: number): Promise<EnlacesEntrantesDto> {
 		const response = await apiClient.get<EnlacesEntrantesDto>(
 			`/notas/${id}/enlaces-entrantes`,
+		);
+		return response.data;
+	},
+
+	/** Historial: versiones anteriores sin contenido, la más reciente primero. */
+	async versiones(id: number): Promise<VersionesNota> {
+		const response = await apiClient.get<VersionesNota>(
+			`/notas/${id}/versiones`,
+		);
+		return response.data;
+	},
+
+	async version(id: number, versionId: number): Promise<VersionNota> {
+		const response = await apiClient.get<VersionNota>(
+			`/notas/${id}/versiones/${versionId}`,
+		);
+		return response.data;
+	},
+
+	/** Vuelve a esa versión; lo que había queda en el historial. */
+	async restaurarVersion(id: number, versionId: number): Promise<NotaDto> {
+		const response = await apiClient.post<NotaDto>(
+			`/notas/${id}/versiones/${versionId}/restaurar`,
 		);
 		return response.data;
 	},

@@ -42,7 +42,7 @@ model Usuario {
   codigosOAuth             CodigoOAuth[]
   tags                     Tag[]
   tareas                   Tarea[]
-  tareasARevisar           Tarea[]            @relation("RevisorTarea")
+  tareasARevisar           Tarea[]                   @relation("RevisorTarea")
   notas                    Nota[]
   carpetasNota             CarpetaNota[]
   adjuntos                 Adjunto[]
@@ -54,7 +54,7 @@ model Usuario {
   plantillasTarea          PlantillaTarea[]
   dispositivosPush         DispositivoPush[]
   notificaciones           Notificacion[]
-  notificacionesProvocadas Notificacion[]           @relation("NotificacionActor")
+  notificacionesProvocadas Notificacion[]            @relation("NotificacionActor")
   mencionesTarea           TareaMencion[]
   comentariosTarea         ComentarioTarea[]
   asignacionesTarea        TareaResponsable[]
@@ -539,10 +539,11 @@ model Nota {
   carpetaId      Int? @map("not_fkcarpeta")
 
   /// Quien la creó; en las personales, su dueño
-  usuario  Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  proyecto Proyecto?    @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
-  carpeta  CarpetaNota? @relation(fields: [carpetaId], references: [id], onDelete: SetNull)
-  tags     NotaTag[]
+  usuario   Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  proyecto  Proyecto?     @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
+  carpeta   CarpetaNota?  @relation(fields: [carpetaId], references: [id], onDelete: SetNull)
+  tags      NotaTag[]
+  versiones NotaVersion[]
 
   @@index([usuarioId, updatedAt])
   @@index([proyectoId, updatedAt])
@@ -555,6 +556,22 @@ model Nota {
 
 /// Carpeta para ordenar notas, anidable. Mismo ámbito que sus notas: personal
 /// (solo su dueño) o de un proyecto (sus miembros, RN-33).
+/// Historial de una nota: el título y el contenido que tenía antes de una edición (tope por nota)
+model NotaVersion {
+  id        Int      @id @default(autoincrement()) @map("nve_id")
+  notaId    Int      @map("nve_fknota")
+  titulo    String   @map("nve_titulo") @db.VarChar(255)
+  contenido String   @map("nve_contenido")
+  /// Cuándo se guardó ese estado en la nota (su `updatedAt` de entonces)
+  editadaEn DateTime @map("nve_editada_en")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  nota Nota @relation(fields: [notaId], references: [id], onDelete: Cascade)
+
+  @@index([notaId, createdAt])
+  @@map("nota_version")
+}
+
 model CarpetaNota {
   id        Int       @id @default(autoincrement()) @map("car_id")
   usuarioId Int       @map("car_fkusuario")

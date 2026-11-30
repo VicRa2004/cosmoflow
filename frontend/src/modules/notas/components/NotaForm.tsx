@@ -54,6 +54,8 @@ interface NotaFormProps {
 	contexto?: ContextoNotaSearch;
 	/** Al crear, con la nota recién creada. */
 	onGuardada: (nota: NotaDto) => void;
+	/** Al restaurar una versión del historial. */
+	onRestaurada?: (nota: NotaDto) => void;
 	onVolver: () => void;
 }
 
@@ -62,6 +64,7 @@ export function NotaForm({
 	inicial,
 	contexto,
 	onGuardada,
+	onRestaurada,
 	onVolver,
 }: NotaFormProps) {
 	const crear = useCrearNotaMutation();
@@ -205,6 +208,11 @@ export function NotaForm({
 									onEliminada={() => {
 										descartada.current = true;
 										onVolver();
+									}}
+									onRestaurada={(nota) => {
+										// Lo que hubiera sin guardar no debe pisar la versión restaurada.
+										descartada.current = true;
+										onRestaurada?.(nota);
 									}}
 								/>
 							</>
