@@ -103,6 +103,14 @@ export const paginacionSchema = z.object({
 	limite: numero.optional().default(10),
 });
 
+/** `sinRevision=true` deja fuera las «En revisión» (esperan a otro). */
+export const pendientesSchema = paginacionSchema.extend({
+	sinRevision: z
+		.literal("true")
+		.transform(() => true)
+		.optional(),
+});
+
 /**
  * Sin destino, las personales; `organizacionId` solo, las de la organización;
  * `asignadas=true`, en las que se es responsable; `asignadasPorMi=true`, las que

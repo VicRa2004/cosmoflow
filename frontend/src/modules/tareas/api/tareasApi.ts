@@ -72,7 +72,7 @@ export const tareasApi = {
 	},
 
 	async obtenerPendientes(
-		params: { pagina?: number; limite?: number } = {},
+		params: { pagina?: number; limite?: number; sinRevision?: boolean } = {},
 	): Promise<TareasPagina> {
 		const response = await apiClient.get<TareasPagina>("/tareas/pendientes", {
 			params,

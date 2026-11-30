@@ -9,11 +9,11 @@ export class ObtenerPendientesUseCase {
 
 	async ejecutar(
 		usuarioId: number,
-		paginacion: { pagina: number; limite: number },
+		filtros: { pagina: number; limite: number; sinRevision?: boolean },
 	): Promise<Paginacion<TareaDto>> {
 		const resultado = await this.tareaRepository.buscarPendientes(
 			usuarioId,
-			paginacion,
+			filtros,
 		);
 		return { ...resultado, datos: resultado.datos.map(TareaMapper.toDto) };
 	}
