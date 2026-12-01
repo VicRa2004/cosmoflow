@@ -72,7 +72,8 @@ Exec=$exec_cmd
 Icon=cosmoflow
 Terminal=false
 Categories=Office;ProjectManagement;
-StartupWMClass=cosmoflow
+StartupWMClass=com.cosmoflow.desktop
+MimeType=x-scheme-handler/cosmoflow;
 EOF
   chmod 0644 "$destino"
 }
@@ -119,7 +120,7 @@ empaquetar_linux() {
   mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications"
   install -m 0755 "$bin" "$appdir/usr/bin/cosmoflow"
   ln -s usr/bin/cosmoflow "$appdir/AppRun"
-  escribir_desktop_entry "$appdir/usr/share/applications/cosmoflow.desktop" "cosmoflow"
+  escribir_desktop_entry "$appdir/usr/share/applications/cosmoflow.desktop" "cosmoflow %u"
   cp "$appdir/usr/share/applications/cosmoflow.desktop" "$appdir/cosmoflow.desktop"
   copiar_iconos_hicolor "$appdir/usr/share/icons/hicolor"
   install -m 0644 "$ICONS_DIR/icon.png" "$appdir/cosmoflow.png"

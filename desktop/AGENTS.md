@@ -19,6 +19,7 @@ Cliente de escritorio **nativo** en Rust con [GPUI Kit](https://gpui-kit.com) (`
 | HTTP | `ureq` (bloqueante, rustls) | Sin runtime tokio. Se llama siempre dentro de `cx.background_spawn`, nunca en el hilo de la UI. |
 | Secretos | `keyring` | Llavero nativo de cada sistema. |
 | Enlaces | `open` | Abrir la web en el navegador del sistema. |
+| D-Bus (solo Linux) | `zbus`, `async-channel` | Ya venían con GPUI (portales, accesibilidad): instancia única, enlaces y búsqueda de GNOME sin crates nuevos en el `Cargo.lock`. |
 
 ## Estructura
 
@@ -37,7 +38,8 @@ desktop/
     ├── espacio.rs      # sidebar, atajos y paleta de comandos (Ctrl/Cmd+K)
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
     ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles) en <config del SO>/cosmoflow/preferencias.json
-    ├── sistema.rs      # integración con el SO: avisos nativos con botones (Completar, Posponer un día) vía `show_system_notification`
+    ├── sistema/        # integración con el SO: avisos nativos con botones (Completar, Posponer un día), enlaces `cosmoflow://` e insignia
+    │   └── linux.rs    # D-Bus: instancia única, `.desktop` propio, búsqueda de GNOME, insignia del dock
     └── <capacidad>.rs  # una vista por capacidad (inicio = Pendientes, tareas, notas/, calendario, recordatorios, organizaciones/, notificaciones, tags, plantillas, papelera, perfil)
 ```
 
@@ -71,4 +73,5 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 - **Versión:** `pnpm version:bump` actualiza también `Cargo.toml`.
 - **Actualización automática (`src/actualizaciones.rs`):** al arrancar consulta el último Release; en Linux (AppImage, variable `APPIMAGE`) descarga la nueva y sustituye el archivo, en Windows descarga el instalador y lo ejecuta con `/VERYSILENT` al pulsar «Reiniciar». macOS y copias sin AppImage solo avisan con enlace de descarga. Los nombres de los assets que genera `empaquetar.sh` son el contrato con el actualizador.
 - **Recursos (`src/recursos.rs`):** `Assets` de gpui-kit solo trae ~100 iconos; cualquier `IconName` nuevo se añade a `icon_assets!` (un test falla si falta). La fuente es Inter (`fuentes/`, generada del woff2 de la web, licencia OFL).
+- **Integración Linux/GNOME (`src/sistema/linux.rs`):** la app reclama `com.cosmoflow.desktop` en el bus de sesión; un segundo proceso (`cosmoflow cosmoflow://tarea/42`) le pasa el enlace por D-Bus (`com.cosmoflow.Desktop1.Abrir`) y termina. Enlaces: `cosmoflow://tarea/<id>`, `cosmoflow://nota/<id>`, `cosmoflow://tarea/nueva`. Desde la AppImage (`APPIMAGE`) instala en `~/.local/share` el lanzador `com.cosmoflow.desktop.desktop` (manejador de `x-scheme-handler/cosmoflow`, acción «Nueva tarea» en el menú del dock), el icono y el proveedor de búsqueda de GNOME (`org.gnome.Shell.SearchProvider2`: tareas y notas personales, solo con la app abierta). GNOME solo lee proveedores de `XDG_DATA_DIRS`, así que el `.ini` va al primero dentro del `HOME` (el de Flatpak). La insignia de no leídas usa `com.canonical.Unity.LauncherEntry` (Ubuntu Dock / Dash to Dock). El `app_id` de Wayland y el `StartupWMClass` son `com.cosmoflow.desktop`.
 - La primera compilación tarda (GPUI es grande); las siguientes son incrementales.

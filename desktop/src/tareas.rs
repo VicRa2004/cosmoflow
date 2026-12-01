@@ -263,6 +263,35 @@ impl TareasView {
         );
     }
 
+    /// Abre en el editor una tarea que puede no estar en la lista (enlace o búsqueda del sistema).
+    pub fn abrir_por_id(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        let vista = cx.entity().downgrade();
+        cx.spawn_in(window, async move |_, cx| {
+            let r = cx
+                .background_spawn(async move { api.get::<Tarea>(&format!("/tareas/{id}")) })
+                .await;
+            cx.update(|window, cx| match r {
+                Ok(tarea) => editor_tarea::abrir(
+                    Some(tarea.clone()),
+                    Ambito {
+                        equipo_id: tarea.equipo_id,
+                        ..Ambito::default()
+                    },
+                    tarea.estado,
+                    move |_, window, cx| {
+                        vista.update(cx, |v, cx| v.cargar(window, cx)).ok();
+                    },
+                    window,
+                    cx,
+                ),
+                Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn abrir_editar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tarea) = self.tareas.iter().find(|t| t.id == id).cloned() else {
             return;

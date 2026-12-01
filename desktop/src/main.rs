@@ -58,9 +58,13 @@ fn aplicar_tema(cx: &mut App) {
 
 fn main() {
     let _monitoreo = monitoreo::iniciar();
+    let enlace = std::env::args().nth(1);
+    // Si ya hay una ventana abierta, le pasa el enlace y este proceso termina aquí.
+    #[cfg(target_os = "linux")]
+    let servicio = sistema::linux::iniciar(enlace.as_deref());
     gpui_kit::application()
         .with_assets(recursos::Recursos)
-        .run(|cx| {
+        .run(move |cx| {
             gpui_kit::init(cx);
             recursos::registrar_fuentes(cx);
             cx.set_app_identity("com.cosmoflow.desktop", "Cosmoflow");
@@ -70,6 +74,13 @@ fn main() {
             espacio::registrar_atajos(cx);
             notas::registrar_atajos(cx);
             sistema::registrar(cx);
+            cx.set_global(sistema::EnlacePendiente(
+                enlace.as_deref().and_then(sistema::Enlace::leer),
+            ));
+            #[cfg(target_os = "linux")]
+            if let Some(servicio) = servicio {
+                sistema::linux::conectar(servicio, cx);
+            }
             cx.on_window_closed(|cx, _| cx.quit()).detach();
 
             let opciones = WindowOptions {
