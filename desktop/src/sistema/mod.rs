@@ -1,9 +1,13 @@
-//! Integración con el sistema operativo: avisos nativos con acciones (completar, posponer).
+//! Integración con el sistema operativo: avisos nativos con acciones (completar, posponer),
+//! enlaces `cosmoflow://` y, en Linux, lo propio del escritorio (ver `linux.rs`).
+
+#[cfg(target_os = "linux")]
+pub mod linux;
 
 use gpui_kit::*;
 use serde_json::json;
 
-use crate::espacio::IrANotificaciones;
+use crate::espacio::{AbrirEnlacePendiente, IrANotificaciones};
 use crate::modelos::{Notificacion, Tarea};
 
 const PREFIJO: &str = "cosmoflow-notif-";
@@ -38,7 +42,7 @@ pub fn registrar(cx: &mut App) {
     cx.on_system_notification_response(|respuesta, cx| {
         let Some(accion) = respuesta.action_id else {
             cx.activate(true);
-            if let Some(ventana) = cx.windows().first() {
+            if let Some(VentanaPrincipal(ventana)) = cx.try_global::<VentanaPrincipal>() {
                 ventana
                     .update(cx, |_, window, cx| {
                         window.dispatch_action(Box::new(IrANotificaciones), cx)
@@ -80,6 +84,73 @@ pub fn registrar(cx: &mut App) {
     });
 }
 
+/// Destino de un enlace `cosmoflow://`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Enlace {
+    Tarea(i64),
+    Nota(i64),
+    NuevaTarea,
+    /// Ventanita de `tarea_rapida`, sin traer la ventana principal.
+    TareaRapida,
+}
+
+impl Enlace {
+    /// `cosmoflow://tarea/42`, `cosmoflow://nota/7`, `cosmoflow://tarea/nueva` o `…/tarea/rapida`.
+    pub fn leer(url: &str) -> Option<Self> {
+        let ruta = url.strip_prefix("cosmoflow://")?.trim_end_matches('/');
+        match ruta.split_once('/')? {
+            ("tarea", "nueva") => Some(Self::NuevaTarea),
+            ("tarea", "rapida") => Some(Self::TareaRapida),
+            ("tarea", id) => Some(Self::Tarea(id.parse().ok()?)),
+            ("nota", id) => Some(Self::Nota(id.parse().ok()?)),
+            _ => None,
+        }
+    }
+
+    pub fn url(self) -> String {
+        match self {
+            Self::Tarea(id) => format!("cosmoflow://tarea/{id}"),
+            Self::Nota(id) => format!("cosmoflow://nota/{id}"),
+            Self::NuevaTarea => "cosmoflow://tarea/nueva".into(),
+            Self::TareaRapida => "cosmoflow://tarea/rapida".into(),
+        }
+    }
+}
+
+/// Enlace por abrir; el espacio lo recoge al crearse (tras el login) o al recibir la acción.
+#[derive(Default)]
+pub struct EnlacePendiente(pub Option<Enlace>);
+impl Global for EnlacePendiente {}
+
+/// Ventana principal (la tarea rápida abre otra).
+pub struct VentanaPrincipal(pub AnyWindowHandle);
+impl Global for VentanaPrincipal {}
+
+/// Trae la ventana al frente y, si `url` es un enlace válido, lo abre.
+pub fn abrir_enlace(url: &str, cx: &mut App) {
+    let enlace = Enlace::leer(url);
+    if enlace == Some(Enlace::TareaRapida) {
+        crate::tarea_rapida::abrir(cx);
+        return;
+    }
+    cx.set_global(EnlacePendiente(enlace));
+    cx.activate(true);
+    if let Some(VentanaPrincipal(ventana)) = cx.try_global::<VentanaPrincipal>() {
+        ventana
+            .update(cx, |_, window, cx| {
+                window.activate_window();
+                window.dispatch_action(Box::new(AbrirEnlacePendiente), cx);
+            })
+            .ok();
+    }
+}
+
+/// Número de notificaciones sin leer en el icono de la app (dock), donde el sistema lo permita.
+pub fn insignia(_no_leidas: usize, _cx: &App) {
+    #[cfg(target_os = "linux")]
+    linux::insignia(_no_leidas, _cx);
+}
+
 fn etiqueta(notificacion: i64, tarea: Option<i64>) -> String {
     match tarea {
         Some(t) => format!("{PREFIJO}{notificacion}-tarea-{t}"),
@@ -108,7 +179,26 @@ fn dia_siguiente(vencimiento: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     // Sin `use super::*`: traería el `#[test]` de GPUI.
-    use super::{dia_siguiente, etiqueta, leer_etiqueta};
+    use super::{Enlace, dia_siguiente, etiqueta, leer_etiqueta};
+
+    #[test]
+    fn los_enlaces_ida_y_vuelta() {
+        for e in [
+            Enlace::Tarea(42),
+            Enlace::Nota(7),
+            Enlace::NuevaTarea,
+            Enlace::TareaRapida,
+        ] {
+            assert_eq!(Enlace::leer(&e.url()), Some(e));
+        }
+        assert_eq!(
+            Enlace::leer("cosmoflow://tarea/42/"),
+            Some(Enlace::Tarea(42))
+        );
+        assert_eq!(Enlace::leer("cosmoflow://tarea/abc"), None);
+        assert_eq!(Enlace::leer("cosmoflow://"), None);
+        assert_eq!(Enlace::leer("https://tarea/1"), None);
+    }
 
     #[test]
     fn la_etiqueta_ida_y_vuelta() {

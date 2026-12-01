@@ -26,6 +26,7 @@ use crate::papelera::PapeleraView;
 use crate::perfil::{EventoPerfil, PerfilView};
 use crate::plantillas::PlantillasView;
 use crate::recordatorios::RecordatoriosView;
+use crate::sistema::{Enlace, EnlacePendiente};
 use crate::tags::TagsView;
 use crate::tareas::TareasView;
 
@@ -43,6 +44,7 @@ actions!(
         IrARecordatorios,
         Atras,
         AbrirPaleta,
+        AbrirEnlacePendiente,
         NuevaTarea,
         Recargar,
         CerrarSesion
@@ -142,10 +144,16 @@ impl Espacio {
             |this, _, evento: &EventoNotificaciones, cx| {
                 if this.no_leidas != evento.no_leidas {
                     this.no_leidas = evento.no_leidas;
+                    crate::sistema::insignia(this.no_leidas, cx);
                     cx.notify();
                 }
             },
         );
+        crate::sistema::insignia(no_leidas, cx);
+        // Enlace con el que se lanzó la app (o que llegó antes del login).
+        cx.defer_in(window, |this, window, cx| {
+            this.abrir_enlace_pendiente(window, cx)
+        });
         Self {
             usuario,
             seccion: Seccion::Inicio,
@@ -337,6 +345,27 @@ impl Espacio {
         self.ir(Seccion::Tareas, cx);
         self.tareas(window, cx)
             .update(cx, |v, cx| v.abrir_nueva(window, cx));
+    }
+
+    fn abrir_enlace_pendiente(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(enlace) = cx.try_global::<EnlacePendiente>().and_then(|p| p.0) else {
+            return;
+        };
+        cx.set_global(EnlacePendiente(None));
+        match enlace {
+            Enlace::NuevaTarea => self.nueva_tarea(window, cx),
+            Enlace::TareaRapida => crate::tarea_rapida::abrir(cx),
+            Enlace::Tarea(id) => {
+                self.ir(Seccion::Tareas, cx);
+                self.tareas(window, cx)
+                    .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+            }
+            Enlace::Nota(id) => {
+                self.ir(Seccion::Notas, cx);
+                self.notas(window, cx)
+                    .update(cx, |v, cx| v.seleccionar(id, window, cx));
+            }
+        }
     }
 
     fn nueva_nota(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -579,6 +608,9 @@ impl Render for Espacio {
             .on_action(cx.listener(|e, _: &Atras, _, cx| e.atras(cx)))
             .on_action(cx.listener(|e, _: &AbrirPaleta, w, cx| e.abrir_paleta(w, cx)))
             .on_action(cx.listener(|e, _: &NuevaTarea, w, cx| e.nueva_tarea(w, cx)))
+            .on_action(
+                cx.listener(|e, _: &AbrirEnlacePendiente, w, cx| e.abrir_enlace_pendiente(w, cx)),
+            )
             .on_action(cx.listener(|e, _: &Recargar, w, cx| e.recargar(w, cx)))
             .on_action(cx.listener(|e, _: &CerrarSesion, w, cx| e.cerrar_sesion(w, cx)))
             .child(
