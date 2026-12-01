@@ -42,7 +42,7 @@ pub fn registrar(cx: &mut App) {
     cx.on_system_notification_response(|respuesta, cx| {
         let Some(accion) = respuesta.action_id else {
             cx.activate(true);
-            if let Some(ventana) = cx.windows().first() {
+            if let Some(VentanaPrincipal(ventana)) = cx.try_global::<VentanaPrincipal>() {
                 ventana
                     .update(cx, |_, window, cx| {
                         window.dispatch_action(Box::new(IrANotificaciones), cx)
@@ -90,14 +90,17 @@ pub enum Enlace {
     Tarea(i64),
     Nota(i64),
     NuevaTarea,
+    /// Ventanita de `tarea_rapida`, sin traer la ventana principal.
+    TareaRapida,
 }
 
 impl Enlace {
-    /// `cosmoflow://tarea/42`, `cosmoflow://nota/7` o `cosmoflow://tarea/nueva`.
+    /// `cosmoflow://tarea/42`, `cosmoflow://nota/7`, `cosmoflow://tarea/nueva` o `…/tarea/rapida`.
     pub fn leer(url: &str) -> Option<Self> {
         let ruta = url.strip_prefix("cosmoflow://")?.trim_end_matches('/');
         match ruta.split_once('/')? {
             ("tarea", "nueva") => Some(Self::NuevaTarea),
+            ("tarea", "rapida") => Some(Self::TareaRapida),
             ("tarea", id) => Some(Self::Tarea(id.parse().ok()?)),
             ("nota", id) => Some(Self::Nota(id.parse().ok()?)),
             _ => None,
@@ -109,6 +112,7 @@ impl Enlace {
             Self::Tarea(id) => format!("cosmoflow://tarea/{id}"),
             Self::Nota(id) => format!("cosmoflow://nota/{id}"),
             Self::NuevaTarea => "cosmoflow://tarea/nueva".into(),
+            Self::TareaRapida => "cosmoflow://tarea/rapida".into(),
         }
     }
 }
@@ -118,11 +122,20 @@ impl Enlace {
 pub struct EnlacePendiente(pub Option<Enlace>);
 impl Global for EnlacePendiente {}
 
+/// Ventana principal (la tarea rápida abre otra).
+pub struct VentanaPrincipal(pub AnyWindowHandle);
+impl Global for VentanaPrincipal {}
+
 /// Trae la ventana al frente y, si `url` es un enlace válido, lo abre.
 pub fn abrir_enlace(url: &str, cx: &mut App) {
-    cx.set_global(EnlacePendiente(Enlace::leer(url)));
+    let enlace = Enlace::leer(url);
+    if enlace == Some(Enlace::TareaRapida) {
+        crate::tarea_rapida::abrir(cx);
+        return;
+    }
+    cx.set_global(EnlacePendiente(enlace));
     cx.activate(true);
-    if let Some(ventana) = cx.windows().first() {
+    if let Some(VentanaPrincipal(ventana)) = cx.try_global::<VentanaPrincipal>() {
         ventana
             .update(cx, |_, window, cx| {
                 window.activate_window();
@@ -170,7 +183,12 @@ mod tests {
 
     #[test]
     fn los_enlaces_ida_y_vuelta() {
-        for e in [Enlace::Tarea(42), Enlace::Nota(7), Enlace::NuevaTarea] {
+        for e in [
+            Enlace::Tarea(42),
+            Enlace::Nota(7),
+            Enlace::NuevaTarea,
+            Enlace::TareaRapida,
+        ] {
             assert_eq!(Enlace::leer(&e.url()), Some(e));
         }
         assert_eq!(

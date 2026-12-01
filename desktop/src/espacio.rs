@@ -354,6 +354,7 @@ impl Espacio {
         cx.set_global(EnlacePendiente(None));
         match enlace {
             Enlace::NuevaTarea => self.nueva_tarea(window, cx),
+            Enlace::TareaRapida => crate::tarea_rapida::abrir(cx),
             Enlace::Tarea(id) => {
                 self.ir(Seccion::Tareas, cx);
                 self.tareas(window, cx)

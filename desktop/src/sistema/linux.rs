@@ -76,10 +76,17 @@ pub fn conectar(servicio: Servicio, cx: &mut App) {
     let Servicio { conexion, tx, rx } = servicio;
     let buscador = Buscador {
         api: crate::api(cx),
-        enlaces: tx,
+        enlaces: tx.clone(),
         titulos: Mutex::default(),
     };
     conexion.object_server().at(RUTA_BUSQUEDA, buscador).ok();
+    let portal = conexion.inner().clone();
+    cx.background_spawn(async move {
+        if let Err(e) = atajo_global(portal, tx).await {
+            eprintln!("Atajo global no disponible: {e}");
+        }
+    })
+    .detach();
     cx.set_global(Bus(conexion));
     cx.spawn(async move |cx| {
         while let Ok(url) = rx.recv().await {
@@ -89,6 +96,39 @@ pub fn conectar(servicio: Servicio, cx: &mut App) {
     .detach();
     std::thread::spawn(integrar);
 }
+
+/// Atajo del sistema (portal `GlobalShortcuts`, GNOME 48+) que abre la tarea rápida aunque
+/// Cosmoflow no tenga el foco. GNOME pide confirmarlo la primera vez y deja cambiarlo en
+/// Configuración → Aplicaciones → Cosmoflow.
+async fn atajo_global(
+    conexion: zbus::Connection,
+    enlaces: async_channel::Sender<String>,
+) -> ashpd::Result<()> {
+    use ashpd::desktop::global_shortcuts::{GlobalShortcuts, NewShortcut};
+    use futures_util::StreamExt as _;
+
+    // Una app sin sandbox debe identificarse antes de su primera llamada a un portal.
+    ashpd::register_host_app_with_connection(conexion.clone(), ID.try_into()?).await?;
+    let portal = GlobalShortcuts::with_connection(conexion).await?;
+    let sesion = portal.create_session(Default::default()).await?;
+    let atajo = NewShortcut::new(ATAJO_TAREA_RAPIDA, "Crear una tarea rápida")
+        .preferred_trigger("CTRL+ALT+N");
+    portal
+        .bind_shortcuts(&sesion, &[atajo], None, Default::default())
+        .await?
+        .response()?;
+    let mut activados = portal.receive_activated().await?;
+    while let Some(activado) = activados.next().await {
+        if activado.shortcut_id() == ATAJO_TAREA_RAPIDA {
+            enlaces.send(Enlace::TareaRapida.url()).await.ok();
+        }
+    }
+    // La sesión vive mientras se escuchan sus atajos.
+    drop(sesion);
+    Ok(())
+}
+
+const ATAJO_TAREA_RAPIDA: &str = "tarea-rapida";
 
 /// Contador del icono en Ubuntu Dock / Dash to Dock (API `LauncherEntry` de Unity).
 pub fn insignia(no_leidas: usize, cx: &App) {

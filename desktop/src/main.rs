@@ -23,6 +23,7 @@ mod recordatorios;
 mod recursos;
 mod sistema;
 mod tags;
+mod tarea_rapida;
 mod tareas;
 
 use std::rc::Rc;
@@ -81,7 +82,13 @@ fn main() {
             if let Some(servicio) = servicio {
                 sistema::linux::conectar(servicio, cx);
             }
-            cx.on_window_closed(|cx, _| cx.quit()).detach();
+            // La tarea rápida es otra ventana: cerrarla no debe cerrar la app.
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
 
             let opciones = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(800.)), cx)),
@@ -89,10 +96,11 @@ fn main() {
                 app_id: Some("com.cosmoflow.desktop".into()),
                 ..TitleBar::window_options()
             };
-            gpui_kit::open_window(opciones, cx, |window, cx| {
+            let (ventana, _) = gpui_kit::open_window(opciones, cx, |window, cx| {
                 cx.new(|cx| app::CosmoflowApp::new(window, cx))
             })
             .expect("no se pudo abrir la ventana");
+            cx.set_global(sistema::VentanaPrincipal(ventana));
             cx.activate(true);
         });
 }
