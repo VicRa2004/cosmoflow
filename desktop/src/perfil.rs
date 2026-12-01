@@ -86,8 +86,8 @@ pub struct PerfilView {
     revision: u64,
     enviando_verificacion: bool,
     cerrando_sesiones: bool,
-    /// La misma vista sirve «Perfil» (cuenta y seguridad) y «Configuración» (apariencia, avisos…).
-    configuracion: bool,
+    /// Pestaña abierta (índice en `PESTANAS`): Perfil abre «Cuenta» y Configuración «Apariencia».
+    pestana: usize,
     tamano_letra: f32,
 }
 
@@ -108,7 +108,7 @@ impl PerfilView {
             revision: 0,
             enviando_verificacion: false,
             cerrando_sesiones: false,
-            configuracion: false,
+            pestana: 0,
             tamano_letra: crate::preferencias::tamano_letra(cx),
         };
         vista.cargar(window, cx);
@@ -156,7 +156,7 @@ impl PerfilView {
     }
 
     pub fn mostrar_configuracion(&mut self, configuracion: bool, cx: &mut Context<Self>) {
-        self.configuracion = configuracion;
+        self.pestana = if configuracion { PESTANA_APARIENCIA } else { 0 };
         cx.notify();
     }
 
@@ -853,28 +853,59 @@ impl PerfilView {
     }
 }
 
+const PESTANAS: [&str; 5] = [
+    "Cuenta",
+    "Seguridad",
+    "Apariencia",
+    "Notificaciones",
+    "Acerca de",
+];
+const PESTANA_APARIENCIA: usize = 2;
+
 impl Render for PerfilView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (id, paginas) = if self.configuracion {
-            (
-                "config-ajustes",
-                vec![
-                    self.pagina_apariencia(cx),
-                    self.pagina_notificaciones(cx),
-                    self.pagina_acerca(cx),
-                ],
-            )
-        } else {
-            (
-                "perfil-ajustes",
-                vec![self.pagina_cuenta(cx), self.pagina_seguridad(cx)],
-            )
+        let pagina = match self.pestana {
+            0 => self.pagina_cuenta(cx),
+            1 => self.pagina_seguridad(cx),
+            2 => self.pagina_apariencia(cx),
+            3 => self.pagina_notificaciones(cx),
+            _ => self.pagina_acerca(cx),
         };
-        div().size_full().child(
-            Settings::new(id)
-                .with_group_variant(GroupBoxVariant::Outline)
-                .pages(paginas),
-        )
+        // Las pestañas sustituyen al menú lateral de `Settings`: así el sidebar de la app sigue
+        // visible y no hay dos columnas de navegación. Su título ya lo dice la pestaña.
+        let oculto = StyleRefinement::default().hidden();
+        v_flex()
+            .size_full()
+            .child(
+                v_flex()
+                    .px_6()
+                    .pt_5()
+                    .gap_3()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
+                    .child(div().text_2xl().font_semibold().child("Ajustes"))
+                    .child(
+                        TabBar::new("ajustes-pestanas")
+                            .underline()
+                            .small()
+                            .selected_index(self.pestana)
+                            .children(PESTANAS)
+                            .on_click(cx.listener(|this, i: &usize, _, cx| {
+                                this.pestana = *i;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div().flex_1().min_h_0().child(
+                    Settings::new(("ajustes", self.pestana))
+                        .sidebar_width(px(0.))
+                        .sidebar_size_range(px(0.)..px(0.))
+                        .sidebar_style(&oculto)
+                        .with_group_variant(GroupBoxVariant::Outline)
+                        .page(pagina.header_style(&oculto)),
+                ),
+            )
     }
 }
 

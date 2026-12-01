@@ -957,9 +957,11 @@ mod tests {
             tag_ids: vec![],
             responsable_ids: vec![],
             organizacion_id: None,
+            equipo_id: None,
             proyecto_id: None,
             subtareas: Vec::<Subtarea>::new(),
             bloqueada: false,
+            revisor_ids: vec![],
         }
     }
 
