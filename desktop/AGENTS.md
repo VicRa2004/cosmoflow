@@ -38,7 +38,7 @@ desktop/
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
     ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles) en <config del SO>/cosmoflow/preferencias.json
     ├── sistema.rs      # integración con el SO: avisos nativos con botones (Completar, Posponer un día) vía `show_system_notification`
-    └── <capacidad>.rs  # una vista por capacidad (inicio, tareas, notas/, calendario, organizaciones/, notificaciones, tags, plantillas, perfil)
+    └── <capacidad>.rs  # una vista por capacidad (inicio = Pendientes, tareas, notas/, calendario, recordatorios, organizaciones/, notificaciones, tags, plantillas, papelera, perfil)
 ```
 
 Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/`. Si una capacidad crece mucho, pasa a `src/<capacidad>/`.
@@ -52,7 +52,9 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 - Errores de acciones → `window.push_notification(Notification::error(..))`; errores de carga → `Alert` en la vista.
 - IDs de elementos repetidos con el id de dominio (`("tarea", id)`), nunca con el índice.
 - Paridad con móvil: cada pantalla ofrece las mismas opciones que `mobile/lib/modules/<capacidad>` con diseño de escritorio (maestro-detalle, paneles, atajos).
-- Atajos: `Ctrl`/`Cmd` + `1`–`6` secciones, `,` configuración, `K` paleta, `N` nueva tarea, `R` recargar (`espacio.rs`). Un comando nuevo va en la paleta y, si es frecuente, con atajo.
+- Atajos: `Ctrl`/`Cmd` + `1`–`7` secciones (`7` recordatorios), `,` configuración, `K` paleta, `N` nueva tarea, `R` recargar; «Atrás» con `Alt+←` (`Cmd+[` en macOS) o el botón de la barra superior (`espacio.rs`). Un comando nuevo va en la paleta y, si es frecuente, con atajo.
+- El sidebar de la app se ve siempre. Perfil y Configuración son pestañas (Cuenta, Seguridad, Apariencia, Notificaciones, Acerca de) de `PerfilView`, no una pantalla aparte.
+- «Atrás» recorre el historial de secciones de `Espacio`; si la sección tiene un detalle abierto (proyecto o equipo en Organizaciones), lo cierra primero.
 - Textos de UI y código en español (ver `../AGENTS.md`).
 
 ## Operación

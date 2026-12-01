@@ -1,4 +1,5 @@
-//! Inicio (dashboard): pendientes agrupadas por vencimiento, resumen y detalle (paneles redimensionables).
+//! Pendientes (portada), como `/dashboard` en la web: pestañas «Por hacer», «Por revisar» y
+//! «Esperando revisión», cada una con su lista y el detalle de la tarea seleccionada al lado.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
@@ -6,7 +7,6 @@ use gpui_kit::component::{
     ActiveTheme,
     alert::Alert,
     button::{Button, ButtonVariants as _},
-    checkbox::Checkbox,
     notification::Notification,
     spinner::Spinner,
     tab::TabBar,
@@ -21,55 +21,86 @@ use crate::calendario::{
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tarea};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum FiltroInicio {
-    Todas,
-    Atrasadas,
-    Hoy,
-    Proximas,
-    SinFecha,
+enum Pestana {
+    PorHacer,
+    PorRevisar,
+    Esperando,
 }
 
-impl FiltroInicio {
-    const TODOS: [Self; 5] = [
-        Self::Todas,
-        Self::Atrasadas,
-        Self::Hoy,
-        Self::Proximas,
-        Self::SinFecha,
-    ];
+impl Pestana {
+    const TODAS: [Self; 3] = [Self::PorHacer, Self::PorRevisar, Self::Esperando];
 
     fn etiqueta(self) -> &'static str {
         match self {
-            Self::Todas => "Todas",
-            Self::Atrasadas => "Atrasadas",
-            Self::Hoy => "Hoy",
-            Self::Proximas => "Próximas",
-            Self::SinFecha => "Sin fecha",
+            Self::PorHacer => "Por hacer",
+            Self::PorRevisar => "Por revisar",
+            Self::Esperando => "Esperando revisión",
+        }
+    }
+
+    /// Las mismas consultas que `useTareasQuery` de la web.
+    fn ruta(self) -> &'static str {
+        match self {
+            Self::PorHacer => "/tareas/pendientes?limite=100&sinRevision=true",
+            Self::PorRevisar => "/tareas?porRevisar=true&limite=100",
+            Self::Esperando => "/tareas?asignadas=true&estado=en_revision&limite=100",
+        }
+    }
+
+    fn vacio(self) -> (&'static str, &'static str) {
+        match self {
+            Self::PorHacer => (
+                "Nada pendiente",
+                "Crea una tarea y aparecerá aquí, ordenada por vencimiento.",
+            ),
+            Self::PorRevisar => (
+                "Nada por revisar",
+                "Cuando te entreguen una tarea que revisas tú, aparecerá aquí.",
+            ),
+            Self::Esperando => (
+                "Nada esperando revisión",
+                "Las tareas de equipo o proyecto que entregues aparecerán aquí hasta que las revisen.",
+            ),
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ResumenInicio {
-    total_abiertas: i64,
-    atrasadas: usize,
-    para_hoy: usize,
-    proximas: usize,
-    sin_fecha: usize,
-    prioridad_alta: usize,
-    en_progreso: usize,
+/// Lo que ofrece el botón de cada tarea (igual que `BotonCompletar` de la web).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Accion {
+    Completar,
+    /// En equipo o proyecto, completar sin ser revisor la manda a revisión.
+    Entregar,
+    Reabrir,
+    /// Soy su revisor: aprobar o devolver.
+    Revisar,
+    /// Entregada; espera a otro revisor.
+    EnRevision,
+    Ninguna,
+}
+
+fn accion_tarea(t: &Tarea, yo: Option<i64>) -> Accion {
+    let soy_revisor = yo.is_some_and(|yo| t.revisor_ids.contains(&yo));
+    match t.estado {
+        EstadoTarea::Cancelada => Accion::Ninguna,
+        EstadoTarea::EnRevision if soy_revisor => Accion::Revisar,
+        EstadoTarea::EnRevision => Accion::EnRevision,
+        EstadoTarea::Completada => Accion::Reabrir,
+        _ if t.tiene_revision() && !soy_revisor => Accion::Entregar,
+        _ => Accion::Completar,
+    }
 }
 
 #[derive(Debug)]
-struct GruposInicio<'a> {
+struct GruposVencimiento<'a> {
     atrasadas: Vec<&'a Tarea>,
     hoy: Vec<&'a Tarea>,
     proximas: Vec<&'a Tarea>,
     sin_fecha: Vec<&'a Tarea>,
 }
 
-fn clasificar_pendientes<'a>(tareas: &'a [Tarea], hoy: FechaCivil) -> GruposInicio<'a> {
-    let mut grupos = GruposInicio {
+fn clasificar_pendientes<'a>(tareas: &'a [Tarea], hoy: FechaCivil) -> GruposVencimiento<'a> {
+    let mut grupos = GruposVencimiento {
         atrasadas: vec![],
         hoy: vec![],
         proximas: vec![],
@@ -86,30 +117,13 @@ fn clasificar_pendientes<'a>(tareas: &'a [Tarea], hoy: FechaCivil) -> GruposInic
     grupos
 }
 
-fn calcular_resumen(tareas: &[Tarea], total: i64, hoy: FechaCivil) -> ResumenInicio {
-    let grupos = clasificar_pendientes(tareas, hoy);
-    ResumenInicio {
-        total_abiertas: total.max(tareas.len() as i64),
-        atrasadas: grupos.atrasadas.len(),
-        para_hoy: grupos.hoy.len(),
-        proximas: grupos.proximas.len(),
-        sin_fecha: grupos.sin_fecha.len(),
-        prioridad_alta: tareas
-            .iter()
-            .filter(|t| t.prioridad == Prioridad::Alta)
-            .count(),
-        en_progreso: tareas
-            .iter()
-            .filter(|t| t.estado == EstadoTarea::EnProgreso)
-            .count(),
-    }
-}
-
 pub struct InicioView {
-    tareas: Vec<Tarea>,
-    total: i64,
-    filtro: FiltroInicio,
+    pestana: Pestana,
+    /// Una lista por pestaña (orden de `Pestana::TODAS`) y su total en el backend.
+    listas: [Vec<Tarea>; 3],
+    totales: [i64; 3],
     seleccion: Option<i64>,
+    yo: Option<i64>,
     cargando: bool,
     error: Option<SharedString>,
     revision: u64,
@@ -118,10 +132,11 @@ pub struct InicioView {
 impl InicioView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut vista = Self {
-            tareas: vec![],
-            total: 0,
-            filtro: FiltroInicio::Todas,
+            pestana: Pestana::PorHacer,
+            listas: Default::default(),
+            totales: [0; 3],
             seleccion: None,
+            yo: None,
             cargando: false,
             error: None,
             revision: 0,
@@ -130,18 +145,41 @@ impl InicioView {
         vista
     }
 
+    fn indice(&self) -> usize {
+        Pestana::TODAS
+            .iter()
+            .position(|p| *p == self.pestana)
+            .unwrap_or(0)
+    }
+
+    fn lista(&self) -> &[Tarea] {
+        &self.listas[self.indice()]
+    }
+
+    fn seleccionar_primera_si_falta(&mut self) {
+        if !self.lista().iter().any(|t| Some(t.id) == self.seleccion) {
+            self.seleccion = self.lista().first().map(|t| t.id);
+        }
+    }
+
+    /// Carga las tres pestañas: una acción en una cambia los contadores de las otras.
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.revision += 1;
         let revision = self.revision;
         self.cargando = true;
         self.error = None;
+        self.yo = crate::api(cx).usuario().map(|u| u.id);
         cx.notify();
 
         let api = crate::api(cx);
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
                 .background_spawn(async move {
-                    api.get::<Pagina<Tarea>>("/tareas/pendientes?limite=100")
+                    let mut paginas = Vec::with_capacity(3);
+                    for p in Pestana::TODAS {
+                        paginas.push(api.get::<Pagina<Tarea>>(p.ruta())?);
+                    }
+                    Ok::<_, crate::api::ErrorApi>(paginas)
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -150,12 +188,12 @@ impl InicioView {
                 }
                 this.cargando = false;
                 match r {
-                    Ok(p) => {
-                        this.total = p.total_elementos;
-                        this.tareas = p.datos;
-                        if !this.tareas.iter().any(|t| Some(t.id) == this.seleccion) {
-                            this.seleccion = this.tareas.first().map(|t| t.id);
+                    Ok(paginas) => {
+                        for (i, p) in paginas.into_iter().enumerate() {
+                            this.totales[i] = p.total_elementos;
+                            this.listas[i] = p.datos;
                         }
+                        this.seleccionar_primera_si_falta();
                     }
                     Err(e) => this.error = Some(e.mensaje.into()),
                 }
@@ -166,40 +204,40 @@ impl InicioView {
         .detach();
     }
 
-    fn completar_tarea(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+    fn cambiar_estado(
+        &mut self,
+        id: i64,
+        estado: EstadoTarea,
+        exito: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let api = crate::api(cx);
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
                 .background_spawn(async move {
-                    api.put::<Tarea>(&format!("/tareas/{id}"), json!({ "estado": "completada" }))
+                    api.put::<Tarea>(&format!("/tareas/{id}"), json!({ "estado": estado.api() }))
                 })
                 .await;
-            this.update_in(cx, |this, window, cx| {
-                match r {
-                    Ok(_) => {
-                        this.tareas.retain(|t| t.id != id);
-                        this.total = (this.total - 1).max(0);
-                        if this.seleccion == Some(id) {
-                            this.seleccion = this.tareas.first().map(|t| t.id);
-                        }
-                        window.push_notification(Notification::success("Tarea completada."), cx);
-                    }
-                    Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
+            this.update_in(cx, |this, window, cx| match r {
+                Ok(_) => {
+                    window.push_notification(Notification::success(exito), cx);
+                    this.cargar(window, cx);
                 }
-                cx.notify();
+                Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
             })
             .ok();
         })
         .detach();
     }
 
-    /// Mismo editor completo que en Tareas; al guardar se recarga el resumen.
+    /// Mismo editor completo que en Tareas; al guardar se recargan las pestañas.
     fn abrir_nueva_tarea(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let vista = cx.entity().downgrade();
         crate::editor_tarea::abrir(
             None,
             crate::editor_tarea::Ambito::default(),
-            crate::modelos::EstadoTarea::Pendiente,
+            EstadoTarea::Pendiente,
             move |_, window, cx| {
                 vista.update(cx, |v, cx| v.cargar(window, cx)).ok();
             },
@@ -208,163 +246,169 @@ impl InicioView {
         );
     }
 
-    fn render_cabecera(&self, resumen: &ResumenInicio, cx: &mut Context<Self>) -> impl IntoElement {
-        let subtitulo = match resumen.total_abiertas {
-            0 => "Sin tareas abiertas por ahora".to_string(),
-            1 => "1 tarea abierta".to_string(),
-            n => format!("{n} tareas abiertas"),
+    /// Botones de acción de una tarea; `clave` distingue los de la fila y los del detalle.
+    fn botones_accion(&self, t: &Tarea, clave: &'static str, cx: &mut Context<Self>) -> Div {
+        let id = t.id;
+        let boton = |nombre: &'static str, icono: IconName, etiqueta: &'static str| {
+            Button::new(SharedString::from(format!("{clave}-{nombre}-{id}")))
+                .outline()
+                .small()
+                .icon(icono)
+                .label(etiqueta)
         };
-
-        h_flex()
-            .justify_between()
-            .items_center()
-            .gap_3()
-            .px_6()
-            .pt_5()
-            .pb_3()
-            .child(
-                v_flex()
-                    .gap_0p5()
-                    .child(div().text_2xl().font_semibold().child("Inicio"))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(subtitulo),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        Button::new("inicio-recargar")
-                            .outline()
-                            .small()
-                            .icon(IconName::RefreshCw)
-                            .label("Recargar")
-                            .on_click(cx.listener(|this, _, window, cx| this.cargar(window, cx))),
+        let accion = accion_tarea(t, self.yo);
+        h_flex().gap_2().flex_shrink_0().map(|d| match accion {
+            Accion::Completar | Accion::Entregar => {
+                let entrega = accion == Accion::Entregar;
+                d.child(
+                    boton(
+                        "completar",
+                        if entrega {
+                            IconName::Send
+                        } else {
+                            IconName::CircleCheck
+                        },
+                        if entrega { "Entregar" } else { "Completar" },
                     )
-                    .child(
-                        Button::new("inicio-nueva")
-                            .primary()
-                            .small()
-                            .icon(IconName::Plus)
-                            .label("Nueva tarea")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.abrir_nueva_tarea(window, cx)
-                            })),
-                    ),
-            )
+                    // Hasta resolver sus dependencias (el backend también lo exige).
+                    .disabled(t.bloqueada)
+                    .when(t.bloqueada, |b| b.tooltip("Bloqueada por otras tareas"))
+                    .when(entrega && !t.bloqueada, |b| b.tooltip("Enviar a revisión"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let exito = if entrega {
+                            "Tarea entregada a revisión."
+                        } else {
+                            "Tarea completada."
+                        };
+                        this.cambiar_estado(id, EstadoTarea::Completada, exito, window, cx)
+                    })),
+                )
+            }
+            Accion::Reabrir => d.child(boton("reabrir", IconName::RotateCcw, "Reabrir").on_click(
+                cx.listener(move |this, _, window, cx| {
+                    this.cambiar_estado(id, EstadoTarea::Pendiente, "Tarea reabierta.", window, cx)
+                }),
+            )),
+            Accion::Revisar => d
+                .child(
+                    boton("devolver", IconName::Undo2, "Devolver").on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.cambiar_estado(
+                                id,
+                                EstadoTarea::EnProgreso,
+                                "Tarea devuelta.",
+                                window,
+                                cx,
+                            )
+                        },
+                    )),
+                )
+                .child(
+                    boton("aprobar", IconName::CircleCheck, "Aprobar").on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.cambiar_estado(
+                                id,
+                                EstadoTarea::Completada,
+                                "Tarea aprobada.",
+                                window,
+                                cx,
+                            )
+                        },
+                    )),
+                ),
+            Accion::EnRevision => d.child(
+                Button::new(("en-revision", id as u64))
+                    .outline()
+                    .small()
+                    .label("En revisión")
+                    .disabled(true),
+            ),
+            Accion::Ninguna => d,
+        })
     }
 
-    fn render_tarjetas_resumen(
-        &self,
-        resumen: &ResumenInicio,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let en_progreso_txt = match resumen.en_progreso {
-            0 => "Listas para trabajar".to_string(),
-            1 => "1 en progreso".to_string(),
-            n => format!("{n} en progreso"),
-        };
-        let tarjeta = |id: &'static str,
-                       titulo: &'static str,
-                       valor: String,
-                       pie: String,
-                       acento: Option<Hsla>,
-                       filtro: FiltroInicio| {
-            let activa = self.filtro == filtro;
-            v_flex()
-                .id(id)
-                .flex_1()
-                .min_w_0()
-                .p_3()
-                .gap_1()
-                .rounded(cx.theme().radius)
-                .border_1()
-                .border_color(if activa {
-                    cx.theme().primary
-                } else {
-                    cx.theme().border
-                })
-                .bg(if activa {
-                    cx.theme().accent.opacity(0.4)
-                } else {
-                    cx.theme().muted.opacity(0.2)
-                })
-                .hover(|d| d.bg(cx.theme().accent.opacity(0.35)))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.filtro = filtro;
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(titulo),
-                )
-                .child(
-                    div()
-                        .text_2xl()
-                        .font_semibold()
-                        .when_some(acento, |d, c| d.text_color(c))
-                        .child(valor),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .truncate()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(pie),
-                )
-        };
+    fn render_cabecera(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let saludo = crate::api(cx)
+            .usuario()
+            .map(|u| format!("Hola, {}.", u.nombre))
+            .unwrap_or_default();
+        let indice = self.indice();
+        let etiquetas: Vec<String> = Pestana::TODAS
+            .iter()
+            .zip(self.totales)
+            .map(|(p, total)| match total {
+                0 => p.etiqueta().to_string(),
+                n => format!("{} ({n})", p.etiqueta()),
+            })
+            .collect();
 
-        h_flex()
-            .gap_3()
+        v_flex()
             .px_6()
-            .pb_3()
-            .child(tarjeta(
-                "kpi-abiertas",
-                "Abiertas",
-                resumen.total_abiertas.to_string(),
-                en_progreso_txt,
-                None,
-                FiltroInicio::Todas,
-            ))
-            .child(tarjeta(
-                "kpi-atrasadas",
-                "Atrasadas",
-                resumen.atrasadas.to_string(),
-                if resumen.atrasadas == 0 {
-                    "Al día".into()
-                } else {
-                    "Requieren atención".into()
-                },
-                (resumen.atrasadas > 0).then_some(cx.theme().danger),
-                FiltroInicio::Atrasadas,
-            ))
-            .child(tarjeta(
-                "kpi-hoy",
-                "Para hoy",
-                resumen.para_hoy.to_string(),
-                format!("{} próximas", resumen.proximas),
-                (resumen.para_hoy > 0).then_some(cx.theme().warning),
-                FiltroInicio::Hoy,
-            ))
-            .child(tarjeta(
-                "kpi-alta",
-                "Prioridad alta",
-                resumen.prioridad_alta.to_string(),
-                format!("{} sin fecha", resumen.sin_fecha),
-                (resumen.prioridad_alta > 0).then_some(cx.theme().danger),
-                FiltroInicio::SinFecha,
-            ))
+            .pt_5()
+            .gap_3()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                h_flex()
+                    .justify_between()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        v_flex()
+                            .gap_0p5()
+                            .child(div().text_2xl().font_semibold().child("Pendientes"))
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(saludo),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(
+                                Button::new("inicio-recargar")
+                                    .ghost()
+                                    .small()
+                                    .icon(IconName::RefreshCw)
+                                    .tooltip("Recargar")
+                                    .on_click(
+                                        cx.listener(|this, _, window, cx| this.cargar(window, cx)),
+                                    ),
+                            )
+                            .child(
+                                Button::new("inicio-nueva")
+                                    .primary()
+                                    .small()
+                                    .icon(IconName::Plus)
+                                    .label("Nueva tarea")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.abrir_nueva_tarea(window, cx)
+                                    })),
+                            ),
+                    ),
+            )
+            .child(
+                TabBar::new("pestanas-pendientes")
+                    .underline()
+                    .small()
+                    .selected_index(indice)
+                    .children(etiquetas)
+                    .on_click(cx.listener(|this, i: &usize, _, cx| {
+                        if let Some(&p) = Pestana::TODAS.get(*i) {
+                            this.pestana = p;
+                            this.seleccion = None;
+                            this.seleccionar_primera_si_falta();
+                            cx.notify();
+                        }
+                    })),
+            )
     }
 
     fn fila_tarea(&self, t: &Tarea, hoy: FechaCivil, cx: &mut Context<Self>) -> impl IntoElement {
         let id = t.id;
         let seleccionada = self.seleccion == Some(id);
-        let completada = t.estado == EstadoTarea::Completada;
         let (vence_txt, urgencia) =
             etiqueta_vencimiento(t.fecha_vencimiento.as_deref(), t.estado.is_abierta(), hoy);
         let color_vence = match urgencia {
@@ -372,10 +416,12 @@ impl InicioView {
             UrgenciaVencimiento::HoyOManana => cx.theme().warning,
             UrgenciaVencimiento::Normal => cx.theme().muted_foreground,
         };
+        let compartida =
+            t.organizacion_id.is_some() || t.proyecto_id.is_some() || t.equipo_id.is_some();
 
         h_flex()
             .id(("inicio-tarea", id as u64))
-            .gap_2p5()
+            .gap_3()
             .px_3()
             .py_2()
             .rounded(cx.theme().radius)
@@ -386,15 +432,6 @@ impl InicioView {
                 cx.notify();
             }))
             .child(
-                Checkbox::new(("inicio-check", id as u64))
-                    .checked(completada)
-                    .on_click(cx.listener(move |this, marcada: &bool, window, cx| {
-                        if *marcada {
-                            this.completar_tarea(id, window, cx);
-                        }
-                    })),
-            )
-            .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
@@ -404,9 +441,6 @@ impl InicioView {
                             .text_sm()
                             .font_medium()
                             .truncate()
-                            .when(completada, |d| {
-                                d.line_through().text_color(cx.theme().muted_foreground)
-                            })
                             .child(t.titulo.clone()),
                     )
                     .child(
@@ -414,23 +448,22 @@ impl InicioView {
                             .gap_2()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .when(t.prioridad == Prioridad::Alta, |d| {
-                                d.child(div().text_color(cx.theme().danger).child("● Alta"))
-                            })
+                            .child(if compartida { "Compartida" } else { "Personal" })
+                            .child("·")
                             .child(div().text_color(color_vence).child(vence_txt))
-                            .when(t.estado == EstadoTarea::EnProgreso, |d| {
-                                d.child("· En progreso")
+                            .when(t.prioridad == Prioridad::Alta, |d| {
+                                d.child(div().text_color(cx.theme().danger).child("· Alta"))
                             })
-                            .when(t.bloqueada, |d| d.child("· Bloqueada"))
-                            .when(
-                                t.organizacion_id.is_some() || t.proyecto_id.is_some(),
-                                |d| d.child("· Compartida"),
-                            ),
+                            .when(t.estado != EstadoTarea::Pendiente, |d| {
+                                d.child(format!("· {}", t.estado.etiqueta()))
+                            })
+                            .when(t.bloqueada, |d| d.child("· Bloqueada")),
                     ),
             )
+            .child(self.botones_accion(t, "fila", cx))
     }
 
-    fn render_seccion_grupo(
+    fn grupo(
         &self,
         id: &'static str,
         titulo: &'static str,
@@ -456,16 +489,15 @@ impl InicioView {
                         .pt_2()
                         .pb_1()
                         .justify_between()
+                        .text_xs()
                         .child(
                             div()
-                                .text_xs()
                                 .font_semibold()
                                 .when_some(acento, |d, c| d.text_color(c))
                                 .child(titulo),
                         )
                         .child(
                             div()
-                                .text_xs()
                                 .text_color(cx.theme().muted_foreground)
                                 .child(tareas.len().to_string()),
                         ),
@@ -476,227 +508,107 @@ impl InicioView {
     }
 
     fn render_lista(&self, hoy: FechaCivil, cx: &mut Context<Self>) -> impl IntoElement {
-        let indice = FiltroInicio::TODOS
-            .iter()
-            .position(|f| *f == self.filtro)
-            .unwrap_or(0);
-        let grupos = clasificar_pendientes(&self.tareas, hoy);
-
-        let secciones: Vec<AnyElement> = match self.filtro {
-            FiltroInicio::Todas => [
-                self.render_seccion_grupo(
+        // «Por hacer» va agrupada por vencimiento; las de revisión, tal cual llegan.
+        let filas: Vec<AnyElement> = if self.pestana == Pestana::PorHacer {
+            let g = clasificar_pendientes(self.lista(), hoy);
+            [
+                self.grupo(
                     "sec-atrasadas",
                     "ATRASADAS",
-                    &grupos.atrasadas,
+                    &g.atrasadas,
                     hoy,
                     Some(cx.theme().danger),
                     cx,
                 ),
-                self.render_seccion_grupo(
-                    "sec-hoy",
-                    "HOY",
-                    &grupos.hoy,
-                    hoy,
-                    Some(cx.theme().warning),
-                    cx,
-                ),
-                self.render_seccion_grupo(
-                    "sec-proximas",
-                    "PRÓXIMAS",
-                    &grupos.proximas,
-                    hoy,
-                    None,
-                    cx,
-                ),
-                self.render_seccion_grupo(
-                    "sec-sin-fecha",
-                    "SIN FECHA",
-                    &grupos.sin_fecha,
-                    hoy,
-                    None,
-                    cx,
-                ),
+                self.grupo("sec-hoy", "HOY", &g.hoy, hoy, Some(cx.theme().warning), cx),
+                self.grupo("sec-proximas", "PRÓXIMAS", &g.proximas, hoy, None, cx),
+                self.grupo("sec-sin-fecha", "SIN FECHA", &g.sin_fecha, hoy, None, cx),
             ]
             .into_iter()
             .flatten()
-            .collect(),
-            FiltroInicio::Atrasadas => self
-                .render_seccion_grupo(
-                    "sec-atrasadas",
-                    "ATRASADAS",
-                    &grupos.atrasadas,
-                    hoy,
-                    Some(cx.theme().danger),
-                    cx,
-                )
-                .into_iter()
-                .collect(),
-            FiltroInicio::Hoy => self
-                .render_seccion_grupo(
-                    "sec-hoy",
-                    "HOY",
-                    &grupos.hoy,
-                    hoy,
-                    Some(cx.theme().warning),
-                    cx,
-                )
-                .into_iter()
-                .collect(),
-            FiltroInicio::Proximas => self
-                .render_seccion_grupo("sec-proximas", "PRÓXIMAS", &grupos.proximas, hoy, None, cx)
-                .into_iter()
-                .collect(),
-            FiltroInicio::SinFecha => self
-                .render_seccion_grupo(
-                    "sec-sin-fecha",
-                    "SIN FECHA",
-                    &grupos.sin_fecha,
-                    hoy,
-                    None,
-                    cx,
-                )
-                .into_iter()
-                .collect(),
+            .collect()
+        } else {
+            self.lista()
+                .iter()
+                .map(|t| self.fila_tarea(t, hoy, cx).into_any_element())
+                .collect()
         };
+        let (titulo_vacio, texto_vacio) = self.pestana.vacio();
 
         v_flex()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .child(
-                div().px_6().py_3().child(
-                    TabBar::new("filtro-inicio")
-                        .segmented()
-                        .small()
-                        .selected_index(indice)
-                        .children(FiltroInicio::TODOS.map(|f| f.etiqueta()))
-                        .on_click(cx.listener(|this, i: &usize, _, cx| {
-                            if let Some(f) = FiltroInicio::TODOS.get(*i).copied() {
-                                this.filtro = f;
-                                cx.notify();
-                            }
-                        })),
-                ),
-            )
-            .child(
-                v_flex()
-                    .id("inicio-lista")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .px_3()
-                    .pb_4()
-                    .gap_2()
-                    .map(
-                        |d| {
-                            match (&self.error, self.cargando, secciones.is_empty()) {
-                        (Some(e), _, _) => d.child(
-                            v_flex()
-                                .p_3()
-                                .gap_3()
-                                .child(Alert::error("inicio-error", e.clone()))
-                                .child(
-                                    Button::new("inicio-reintentar")
-                                        .small()
-                                        .outline()
-                                        .label("Reintentar")
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.cargar(window, cx)
-                                        })),
+            .id("inicio-lista")
+            .size_full()
+            .overflow_y_scroll()
+            .p_3()
+            .gap_2()
+            .map(|d| match (&self.error, self.cargando, filas.is_empty()) {
+                (Some(e), _, _) => d.child(
+                    v_flex()
+                        .p_3()
+                        .gap_3()
+                        .child(Alert::error("inicio-error", e.clone()))
+                        .child(
+                            Button::new("inicio-reintentar")
+                                .small()
+                                .outline()
+                                .label("Reintentar")
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.cargar(window, cx)),
                                 ),
                         ),
-                        (None, true, true) => {
-                            d.child(div().p_8().flex().justify_center().child(Spinner::new()))
-                        }
-                        (None, false, true) => d.child(
-                            v_flex()
-                                .p_8()
-                                .gap_2()
-                                .items_center()
-                                .text_center()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(Icon::new(IconName::CircleCheck).size_6())
-                                .child(div().text_sm().font_medium().child("Nada pendiente"))
-                                .child(
-                                    div().text_xs().child(if self.filtro == FiltroInicio::Todas {
-                                        "Crea una tarea y aparecerá aquí, ordenada por vencimiento."
-                                    } else {
-                                        "No hay tareas en esta categoría."
-                                    }),
-                                )
-                                .when(self.filtro == FiltroInicio::Todas, |v| {
-                                    v.child(
-                                        Button::new("inicio-vacio-nueva")
-                                            .small()
-                                            .outline()
-                                            .icon(IconName::Plus)
-                                            .label("Nueva tarea")
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.abrir_nueva_tarea(window, cx)
-                                            })),
-                                    )
-                                }),
-                        ),
-                        _ => d.children(secciones),
-                    }
-                        },
-                    ),
-            )
+                ),
+                (None, true, true) => {
+                    d.child(div().p_8().flex().justify_center().child(Spinner::new()))
+                }
+                (None, false, true) => d.child(
+                    v_flex()
+                        .p_8()
+                        .gap_2()
+                        .items_center()
+                        .text_center()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(Icon::new(IconName::CircleCheck).size_6())
+                        .child(div().text_sm().font_medium().child(titulo_vacio))
+                        .child(div().text_xs().child(texto_vacio)),
+                ),
+                _ => d.children(filas),
+            })
     }
 
     fn render_detalle(&self, hoy: FechaCivil, cx: &mut Context<Self>) -> impl IntoElement {
         let seleccionada = self
             .seleccion
-            .and_then(|id| self.tareas.iter().find(|t| t.id == id))
+            .and_then(|id| self.lista().iter().find(|t| t.id == id))
             .cloned();
 
         v_flex().size_full().child(match seleccionada {
-            Some(t) => {
-                let id = t.id;
-                let abierta = t.estado.is_abierta();
-                v_flex()
-                    .id("inicio-detalle")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .p_5()
-                    .gap_4()
-                    .child(
-                        v_flex()
-                            .gap_2()
-                            .child(div().text_lg().font_semibold().child(t.titulo.clone()))
-                            .when(abierta, |v| {
-                                v.child(
-                                    Button::new(("inicio-completar-detalle", id as u64))
-                                        .small()
-                                        .outline()
-                                        .icon(IconName::Check)
-                                        .label("Marcar como completada")
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.completar_tarea(id, window, cx)
-                                        })),
-                                )
-                            }),
-                    )
-                    .child(detalle_tarea_solo_lectura(&t, hoy, cx))
-                    .into_any_element()
-            }
+            Some(t) => v_flex()
+                .id("inicio-detalle")
+                .size_full()
+                .overflow_y_scroll()
+                .p_5()
+                .gap_4()
+                .child(
+                    v_flex()
+                        .gap_2()
+                        .child(div().text_lg().font_semibold().child(t.titulo.clone()))
+                        .child(self.botones_accion(&t, "detalle", cx)),
+                )
+                .child(detalle_tarea_solo_lectura(&t, hoy, cx))
+                .into_any_element(),
             None => v_flex()
                 .size_full()
                 .items_center()
                 .justify_center()
                 .p_6()
+                .gap_2()
                 .text_center()
                 .text_color(cx.theme().muted_foreground)
+                .child(Icon::new(IconName::SquareCheck).size_6())
                 .child(
-                    v_flex()
-                        .items_center()
-                        .gap_2()
-                        .child(Icon::new(IconName::SquareCheck).size_6())
-                        .child(
-                            div()
-                                .text_sm()
-                                .child("Selecciona una tarea para ver su detalle"),
-                        ),
+                    div()
+                        .text_sm()
+                        .child("Selecciona una tarea para ver su detalle"),
                 )
                 .into_any_element(),
         })
@@ -706,43 +618,28 @@ impl InicioView {
 impl Render for InicioView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let hoy = FechaCivil::hoy_utc();
-        let resumen = calcular_resumen(&self.tareas, self.total, hoy);
-
-        v_flex()
-            .size_full()
-            .child(self.render_cabecera(&resumen, cx))
-            .child(self.render_tarjetas_resumen(&resumen, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .border_t_1()
-                    .border_color(cx.theme().border)
+        v_flex().size_full().child(self.render_cabecera(cx)).child(
+            div().flex_1().min_h_0().child(
+                h_resizable("inicio-paneles")
+                    .on_resize(crate::preferencias::guardar_ancho_panel(
+                        "inicio-paneles",
+                        1,
+                    ))
+                    .child(resizable_panel().child(self.render_lista(hoy, cx)))
                     .child(
-                        h_resizable("inicio-paneles")
-                            .on_resize(crate::preferencias::guardar_ancho_panel(
-                                "inicio-paneles",
-                                1,
-                            ))
-                            .child(resizable_panel().child(self.render_lista(hoy, cx)))
-                            .child(
-                                resizable_panel()
-                                    .size(crate::preferencias::ancho_panel(
-                                        "inicio-paneles",
-                                        360.,
-                                        cx,
-                                    ))
-                                    .size_range(px(260.)..px(720.))
-                                    .child(self.render_detalle(hoy, cx)),
-                            ),
+                        resizable_panel()
+                            .size(crate::preferencias::ancho_panel("inicio-paneles", 360., cx))
+                            .size_range(px(260.)..px(720.))
+                            .child(self.render_detalle(hoy, cx)),
                     ),
-            )
+            ),
+        )
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{calcular_resumen, clasificar_pendientes};
+    use super::{Accion, accion_tarea, clasificar_pendientes};
     use crate::calendario::FechaCivil;
     use crate::modelos::{EstadoTarea, Prioridad, Subtarea, Tarea};
 
@@ -764,14 +661,16 @@ mod tests {
             tag_ids: vec![],
             responsable_ids: vec![],
             organizacion_id: None,
+            equipo_id: None,
             proyecto_id: None,
             subtareas: Vec::<Subtarea>::new(),
             bloqueada: false,
+            revisor_ids: vec![],
         }
     }
 
     #[test]
-    fn clasifica_pendientes_en_grupos_y_calcula_resumen() {
+    fn clasifica_pendientes_por_vencimiento() {
         let hoy = FechaCivil {
             anio: 2026,
             mes: 11,
@@ -798,28 +697,41 @@ mod tests {
             ),
             tarea(4, EstadoTarea::Pendiente, Prioridad::Alta, None),
         ];
-        let grupos = clasificar_pendientes(&tareas, hoy);
+        let g = clasificar_pendientes(&tareas, hoy);
+        let ids = |v: &[&Tarea]| v.iter().map(|t| t.id).collect::<Vec<_>>();
+        assert_eq!(ids(&g.atrasadas), vec![1]);
+        assert_eq!(ids(&g.hoy), vec![2]);
+        assert_eq!(ids(&g.proximas), vec![3]);
+        assert_eq!(ids(&g.sin_fecha), vec![4]);
+    }
+
+    #[test]
+    fn elige_la_accion_como_la_web() {
+        let yo = Some(7);
+        let mut t = tarea(1, EstadoTarea::Pendiente, Prioridad::Media, None);
+        assert_eq!(accion_tarea(&t, yo), Accion::Completar, "personal");
+
+        t.equipo_id = Some(3);
         assert_eq!(
-            grupos.atrasadas.iter().map(|t| t.id).collect::<Vec<_>>(),
-            vec![1]
+            accion_tarea(&t, yo),
+            Accion::Entregar,
+            "de equipo, no soy revisor"
         );
-        assert_eq!(grupos.hoy.iter().map(|t| t.id).collect::<Vec<_>>(), vec![2]);
+        t.revisor_ids = vec![7];
         assert_eq!(
-            grupos.proximas.iter().map(|t| t.id).collect::<Vec<_>>(),
-            vec![3]
-        );
-        assert_eq!(
-            grupos.sin_fecha.iter().map(|t| t.id).collect::<Vec<_>>(),
-            vec![4]
+            accion_tarea(&t, yo),
+            Accion::Completar,
+            "de equipo, soy revisor"
         );
 
-        let resumen = calcular_resumen(&tareas, 4, hoy);
-        assert_eq!(resumen.total_abiertas, 4);
-        assert_eq!(resumen.atrasadas, 1);
-        assert_eq!(resumen.para_hoy, 1);
-        assert_eq!(resumen.proximas, 1);
-        assert_eq!(resumen.sin_fecha, 1);
-        assert_eq!(resumen.prioridad_alta, 2);
-        assert_eq!(resumen.en_progreso, 1);
+        t.estado = EstadoTarea::EnRevision;
+        assert_eq!(accion_tarea(&t, yo), Accion::Revisar);
+        t.revisor_ids = vec![8];
+        assert_eq!(accion_tarea(&t, yo), Accion::EnRevision);
+
+        t.estado = EstadoTarea::Completada;
+        assert_eq!(accion_tarea(&t, yo), Accion::Reabrir);
+        t.estado = EstadoTarea::Cancelada;
+        assert_eq!(accion_tarea(&t, yo), Accion::Ninguna);
     }
 }
