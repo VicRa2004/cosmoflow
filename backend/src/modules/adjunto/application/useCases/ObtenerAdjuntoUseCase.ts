@@ -16,8 +16,11 @@ export class ObtenerAdjuntoUseCase {
 		id: number,
 	): Promise<{ datos: Uint8Array<ArrayBuffer>; tipo: string }> {
 		const adjunto = await this.adjuntoRepository.buscarPorId(id);
+		// Los archivos de una tarea o nota solo se bajan por su ruta, con sus permisos.
 		const visible =
 			adjunto &&
+			!adjunto.tareaId &&
+			!adjunto.notaId &&
 			(adjunto.usuarioId === usuarioId ||
 				(await this.miembros.esMiembro(usuarioId, adjunto)));
 		const datos = visible

@@ -569,6 +569,7 @@ describe("Conector MCP (e2e)", () => {
 				"eliminar_recordatorio",
 				"eliminar_tag",
 				"eliminar_tarea",
+				"listar_adjuntos",
 				"listar_carpetas",
 				"listar_comentarios",
 				"listar_equipos",
@@ -593,6 +594,7 @@ describe("Conector MCP (e2e)", () => {
 				"pausar_recordatorio",
 				"restaurar_nota",
 				"restaurar_tarea",
+				"subir_adjunto",
 			]);
 		});
 
@@ -687,9 +689,10 @@ describe("Conector MCP (e2e)", () => {
 				fechaInicio: null,
 			});
 			expect(lista.datos.map((t: { id: number }) => t.id)).toEqual([tarea.id]);
-			expect(await datos(token, "obtener_tarea", { id: tarea.id })).toEqual(
-				asignada,
-			);
+			expect(await datos(token, "obtener_tarea", { id: tarea.id })).toEqual({
+				...asignada,
+				adjuntos: [],
+			});
 			const ficha = await datos(token, "mostrar_tarea", { id: tarea.id });
 			expect(ficha).toMatchObject(asignada);
 			expect(ficha.detalles).toMatchObject({
@@ -715,6 +718,39 @@ describe("Conector MCP (e2e)", () => {
 				contenido: "Hecho desde Claude",
 			});
 			expect(lista.map((c: { id: number }) => c.id)).toEqual([comentario.id]);
+		});
+
+		it("debería adjuntar un archivo a una tarea y verlo en ella", async () => {
+			const tarea = await datos(token, "crear_tarea", { titulo: "Migración" });
+
+			const sql = await datos(token, "subir_adjunto", {
+				tareaId: tarea.id,
+				nombre: "itvhback_vacio.sql",
+				texto: "CREATE TABLE t (id int);",
+			});
+			const pdf = await datos(token, "subir_adjunto", {
+				tareaId: tarea.id,
+				nombre: "informe.pdf",
+				contenidoBase64: Buffer.from("%PDF-1.7").toString("base64"),
+			});
+			const falso = await herramienta(token, "subir_adjunto", {
+				tareaId: tarea.id,
+				nombre: "virus.pdf",
+				texto: "MZ",
+			});
+			const sinDestino = await herramienta(token, "listar_adjuntos", {});
+
+			expect(sql).toMatchObject({ nombre: "itvhback_vacio.sql", bytes: 24 });
+			expect(pdf.tipo).toBe("application/pdf");
+			expect(falso.isError).toBe(true);
+			expect(sinDestino.isError).toBe(true);
+			const { adjuntos } = await datos(token, "obtener_tarea", {
+				id: tarea.id,
+			});
+			expect(adjuntos.map((a: { id: number }) => a.id)).toEqual([
+				pdf.id,
+				sql.id,
+			]);
 		});
 
 		it("debería crear y buscar notas", async () => {

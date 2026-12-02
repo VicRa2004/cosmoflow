@@ -409,6 +409,7 @@ model Tarea {
   dependencias DependenciaTarea[] @relation("DependenciaDeTarea")
   dependientes DependenciaTarea[] @relation("TareaBloqueante")
   revisor      Usuario?           @relation("RevisorTarea", fields: [revisorId], references: [id], onDelete: SetNull)
+  adjuntos     Adjunto[]
 
   /// Destino de la FK compuesta de `TareaResponsable`
   @@unique([organizacionId, id])
@@ -543,6 +544,7 @@ model Nota {
   usuario   Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   proyecto  Proyecto?     @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
   carpeta   CarpetaNota?  @relation(fields: [carpetaId], references: [id], onDelete: SetNull)
+  adjuntos  Adjunto[]
   tags      NotaTag[]
   versiones NotaVersion[]
 
@@ -621,7 +623,7 @@ model Adjunto {
   id        Int      @id @default(autoincrement()) @map("adj_id")
   usuarioId Int      @map("adj_fkusuario")
   clave     String   @unique @map("adj_clave") @db.VarChar(255)
-  tipo      String   @map("adj_tipo") @db.VarChar(64)
+  tipo      String   @map("adj_tipo") @db.VarChar(128)
   bytes     Int      @map("adj_bytes")
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -632,12 +634,23 @@ model Adjunto {
   equipoId       Int? @map("adj_fkequipo")
   proyectoId     Int? @map("adj_fkproyecto")
 
+  /// Archivo adjunto a una tarea o nota (#270): lo ve quien ve esa tarea o nota. Sin
+  /// ellas es una imagen enlazada desde el markdown. Al purgarla queda huérfano.
+  tareaId Int?    @map("adj_fktarea")
+  notaId  Int?    @map("adj_fknota")
+  /// Nombre original del archivo, para la descarga
+  nombre  String? @map("adj_nombre") @db.VarChar(255)
+
   usuario      Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   organizacion Organizacion? @relation(fields: [organizacionId], references: [id], onDelete: SetNull)
   equipo       Equipo?       @relation(fields: [equipoId], references: [id], onDelete: SetNull)
   proyecto     Proyecto?     @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
+  tarea        Tarea?        @relation(fields: [tareaId], references: [id], onDelete: SetNull)
+  nota         Nota?         @relation(fields: [notaId], references: [id], onDelete: SetNull)
 
   @@index([usuarioId])
+  @@index([tareaId])
+  @@index([notaId])
   @@map("adjunto")
 }
 

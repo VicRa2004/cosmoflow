@@ -44,3 +44,31 @@ export const adjuntoDtoSchema = z
 		bytes: z.number().int().openapi({ example: 48213 }),
 	})
 	.openapi("AdjuntoDto");
+
+// ── Archivos de una tarea o nota ─────────────────────────────────────────────
+
+export const destinoIdSchema = z.object({
+	id: z
+		.string()
+		.regex(/^\d+$/, "El ID debe ser un número válido")
+		.transform(Number),
+});
+
+export const archivoIdSchema = destinoIdSchema.extend({
+	archivoId: z
+		.string()
+		.regex(/^\d+$/, "El ID debe ser un número válido")
+		.transform(Number),
+});
+
+export const archivoDtoSchema = z
+	.object({
+		id: z.number().int().openapi({ example: 31 }),
+		nombre: z.string().openapi({ example: "itvhback_vacio.sql" }),
+		tipo: z.string().openapi({ example: "text/plain; charset=utf-8" }),
+		bytes: z.number().int().openapi({ example: 20480 }),
+		url: z.string().openapi({ example: "/api/tareas/236/archivos/31" }),
+		autor: z.object({ id: z.number().int(), nombre: z.string() }),
+		createdAt: z.string().openapi({ format: "date-time" }),
+	})
+	.openapi("ArchivoDto");

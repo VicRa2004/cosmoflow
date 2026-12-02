@@ -14,6 +14,7 @@ import { Button } from "@/core/components/ui/Button";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
 import { MenuAcciones } from "@/core/components/ui/MenuAcciones";
 import { Spinner } from "@/core/components/ui/Spinner";
+import { ArchivosAdjuntos } from "@/modules/adjuntos/components/ArchivosAdjuntos";
 import { PaginaLectura } from "@/modules/adjuntos/components/PaginaLectura";
 import { GuardarPlantillaDialog } from "@/modules/plantillas/components/GuardarPlantillaDialog";
 import { ActividadTarea } from "../components/ActividadTarea";
@@ -64,6 +65,10 @@ export function TareaLecturaPage({ id }: { id: number }) {
 				pie={
 					<div className="space-y-8">
 						<ChecklistSubtareas tarea={tarea} />
+						<ArchivosAdjuntos
+							destino={{ recurso: "tareas", id: tarea.id }}
+							editable={puede("tareas:actualizar")}
+						/>
 						<ComentariosTarea tarea={tarea} />
 						<ActividadTarea tareaId={tarea.id} />
 					</div>

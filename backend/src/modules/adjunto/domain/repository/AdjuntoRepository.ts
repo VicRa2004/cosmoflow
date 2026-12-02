@@ -1,13 +1,23 @@
 import type { Adjunto } from "../Adjunto";
 import type { CompartirAdjuntos } from "../CompartirAdjuntos";
+import type { DestinoArchivo } from "../DestinoArchivo";
+
+/** Archivo de una tarea o nota con quién lo subió y cuándo. */
+export type Archivo = Adjunto & {
+	createdAt: Date;
+	autor: { id: number; nombre: string };
+};
 
 export interface AdjuntoRepository extends CompartirAdjuntos {
 	crear: (datos: Omit<Adjunto, "id">) => Promise<Adjunto>;
 	/** Sin filtrar por dueño: quién lo ve lo decide `ObtenerAdjuntoUseCase`. */
 	buscarPorId: (id: number) => Promise<Adjunto | null>;
+	buscarArchivo: (id: number) => Promise<Archivo | null>;
+	/** Los más recientes primero. */
+	listarArchivos: (destino: DestinoArchivo) => Promise<Archivo[]>;
 	/**
-	 * Subidos antes de `antesDe` que ya no enlaza ninguna tarea ni nota (tampoco las
-	 * de la papelera, que aún se pueden restaurar). Como mucho `limite`.
+	 * Subidos antes de `antesDe` que no están adjuntos a una tarea o nota ni los enlaza
+	 * ninguna (tampoco las de la papelera, que aún se pueden restaurar). Como mucho `limite`.
 	 */
 	buscarHuerfanos: (
 		antesDe: Date,
