@@ -8,6 +8,7 @@ import { useAtajoGuardar } from "@/core/components/form/useAtajoGuardar";
 import { Button } from "@/core/components/ui/Button";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
 import { Kbd } from "@/core/components/ui/Kbd";
+import { ArchivosAdjuntos } from "@/modules/adjuntos/components/ArchivosAdjuntos";
 import { EditorMarkdown } from "@/modules/adjuntos/components/EditorMarkdown";
 import { SelectorTags } from "@/modules/tags/components/SelectorTags";
 import type { NotaDto } from "../api/notasApi";
@@ -293,6 +294,15 @@ export function NotaForm({
 					</div>
 				)}
 			</form.Formulario>
+			{/* Fuera del formulario: sus botones y su selector no deben enviarlo. */}
+			{inicial && (
+				<div className="mx-auto mt-8 max-w-3xl border-t border-borde pt-6">
+					<ArchivosAdjuntos
+						destino={{ recurso: "notas", id: inicial.id }}
+						editable
+					/>
+				</div>
+			)}
 			<ConfirmDialog
 				abierto={salida.status === "blocked"}
 				titulo={inicial ? "No se pudo guardar" : "¿Salir sin guardar?"}

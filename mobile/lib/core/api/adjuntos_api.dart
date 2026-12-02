@@ -31,6 +31,47 @@ class AdjuntoDto {
   }
 }
 
+/// Archivo adjunto a una tarea o nota (`/api/{tareas|notas}/{id}/archivos`).
+class ArchivoDto {
+  const ArchivoDto({
+    required this.id,
+    required this.nombre,
+    required this.tipo,
+    required this.bytes,
+    required this.url,
+    required this.autorNombre,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String nombre;
+  final String tipo;
+  final int bytes;
+  final String url;
+  final String autorNombre;
+  final DateTime? createdAt;
+
+  factory ArchivoDto.fromJson(Map<String, dynamic> json) {
+    return ArchivoDto(
+      id: (json['id'] as num).toInt(),
+      nombre: json['nombre'] as String? ?? 'archivo',
+      tipo: json['tipo'] as String? ?? 'application/octet-stream',
+      bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+      url: json['url'] as String? ?? '',
+      autorNombre:
+          (json['autor'] as Map<String, dynamic>?)?['nombre'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+    );
+  }
+}
+
+/// Extensiones que admite el backend para los archivos adjuntos (`tipoArchivo.ts`).
+const List<String> extensionesArchivo = <String>[
+  'txt', 'md', 'csv', 'tsv', 'json', 'sql', 'log', 'xml', 'yaml', 'yml', //
+  'pdf', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'doc', 'xls',
+  'ppt', 'png', 'jpg', 'jpeg', 'webp',
+];
+
 /// Referencia a un adjunto embebido en Markdown (`![alt](/api/adjuntos/12)`).
 class AdjuntoReferencia {
   const AdjuntoReferencia({
@@ -138,5 +179,52 @@ class AdjuntosApi {
         rethrow;
       }
     });
+  }
+
+  /// Archivos de `recurso` (`tareas` o `notas`) [id], los más recientes primero.
+  Future<List<ArchivoDto>> listarArchivos(String recurso, int id) async {
+    final response = await apiClient.dio.get<List<dynamic>>(
+      '/$recurso/$id/archivos',
+    );
+    return (response.data ?? const <dynamic>[])
+        .map((e) => ArchivoDto.fromJson(e as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  /// Adjunta un archivo a la tarea o nota; [onProgreso] va de 0 a 1.
+  Future<ArchivoDto> subirArchivo(
+    String recurso,
+    int id, {
+    required Uint8List bytes,
+    required String nombre,
+    void Function(double fraccion)? onProgreso,
+  }) async {
+    final formData = FormData.fromMap(<String, dynamic>{
+      'archivo': MultipartFile.fromBytes(bytes, filename: nombre),
+    });
+    final response = await apiClient.dio.post<Map<String, dynamic>>(
+      '/$recurso/$id/archivos',
+      data: formData,
+      options: Options(contentType: 'multipart/form-data'),
+      onSendProgress: (enviados, total) {
+        if (total > 0) onProgreso?.call(enviados / total);
+      },
+    );
+    return ArchivoDto.fromJson(response.data!);
+  }
+
+  /// Bytes de un archivo adjunto, sin caché (pueden ser grandes).
+  Future<Uint8List> descargarArchivo(ArchivoDto archivo) async {
+    final response = await apiClient.dio.get<List<int>>(
+      archivo.url.replaceFirst(RegExp(r'^/api'), ''),
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const <int>[]);
+  }
+
+  Future<void> eliminarArchivo(ArchivoDto archivo) async {
+    await apiClient.dio.delete<void>(
+      archivo.url.replaceFirst(RegExp(r'^/api'), ''),
+    );
   }
 }

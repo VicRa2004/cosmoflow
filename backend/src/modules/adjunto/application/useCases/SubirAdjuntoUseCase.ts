@@ -51,6 +51,9 @@ export class SubirAdjuntoUseCase {
 					ambito && "organizacionId" in ambito ? ambito.organizacionId : null,
 				equipoId: ambito && "equipoId" in ambito ? ambito.equipoId : null,
 				proyectoId: ambito && "proyectoId" in ambito ? ambito.proyectoId : null,
+				tareaId: null,
+				notaId: null,
+				nombre: null,
 			});
 			return {
 				id: adjunto.id,

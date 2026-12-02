@@ -41,6 +41,8 @@ const EnvSchema = z
 		MAIL_FROM: z.string().default("Cosmoflow <no-reply@localhost>"),
 		// Sin S3_BUCKET los archivos van a disco en STORAGE_DIR (LocalAlmacenamiento).
 		STORAGE_DIR: z.string().default("uploads"),
+		// Tamaño máximo de un archivo adjunto a una tarea o nota (las imágenes del texto, 5 MB).
+		ADJUNTO_MAX_MB: z.coerce.number().positive().default(25),
 		S3_BUCKET: z.string().optional(),
 		S3_ENDPOINT: z.url().optional(),
 		S3_REGION: z.string().optional(),

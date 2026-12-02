@@ -155,7 +155,7 @@ class _AdjuntosTareaSectionState extends State<AdjuntosTareaSection> {
           children: <Widget>[
             Expanded(
               child: Text(
-                adjuntos.isEmpty ? 'Adjuntos' : 'Adjuntos (${adjuntos.length})',
+                adjuntos.isEmpty ? 'Imágenes' : 'Imágenes (${adjuntos.length})',
                 style: textTheme.titleMedium,
               ),
             ),
@@ -176,7 +176,7 @@ class _AdjuntosTareaSectionState extends State<AdjuntosTareaSection> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Sin archivos adjuntos (PNG, JPEG o WebP, máx. 5 MB).',
+              'Sin imágenes en el texto (PNG, JPEG o WebP, máx. 5 MB).',
               style: textTheme.bodySmall?.copyWith(color: colores.tintaTenue),
             ),
           )

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/api/adjuntos_api.dart';
+import '../../../core/widgets/archivos_adjuntos.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/contenido_markdown.dart';
@@ -490,6 +491,19 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
               onEliminarAdjunto: (adjunto) =>
                   _alEliminarAdjunto(tarea, adjunto),
               selectorArchivo: widget.selectorArchivo,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        TarjetaSeccion(
+          mostrarDivisores: false,
+          paddingInterno: const EdgeInsets.all(16),
+          children: <Widget>[
+            ArchivosAdjuntos(
+              recurso: 'tareas',
+              id: tarea.id,
+              adjuntosApi: _adjuntosApi,
+              puedeEditar: puedeActualizar,
             ),
           ],
         ),

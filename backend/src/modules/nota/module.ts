@@ -1,5 +1,6 @@
 import type { AppModule } from "@/core/shared/infrastructure/di/AppModule";
 import { TOKENS } from "@/core/shared/infrastructure/di/tokens";
+import { ADJUNTO_TOKENS } from "@/modules/adjunto";
 import { AUTH_TOKENS } from "@/modules/auth";
 import { PROYECTO_TOKENS } from "@/modules/proyecto";
 import { CarpetasNota } from "./application/services/CarpetasNota";
@@ -38,10 +39,30 @@ import { NotaRouter } from "./infrastructure/http/routes/NotaRouter";
 import { PrismaCarpetaNotaRepository } from "./infrastructure/repository/PrismaCarpetaNotaRepository";
 import { PrismaNotaRepository } from "./infrastructure/repository/PrismaNotaRepository";
 import { PrismaNotaVersionRepository } from "./infrastructure/repository/PrismaNotaVersionRepository";
+import { NotaNoEncontradaError } from "./domain/error/NotaNoEncontradaError";
 
 const repo = new PrismaNotaRepository();
 
 export const notaModule: AppModule = {
+	register(container) {
+		// Quien ve la nota ve sus archivos adjuntos (módulo `adjunto`).
+		container.set(ADJUNTO_TOKENS.NotasVisibles, () => {
+			const proyectos = new ProyectosNota(
+				repo,
+				container.get(PROYECTO_TOKENS.TareasProyecto),
+			);
+			return {
+				ve: (usuarioId, id) =>
+					proyectos.buscarVisible(usuarioId, id).then(
+						() => true,
+						(error) => {
+							if (error instanceof NotaNoEncontradaError) return false;
+							throw error;
+						},
+					),
+			};
+		});
+	},
 	mount(app, container) {
 		// Idempotente: la reentrega del outbox ya no encuentra notas del proyecto.
 		container

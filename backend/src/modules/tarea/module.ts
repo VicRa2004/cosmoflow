@@ -1,4 +1,5 @@
 import type { AppModule } from "@/core/shared/infrastructure/di/AppModule";
+import type { DependencyContainer } from "@/core/shared/infrastructure/di/DependencyContainer";
 import { TOKENS } from "@/core/shared/infrastructure/di/tokens";
 import { ADJUNTO_TOKENS } from "@/modules/adjunto";
 import { env } from "@/core/config/env";
@@ -12,6 +13,8 @@ import { AccionLoteTareasUseCase } from "./application/useCases/AccionLoteTareas
 import { DuplicarTareaUseCase } from "./application/useCases/DuplicarTareaUseCase";
 import { EliminarLoteTareasUseCase } from "./application/useCases/EliminarLoteTareasUseCase";
 import { MoverTareaUseCase } from "./application/useCases/MoverTareaUseCase";
+import { buscarTareaVisible } from "./application/useCases/buscarTareaVisible";
+import { TareaNoEncontradaError } from "./domain/error/TareaNoEncontradaError";
 import { ActualizarComentarioUseCase } from "./application/useCases/ActualizarComentarioUseCase";
 import { ActualizarTareaUseCase } from "./application/useCases/ActualizarTareaUseCase";
 import { CrearComentarioUseCase } from "./application/useCases/CrearComentarioUseCase";
@@ -56,13 +59,32 @@ import { PrismaTareaRepository } from "./infrastructure/repository/PrismaTareaRe
 
 const repo = new PrismaTareaRepository();
 
+const contextosDe = (container: DependencyContainer) =>
+	new ContextosTarea(
+		container.get(EQUIPO_TOKENS.TareasEquipo),
+		container.get(PROYECTO_TOKENS.TareasProyecto),
+		container.get(ORGANIZACION_TOKENS.TareasOrganizacion),
+	);
+
 export const tareaModule: AppModule = {
+	register(container) {
+		// Quien ve la tarea ve sus archivos adjuntos (módulo `adjunto`).
+		container.set(ADJUNTO_TOKENS.TareasVisibles, () => {
+			const contextos = contextosDe(container);
+			return {
+				ve: (usuarioId, id) =>
+					buscarTareaVisible(repo, contextos, usuarioId, id).then(
+						() => true,
+						(error) => {
+							if (error instanceof TareaNoEncontradaError) return false;
+							throw error;
+						},
+					),
+			};
+		});
+	},
 	mount(app, container) {
-		const contextos = new ContextosTarea(
-			container.get(EQUIPO_TOKENS.TareasEquipo),
-			container.get(PROYECTO_TOKENS.TareasProyecto),
-			container.get(ORGANIZACION_TOKENS.TareasOrganizacion),
-		);
+		const contextos = contextosDe(container);
 		const eventBus = container.get(TOKENS.EventBus);
 		const uow = container.get(TOKENS.UnitOfWork);
 		new ReubicarTareas(eventBus, repo).suscribir();

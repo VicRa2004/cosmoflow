@@ -1,4 +1,7 @@
-/** Imagen subida por un usuario para usarla en tareas y notas. Su contenido no cambia. */
+/**
+ * Imagen enlazada desde el markdown de tareas y notas o, con `tareaId`/`notaId`,
+ * archivo adjunto a una de ellas. Su contenido no cambia.
+ */
 export interface Adjunto {
 	id: number;
 	usuarioId: number;
@@ -10,6 +13,10 @@ export interface Adjunto {
 	organizacionId: number | null;
 	equipoId: number | null;
 	proyectoId: number | null;
+	tareaId: number | null;
+	notaId: number | null;
+	/** Nombre original (solo en los archivos). */
+	nombre: string | null;
 }
 
 export type AmbitoAdjunto =

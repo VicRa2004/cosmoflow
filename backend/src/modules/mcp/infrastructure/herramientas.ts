@@ -7,6 +7,7 @@ import { z } from "zod";
 import { env } from "@/core/config/env";
 import { MIME_VISTA, uriVista, VISTAS, type Vista, vistaHtml } from "./vistas";
 
+/** `cuerpo` va como JSON salvo un `FormData`, que viaja como multipart (archivos). */
 export type Api = (
 	metodo: "GET" | "POST" | "PUT" | "DELETE",
 	ruta: string,
@@ -148,6 +149,7 @@ const consulta = (valores: Record<string, string | number | undefined>) => {
 /** Todo pasa por la API REST con el token del usuario: mismos permisos y validaciones, nunca más. */
 export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	registrarExtras(servidor, api);
+	registrarAdjuntos(servidor, api);
 	registrarRecordatorios(servidor, api);
 	registrarPrompts(servidor);
 	registrarRecursos(servidor, api);
@@ -202,11 +204,16 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
 		"obtener_tarea",
 		{
-			description: "Una tarea por id, con su descripción completa.",
+			description:
+				"Una tarea por id, con su descripción completa y sus archivos adjuntos.",
 			inputSchema: { id },
 			annotations: { readOnlyHint: true },
 		},
-		({ id }) => resultado(() => api("GET", `/api/tareas/${id}`)),
+		({ id }) =>
+			resultado(async () => ({
+				...((await api("GET", `/api/tareas/${id}`)) as object),
+				adjuntos: await api("GET", `/api/tareas/${id}/archivos`),
+			})),
 	);
 
 	servidor.registerTool(
@@ -399,11 +406,16 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
 		"obtener_nota",
 		{
-			description: "Una nota por id, con su contenido completo.",
+			description:
+				"Una nota por id, con su contenido completo y sus archivos adjuntos.",
 			inputSchema: { id },
 			annotations: { readOnlyHint: true },
 		},
-		({ id }) => resultado(() => api("GET", `/api/notas/${id}`)),
+		({ id }) =>
+			resultado(async () => ({
+				...((await api("GET", `/api/notas/${id}`)) as object),
+				adjuntos: await api("GET", `/api/notas/${id}/archivos`),
+			})),
 	);
 
 	servidor.registerTool(
@@ -583,6 +595,77 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 
 const rutaTags = (organizacionId?: number) =>
 	`${organizacionId ? `/api/organizaciones/${organizacionId}` : "/api"}/tags`;
+
+/** Tarea o nota de un archivo adjunto: exactamente una. */
+const destinoArchivo = {
+	tareaId: id.optional().describe("Tarea destino (o notaId)"),
+	notaId: id.optional().describe("Nota destino (o tareaId)"),
+};
+
+function rutaArchivos({
+	tareaId,
+	notaId,
+}: {
+	tareaId?: number;
+	notaId?: number;
+}) {
+	if ((tareaId === undefined) === (notaId === undefined)) {
+		throw new Error("Indica tareaId o notaId (solo uno)");
+	}
+	return tareaId
+		? `/api/tareas/${tareaId}/archivos`
+		: `/api/notas/${notaId}/archivos`;
+}
+
+function registrarAdjuntos(servidor: McpServer, api: Api): void {
+	servidor.registerTool(
+		"subir_adjunto",
+		{
+			description:
+				"Adjunta un archivo a una tarea o nota (tareaId o notaId). Tipos: texto (sql, txt, md, csv, tsv, json, log, xml, yaml), pdf, docx, xlsx, pptx, odt, ods, odp, doc, xls, ppt, zip, png, jpg, webp. Manda `texto` para archivos de texto o `contenidoBase64` para binarios; el contenido debe coincidir con la extensión del nombre.",
+			inputSchema: {
+				...destinoArchivo,
+				nombre: z
+					.string()
+					.min(1)
+					.max(255)
+					.describe("Con extensión, p. ej. backup.sql"),
+				texto: z
+					.string()
+					.optional()
+					.describe("Contenido de un archivo de texto"),
+				contenidoBase64: z
+					.string()
+					.optional()
+					.describe("Contenido binario en base64"),
+			},
+		},
+		({ nombre, texto, contenidoBase64, ...destino }) =>
+			resultado(() => {
+				if ((texto === undefined) === (contenidoBase64 === undefined)) {
+					throw new Error("Manda `texto` o `contenidoBase64` (solo uno)");
+				}
+				const datos =
+					texto !== undefined
+						? new TextEncoder().encode(texto)
+						: Uint8Array.from(Buffer.from(contenidoBase64 ?? "", "base64"));
+				const form = new FormData();
+				form.append("archivo", new File([datos], nombre));
+				return api("POST", rutaArchivos(destino), form);
+			}),
+	);
+
+	servidor.registerTool(
+		"listar_adjuntos",
+		{
+			description:
+				"Archivos adjuntos de una tarea o nota (tareaId o notaId): nombre, tipo, tamaño, autor, fecha y url de descarga.",
+			inputSchema: destinoArchivo,
+			annotations: { readOnlyHint: true },
+		},
+		(destino) => resultado(() => api("GET", rutaArchivos(destino))),
+	);
+}
 
 function registrarExtras(servidor: McpServer, api: Api): void {
 	servidor.registerTool(

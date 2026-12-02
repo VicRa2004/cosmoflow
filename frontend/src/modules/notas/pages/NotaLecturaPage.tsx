@@ -1,5 +1,6 @@
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { Spinner } from "@/core/components/ui/Spinner";
+import { ArchivosAdjuntos } from "@/modules/adjuntos/components/ArchivosAdjuntos";
 import { PaginaLectura } from "@/modules/adjuntos/components/PaginaLectura";
 import { TagsBadges } from "@/modules/tags/components/TagsBadges";
 import { AccionesNota } from "../components/AccionesNota";
@@ -56,7 +57,15 @@ export function NotaLecturaPage({ id }: { id: number }) {
 				)
 			}
 			acciones={<AccionesNota nota={nota} onEliminada={volver} />}
-			pie={enlaces.length > 0 && <EnlacesEntrantes enlaces={enlaces} />}
+			pie={
+				<div className="space-y-8">
+					<ArchivosAdjuntos
+						destino={{ recurso: "notas", id: nota.id }}
+						editable={false}
+					/>
+					{enlaces.length > 0 && <EnlacesEntrantes enlaces={enlaces} />}
+				</div>
+			}
 		/>
 	);
 }
