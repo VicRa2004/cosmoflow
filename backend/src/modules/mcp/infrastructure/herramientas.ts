@@ -212,7 +212,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		({ id }) =>
 			resultado(async () => ({
 				...((await api("GET", `/api/tareas/${id}`)) as object),
-				adjuntos: await api("GET", `/api/tareas/${id}/archivos`),
+				adjuntos: await adjuntosDe(api, { recurso: "tareas", id }),
 			})),
 	);
 
@@ -414,7 +414,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		({ id }) =>
 			resultado(async () => ({
 				...((await api("GET", `/api/notas/${id}`)) as object),
-				adjuntos: await api("GET", `/api/notas/${id}/archivos`),
+				adjuntos: await adjuntosDe(api, { recurso: "notas", id }),
 			})),
 	);
 
@@ -602,20 +602,35 @@ const destinoArchivo = {
 	notaId: id.optional().describe("Nota destino (o tareaId)"),
 };
 
-function rutaArchivos({
+type Destino = { recurso: "tareas" | "notas"; id: number };
+
+function destinoDe({
 	tareaId,
 	notaId,
 }: {
 	tareaId?: number;
 	notaId?: number;
-}) {
+}): Destino {
 	if ((tareaId === undefined) === (notaId === undefined)) {
 		throw new Error("Indica tareaId o notaId (solo uno)");
 	}
 	return tareaId
-		? `/api/tareas/${tareaId}/archivos`
-		: `/api/notas/${notaId}/archivos`;
+		? { recurso: "tareas", id: tareaId }
+		: { recurso: "notas", id: notaId as number };
 }
+
+/** La `url` de la API pide el Bearer: al usuario le sirve la tarea o nota en la web, donde se descarga. */
+function enWeb(datos: unknown, { recurso, id }: Destino): unknown {
+	const url = `${env.APP_URL}/${recurso}/${id}`;
+	const enlazar = (a: unknown) => (esObjeto(a) ? { ...a, url } : a);
+	return Array.isArray(datos) ? datos.map(enlazar) : enlazar(datos);
+}
+
+const adjuntosDe = async (api: Api, destino: Destino) =>
+	enWeb(
+		await api("GET", `/api/${destino.recurso}/${destino.id}/archivos`),
+		destino,
+	);
 
 function registrarAdjuntos(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
@@ -641,7 +656,7 @@ function registrarAdjuntos(servidor: McpServer, api: Api): void {
 			},
 		},
 		({ nombre, texto, contenidoBase64, ...destino }) =>
-			resultado(() => {
+			resultado(async () => {
 				if ((texto === undefined) === (contenidoBase64 === undefined)) {
 					throw new Error("Manda `texto` o `contenidoBase64` (solo uno)");
 				}
@@ -651,7 +666,11 @@ function registrarAdjuntos(servidor: McpServer, api: Api): void {
 						: Uint8Array.from(Buffer.from(contenidoBase64 ?? "", "base64"));
 				const form = new FormData();
 				form.append("archivo", new File([datos], nombre));
-				return api("POST", rutaArchivos(destino), form);
+				const d = destinoDe(destino);
+				return enWeb(
+					await api("POST", `/api/${d.recurso}/${d.id}/archivos`, form),
+					d,
+				);
 			}),
 	);
 
@@ -659,11 +678,11 @@ function registrarAdjuntos(servidor: McpServer, api: Api): void {
 		"listar_adjuntos",
 		{
 			description:
-				"Archivos adjuntos de una tarea o nota (tareaId o notaId): nombre, tipo, tamaño, autor, fecha y url de descarga.",
+				"Archivos adjuntos de una tarea o nota (tareaId o notaId): nombre, tipo, tamaño, autor, fecha y url de la tarea o nota en la web, desde donde se descargan.",
 			inputSchema: destinoArchivo,
 			annotations: { readOnlyHint: true },
 		},
-		(destino) => resultado(() => api("GET", rutaArchivos(destino))),
+		(destino) => resultado(() => adjuntosDe(api, destinoDe(destino))),
 	);
 }
 
