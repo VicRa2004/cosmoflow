@@ -30,6 +30,13 @@ export const notaIdSchema = z.object({
 		.transform(Number),
 });
 
+export const versionNotaIdSchema = notaIdSchema.extend({
+	versionId: z
+		.string()
+		.regex(/^\d+$/, "El ID debe ser un número válido")
+		.transform(Number),
+});
+
 const numero = z.string().regex(/^\d+$/).transform(Number);
 const fecha = z.iso
 	.datetime({ offset: true })
@@ -118,6 +125,30 @@ export const notaIndiceDtoSchema = z
 		updatedAt: z.string().openapi({ example: "2026-11-27T10:00:00.000Z" }),
 	})
 	.openapi("NotaIndiceDto");
+
+export const enlacesEntrantesSchema = z
+	.array(
+		z.object({
+			id: z.number().int().openapi({ example: 2 }),
+			titulo: z.string().openapi({ example: "Viaje a Portugal" }),
+		}),
+	)
+	.openapi("EnlacesEntrantesDto");
+
+const versionNotaIndice = {
+	id: z.number().int().openapi({ example: 3 }),
+	titulo: z.string().openapi({ example: "Ideas para el viaje" }),
+	/** Cuándo se guardó ese estado en la nota. */
+	editadaEn: z.iso.datetime().openapi({ example: "2026-11-30T10:00:00.000Z" }),
+};
+
+export const versionesNotaSchema = z
+	.array(z.object(versionNotaIndice).openapi("VersionNotaIndiceDto"))
+	.openapi("VersionesNotaDto");
+
+export const versionNotaSchema = z
+	.object({ ...versionNotaIndice, contenido: z.string() })
+	.openapi("VersionNotaDto");
 
 export const resultadoImportacionSchema = z
 	.object({

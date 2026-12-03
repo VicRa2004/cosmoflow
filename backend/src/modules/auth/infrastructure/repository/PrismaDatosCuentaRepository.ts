@@ -31,13 +31,21 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 	}
 
 	async darDeBaja(usuarioId: number): Promise<string[]> {
+		// Los archivos de tareas y notas se quedan con ellas; los de las personales que se
+		// borran aquí quedan huérfanos y los limpia `adjunto`.
+		const imagenesPersonales = {
+			usuarioId,
+			organizacionId: null,
+			tareaId: null,
+			notaId: null,
+		};
 		const [usuario, adjuntos] = await Promise.all([
 			prisma.usuario.findUniqueOrThrow({
 				where: { id: usuarioId },
 				select: { avatar: true },
 			}),
 			prisma.adjunto.findMany({
-				where: { usuarioId, organizacionId: null },
+				where: imagenesPersonales,
 				select: { clave: true },
 			}),
 		]);
@@ -48,7 +56,7 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 		await prisma.nota.deleteMany({ where: personal });
 		await prisma.carpetaNota.deleteMany({ where: personal });
 		await prisma.recordatorio.deleteMany({ where: personal });
-		await prisma.adjunto.deleteMany({ where: personal });
+		await prisma.adjunto.deleteMany({ where: imagenesPersonales });
 		await prisma.tag.deleteMany(delUsuario);
 		await prisma.plantillaTarea.deleteMany(delUsuario);
 		// Sale de sus organizaciones (y con ello de equipos, proyectos y responsables).

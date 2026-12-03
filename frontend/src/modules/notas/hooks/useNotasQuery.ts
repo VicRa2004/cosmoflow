@@ -10,6 +10,8 @@ export const notasKeys = {
 	lists: () => [...notasKeys.all, "list"] as const,
 	list: (params: ObtenerNotasParams) => [...notasKeys.lists(), params] as const,
 	detalle: (id: number) => [...notasKeys.all, "detalle", id] as const,
+	enlaces: (id: number) => [...notasKeys.all, "enlaces", id] as const,
+	versiones: (id: number) => [...notasKeys.all, "versiones", id] as const,
 	explorador: () => [...notasKeys.all, "explorador"] as const,
 };
 
@@ -41,5 +43,31 @@ export function useNotaQuery(id?: number) {
 		queryFn: id === undefined ? skipToken : () => notasApi.obtenerUno(id),
 		gcTime: 0,
 		refetchOnWindowFocus: false,
+	});
+}
+
+/** Sin `id` no pide nada (alta). */
+export function useEnlacesEntrantesQuery(id?: number) {
+	return useQuery({
+		queryKey: notasKeys.enlaces(id ?? 0),
+		queryFn: id === undefined ? skipToken : () => notasApi.enlacesEntrantes(id),
+	});
+}
+
+/** Solo mientras el historial está abierto. */
+export function useVersionesNotaQuery(id: number, activa: boolean) {
+	return useQuery({
+		queryKey: notasKeys.versiones(id),
+		queryFn: activa ? () => notasApi.versiones(id) : skipToken,
+	});
+}
+
+export function useVersionNotaQuery(id: number, versionId?: number) {
+	return useQuery({
+		queryKey: [...notasKeys.versiones(id), versionId ?? 0],
+		queryFn:
+			versionId === undefined
+				? skipToken
+				: () => notasApi.version(id, versionId),
 	});
 }

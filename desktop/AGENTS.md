@@ -19,6 +19,7 @@ Cliente de escritorio **nativo** en Rust con [GPUI Kit](https://gpui-kit.com) (`
 | HTTP | `ureq` (bloqueante, rustls) | Sin runtime tokio. Se llama siempre dentro de `cx.background_spawn`, nunca en el hilo de la UI. |
 | Secretos | `keyring` | Llavero nativo de cada sistema. |
 | Enlaces | `open` | Abrir la web en el navegador del sistema. |
+| D-Bus y portales (solo Linux) | `zbus`, `ashpd`, `async-channel`, `futures-util` | Ya venían con GPUI (portales, accesibilidad): instancia única, enlaces, búsqueda de GNOME y atajo global sin crates nuevos en el `Cargo.lock`. |
 
 ## Estructura
 
@@ -35,10 +36,12 @@ desktop/
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos
     ├── espacio.rs      # sidebar, atajos y paleta de comandos (Ctrl/Cmd+K)
+    ├── tarea_rapida.rs # ventanita «Tarea rápida» (solo título) que abre el atajo global
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
     ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles) en <config del SO>/cosmoflow/preferencias.json
-    ├── sistema.rs      # integración con el SO: avisos nativos con botones (Completar, Posponer un día) vía `show_system_notification`
-    └── <capacidad>.rs  # una vista por capacidad (inicio, tareas, notas/, calendario, organizaciones/, notificaciones, tags, plantillas, perfil)
+    ├── sistema/        # integración con el SO: avisos nativos con botones (Completar, Posponer un día), enlaces `cosmoflow://` e insignia
+    │   └── linux.rs    # D-Bus: instancia única, `.desktop` propio, búsqueda de GNOME, insignia del dock
+    └── <capacidad>.rs  # una vista por capacidad (inicio = Pendientes, tareas, notas/, calendario, recordatorios, organizaciones/, notificaciones, tags, plantillas, papelera, perfil)
 ```
 
 Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/`. Si una capacidad crece mucho, pasa a `src/<capacidad>/`.
@@ -52,7 +55,9 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 - Errores de acciones → `window.push_notification(Notification::error(..))`; errores de carga → `Alert` en la vista.
 - IDs de elementos repetidos con el id de dominio (`("tarea", id)`), nunca con el índice.
 - Paridad con móvil: cada pantalla ofrece las mismas opciones que `mobile/lib/modules/<capacidad>` con diseño de escritorio (maestro-detalle, paneles, atajos).
-- Atajos: `Ctrl`/`Cmd` + `1`–`6` secciones, `,` configuración, `K` paleta, `N` nueva tarea, `R` recargar (`espacio.rs`). Un comando nuevo va en la paleta y, si es frecuente, con atajo.
+- Atajos: `Ctrl`/`Cmd` + `1`–`7` secciones (`7` recordatorios), `,` configuración, `K` paleta, `N` nueva tarea, `R` recargar; «Atrás» con `Alt+←` (`Cmd+[` en macOS) o el botón de la barra superior (`espacio.rs`). Global del sistema (Linux): `Ctrl+Alt+N` tarea rápida. Un comando nuevo va en la paleta y, si es frecuente, con atajo.
+- El sidebar de la app se ve siempre. Perfil y Configuración son pestañas (Cuenta, Seguridad, Apariencia, Notificaciones, Acerca de) de `PerfilView`, no una pantalla aparte.
+- «Atrás» recorre el historial de secciones de `Espacio`; si la sección tiene un detalle abierto (proyecto o equipo en Organizaciones), lo cierra primero.
 - Textos de UI y código en español (ver `../AGENTS.md`).
 
 ## Operación
@@ -69,4 +74,5 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 - **Versión:** `pnpm version:bump` actualiza también `Cargo.toml`.
 - **Actualización automática (`src/actualizaciones.rs`):** al arrancar consulta el último Release; en Linux (AppImage, variable `APPIMAGE`) descarga la nueva y sustituye el archivo, en Windows descarga el instalador y lo ejecuta con `/VERYSILENT` al pulsar «Reiniciar». macOS y copias sin AppImage solo avisan con enlace de descarga. Los nombres de los assets que genera `empaquetar.sh` son el contrato con el actualizador.
 - **Recursos (`src/recursos.rs`):** `Assets` de gpui-kit solo trae ~100 iconos; cualquier `IconName` nuevo se añade a `icon_assets!` (un test falla si falta). La fuente es Inter (`fuentes/`, generada del woff2 de la web, licencia OFL).
+- **Integración Linux/GNOME (`src/sistema/linux.rs`):** la app reclama `com.cosmoflow.desktop` en el bus de sesión; un segundo proceso (`cosmoflow cosmoflow://tarea/42`) le pasa el enlace por D-Bus (`com.cosmoflow.Desktop1.Abrir`) y termina. Enlaces: `cosmoflow://tarea/<id>`, `cosmoflow://nota/<id>`, `cosmoflow://tarea/nueva` y `cosmoflow://tarea/rapida` (ventanita, sin traer la principal). Atajo global `Ctrl+Alt+N` → tarea rápida, por el portal `GlobalShortcuts` (GNOME 48+; la app se registra con `register_host_app` y GNOME pide confirmarlo la primera vez). La ventana principal no recibe el foco desde fuera en Wayland (GPUI no acepta tokens de activación externos), por eso el atajo abre una ventana nueva. Desde la AppImage (`APPIMAGE`) instala en `~/.local/share` el lanzador `com.cosmoflow.desktop.desktop` (manejador de `x-scheme-handler/cosmoflow`, acción «Nueva tarea» en el menú del dock), el icono y el proveedor de búsqueda de GNOME (`org.gnome.Shell.SearchProvider2`: tareas y notas personales, solo con la app abierta). GNOME solo lee proveedores de `XDG_DATA_DIRS`, así que el `.ini` va al primero dentro del `HOME` (el de Flatpak). La insignia de no leídas usa `com.canonical.Unity.LauncherEntry` (Ubuntu Dock / Dash to Dock). El `app_id` de Wayland y el `StartupWMClass` son `com.cosmoflow.desktop`.
 - La primera compilación tarda (GPUI es grande); las siguientes son incrementales.

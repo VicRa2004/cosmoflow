@@ -34,6 +34,9 @@ import { Route as AuthenticatedRolesRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedTagsRouteImport } from './routes/_authenticated/tags'
 import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
 import { Route as LoginGoogleRouteImport } from './routes/login_.google'
+import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
+import { Route as AuthenticatedDashboardEsperandoRevisionRouteImport } from './routes/_authenticated/dashboard/esperando-revision'
+import { Route as AuthenticatedDashboardPorRevisarRouteImport } from './routes/_authenticated/dashboard/por-revisar'
 import { Route as AuthenticatedNotasIndexRouteImport } from './routes/_authenticated/notas/index'
 import { Route as AuthenticatedNotasIdRouteImport } from './routes/_authenticated/notas/$id'
 import { Route as AuthenticatedNotasEnlaceRouteImport } from './routes/_authenticated/notas/enlace'
@@ -188,6 +191,24 @@ const LoginGoogleRoute = LoginGoogleRouteImport.update({
   path: '/login/google',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedDashboardIndexRoute =
+  AuthenticatedDashboardIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardEsperandoRevisionRoute =
+  AuthenticatedDashboardEsperandoRevisionRouteImport.update({
+    id: '/esperando-revision',
+    path: '/esperando-revision',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardPorRevisarRoute =
+  AuthenticatedDashboardPorRevisarRouteImport.update({
+    id: '/por-revisar',
+    path: '/por-revisar',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
 const AuthenticatedNotasIndexRoute = AuthenticatedNotasIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -356,7 +377,7 @@ export interface FileRoutesByFullPath {
   '/autorizar-conexion': typeof AuthenticatedAutorizarConexionRoute
   '/calendario': typeof AuthenticatedCalendarioRoute
   '/configuracion': typeof AuthenticatedConfiguracionRoute
-  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/invitacion': typeof AuthenticatedInvitacionRoute
   '/papelera': typeof AuthenticatedPapeleraRoute
   '/perfil': typeof AuthenticatedPerfilRouteWithChildren
@@ -366,6 +387,8 @@ export interface FileRoutesByFullPath {
   '/tags': typeof AuthenticatedTagsRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/login/google': typeof LoginGoogleRoute
+  '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
   '/notas/enlace': typeof AuthenticatedNotasEnlaceRoute
   '/notas/nueva': typeof AuthenticatedNotasNuevaRoute
@@ -376,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/perfil/seguridad': typeof AuthenticatedPerfilSeguridadRoute
   '/tareas/$id': typeof AuthenticatedTareasIdRoute
   '/tareas/nueva': typeof AuthenticatedTareasNuevaRoute
+  '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/notas/': typeof AuthenticatedNotasIndexRoute
   '/organizaciones/': typeof AuthenticatedOrganizacionesIndexRoute
   '/perfil/': typeof AuthenticatedPerfilIndexRoute
@@ -407,7 +431,6 @@ export interface FileRoutesByTo {
   '/autorizar-conexion': typeof AuthenticatedAutorizarConexionRoute
   '/calendario': typeof AuthenticatedCalendarioRoute
   '/configuracion': typeof AuthenticatedConfiguracionRoute
-  '/dashboard': typeof AuthenticatedDashboardRoute
   '/invitacion': typeof AuthenticatedInvitacionRoute
   '/papelera': typeof AuthenticatedPapeleraRoute
   '/plantillas': typeof AuthenticatedPlantillasRoute
@@ -416,6 +439,8 @@ export interface FileRoutesByTo {
   '/tags': typeof AuthenticatedTagsRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/login/google': typeof LoginGoogleRoute
+  '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
   '/notas/enlace': typeof AuthenticatedNotasEnlaceRoute
   '/notas/nueva': typeof AuthenticatedNotasNuevaRoute
@@ -425,6 +450,7 @@ export interface FileRoutesByTo {
   '/perfil/seguridad': typeof AuthenticatedPerfilSeguridadRoute
   '/tareas/$id': typeof AuthenticatedTareasIdRoute
   '/tareas/nueva': typeof AuthenticatedTareasNuevaRoute
+  '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/notas': typeof AuthenticatedNotasIndexRoute
   '/organizaciones': typeof AuthenticatedOrganizacionesIndexRoute
   '/perfil': typeof AuthenticatedPerfilIndexRoute
@@ -459,7 +485,7 @@ export interface FileRoutesById {
   '/_authenticated/autorizar-conexion': typeof AuthenticatedAutorizarConexionRoute
   '/_authenticated/calendario': typeof AuthenticatedCalendarioRoute
   '/_authenticated/configuracion': typeof AuthenticatedConfiguracionRoute
-  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/_authenticated/invitacion': typeof AuthenticatedInvitacionRoute
   '/_authenticated/papelera': typeof AuthenticatedPapeleraRoute
   '/_authenticated/perfil': typeof AuthenticatedPerfilRouteWithChildren
@@ -469,6 +495,8 @@ export interface FileRoutesById {
   '/_authenticated/tags': typeof AuthenticatedTagsRoute
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/login_/google': typeof LoginGoogleRoute
+  '/_authenticated/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/_authenticated/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/_authenticated/notas/$id': typeof AuthenticatedNotasIdRoute
   '/_authenticated/notas/enlace': typeof AuthenticatedNotasEnlaceRoute
   '/_authenticated/notas/nueva': typeof AuthenticatedNotasNuevaRoute
@@ -479,6 +507,7 @@ export interface FileRoutesById {
   '/_authenticated/perfil/seguridad': typeof AuthenticatedPerfilSeguridadRoute
   '/_authenticated/tareas/$id': typeof AuthenticatedTareasIdRoute
   '/_authenticated/tareas/nueva': typeof AuthenticatedTareasNuevaRoute
+  '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/notas/': typeof AuthenticatedNotasIndexRoute
   '/_authenticated/organizaciones/': typeof AuthenticatedOrganizacionesIndexRoute
   '/_authenticated/perfil/': typeof AuthenticatedPerfilIndexRoute
@@ -523,6 +552,8 @@ export interface FileRouteTypes {
     | '/tags'
     | '/usuarios'
     | '/login/google'
+    | '/dashboard/esperando-revision'
+    | '/dashboard/por-revisar'
     | '/notas/$id'
     | '/notas/enlace'
     | '/notas/nueva'
@@ -533,6 +564,7 @@ export interface FileRouteTypes {
     | '/perfil/seguridad'
     | '/tareas/$id'
     | '/tareas/nueva'
+    | '/dashboard/'
     | '/notas/'
     | '/organizaciones/'
     | '/perfil/'
@@ -564,7 +596,6 @@ export interface FileRouteTypes {
     | '/autorizar-conexion'
     | '/calendario'
     | '/configuracion'
-    | '/dashboard'
     | '/invitacion'
     | '/papelera'
     | '/plantillas'
@@ -573,6 +604,8 @@ export interface FileRouteTypes {
     | '/tags'
     | '/usuarios'
     | '/login/google'
+    | '/dashboard/esperando-revision'
+    | '/dashboard/por-revisar'
     | '/notas/$id'
     | '/notas/enlace'
     | '/notas/nueva'
@@ -582,6 +615,7 @@ export interface FileRouteTypes {
     | '/perfil/seguridad'
     | '/tareas/$id'
     | '/tareas/nueva'
+    | '/dashboard'
     | '/notas'
     | '/organizaciones'
     | '/perfil'
@@ -625,6 +659,8 @@ export interface FileRouteTypes {
     | '/_authenticated/tags'
     | '/_authenticated/usuarios'
     | '/login_/google'
+    | '/_authenticated/dashboard/esperando-revision'
+    | '/_authenticated/dashboard/por-revisar'
     | '/_authenticated/notas/$id'
     | '/_authenticated/notas/enlace'
     | '/_authenticated/notas/nueva'
@@ -635,6 +671,7 @@ export interface FileRouteTypes {
     | '/_authenticated/perfil/seguridad'
     | '/_authenticated/tareas/$id'
     | '/_authenticated/tareas/nueva'
+    | '/_authenticated/dashboard/'
     | '/_authenticated/notas/'
     | '/_authenticated/organizaciones/'
     | '/_authenticated/perfil/'
@@ -844,6 +881,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/dashboard/': {
+      id: '/_authenticated/dashboard/'
+      path: '/'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/esperando-revision': {
+      id: '/_authenticated/dashboard/esperando-revision'
+      path: '/esperando-revision'
+      fullPath: '/dashboard/esperando-revision'
+      preLoaderRoute: typeof AuthenticatedDashboardEsperandoRevisionRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/por-revisar': {
+      id: '/_authenticated/dashboard/por-revisar'
+      path: '/por-revisar'
+      fullPath: '/dashboard/por-revisar'
+      preLoaderRoute: typeof AuthenticatedDashboardPorRevisarRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/notas/': {
       id: '/_authenticated/notas/'
       path: '/'
@@ -1051,6 +1109,26 @@ const AuthenticatedNotasRouteRouteWithChildren =
     AuthenticatedNotasRouteRouteChildren,
   )
 
+interface AuthenticatedDashboardRouteChildren {
+  AuthenticatedDashboardEsperandoRevisionRoute: typeof AuthenticatedDashboardEsperandoRevisionRoute
+  AuthenticatedDashboardPorRevisarRoute: typeof AuthenticatedDashboardPorRevisarRoute
+  AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
+}
+
+const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
+  {
+    AuthenticatedDashboardEsperandoRevisionRoute:
+      AuthenticatedDashboardEsperandoRevisionRoute,
+    AuthenticatedDashboardPorRevisarRoute:
+      AuthenticatedDashboardPorRevisarRoute,
+    AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
+  }
+
+const AuthenticatedDashboardRouteWithChildren =
+  AuthenticatedDashboardRoute._addFileChildren(
+    AuthenticatedDashboardRouteChildren,
+  )
+
 interface AuthenticatedPerfilRouteChildren {
   AuthenticatedPerfilConexionesRoute: typeof AuthenticatedPerfilConexionesRoute
   AuthenticatedPerfilGeneralRoute: typeof AuthenticatedPerfilGeneralRoute
@@ -1119,7 +1197,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAutorizarConexionRoute: typeof AuthenticatedAutorizarConexionRoute
   AuthenticatedCalendarioRoute: typeof AuthenticatedCalendarioRoute
   AuthenticatedConfiguracionRoute: typeof AuthenticatedConfiguracionRoute
-  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRouteWithChildren
   AuthenticatedInvitacionRoute: typeof AuthenticatedInvitacionRoute
   AuthenticatedPapeleraRoute: typeof AuthenticatedPapeleraRoute
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRouteWithChildren
@@ -1142,7 +1220,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAutorizarConexionRoute: AuthenticatedAutorizarConexionRoute,
   AuthenticatedCalendarioRoute: AuthenticatedCalendarioRoute,
   AuthenticatedConfiguracionRoute: AuthenticatedConfiguracionRoute,
-  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRouteWithChildren,
   AuthenticatedInvitacionRoute: AuthenticatedInvitacionRoute,
   AuthenticatedPapeleraRoute: AuthenticatedPapeleraRoute,
   AuthenticatedPerfilRoute: AuthenticatedPerfilRouteWithChildren,

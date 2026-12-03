@@ -118,9 +118,60 @@ pub struct Tarea {
     #[serde(default)]
     pub responsable_ids: Vec<i64>,
     pub organizacion_id: Option<i64>,
+    #[serde(default)]
+    pub equipo_id: Option<i64>,
     pub proyecto_id: Option<i64>,
     pub subtareas: Vec<Subtarea>,
     pub bloqueada: bool,
+    /// Quiénes aprueban o devuelven la tarea cuando está «En revisión».
+    #[serde(default)]
+    pub revisor_ids: Vec<i64>,
+}
+
+impl Tarea {
+    /// Solo las de equipo o proyecto pasan por «En revisión» (igual que el backend).
+    pub fn tiene_revision(&self) -> bool {
+        self.equipo_id.is_some() || self.proyecto_id.is_some()
+    }
+}
+
+/// Recordatorio independiente (personal o de organización).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recordatorio {
+    pub id: i64,
+    pub titulo: String,
+    #[serde(default)]
+    pub descripcion: String,
+    pub estado: String,
+    pub organizacion_id: Option<i64>,
+    pub organizacion_nombre: Option<String>,
+    pub para_todos: bool,
+    #[serde(default)]
+    pub destinatarios: Vec<Destinatario>,
+    pub zona_horaria: String,
+    pub fecha_inicio: String,
+    pub hora_local: String,
+    pub tipo_repeticion: String,
+    pub intervalo: i64,
+    #[serde(default)]
+    pub dias_semana: Vec<u8>,
+    pub fecha_fin: Option<String>,
+    pub max_repeticiones: Option<i64>,
+    pub proxima_ocurrencia: Option<String>,
+    pub puede_editar: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Destinatario {
+    pub nombre: String,
+}
+
+/// Tarea, nota o recordatorio en la papelera: solo hace falta el título.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ElementoPapelera {
+    pub id: i64,
+    pub titulo: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

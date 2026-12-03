@@ -20,7 +20,7 @@ import {
 	estadisticasTareasSchema,
 	moverTareaSchema,
 	obtenerTareasSchema,
-	paginacionSchema,
+	pendientesSchema,
 	tareaIdSchema,
 } from "../schemas/tareaSchemas";
 import { BaseController } from "@/core/shared/infrastructure/http/base.controller";
@@ -69,7 +69,7 @@ export class TareaController extends BaseController {
 
 	obtenerPendientes = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
-			const dto = validate(paginacionSchema, c.req.query());
+			const dto = validate(pendientesSchema, c.req.query());
 			return this.ok(
 				c,
 				await this.useCases.obtenerPendientes.ejecutar(

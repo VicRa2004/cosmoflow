@@ -35,6 +35,8 @@ export interface ObtenerTareasParams {
 	asignadas?: boolean;
 	/** Las que se asignaron a otros, de cualquier contexto (sin destino). */
 	asignadasPorMi?: boolean;
+	/** Las «En revisión» que le toca revisar, de cualquier contexto (sin destino). */
+	porRevisar?: boolean;
 	equipoId?: number;
 	proyectoId?: number;
 }
@@ -70,7 +72,7 @@ export const tareasApi = {
 	},
 
 	async obtenerPendientes(
-		params: { pagina?: number; limite?: number } = {},
+		params: { pagina?: number; limite?: number; sinRevision?: boolean } = {},
 	): Promise<TareasPagina> {
 		const response = await apiClient.get<TareasPagina>("/tareas/pendientes", {
 			params,

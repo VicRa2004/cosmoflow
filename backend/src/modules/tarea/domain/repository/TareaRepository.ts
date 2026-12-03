@@ -14,14 +14,15 @@ export interface TareaFiltros {
 }
 
 /**
- * Las personales de un usuario, las que tiene asignadas o las que asignó a otros
- * (que aún ve) en cualquier contexto, o las de una organización (sin equipo ni
- * proyecto), equipo o proyecto.
+ * Las personales de un usuario, las que tiene asignadas, las que asignó a otros
+ * (que aún ve) o las que esperan su revisión en cualquier contexto, o las de una
+ * organización (sin equipo ni proyecto), equipo o proyecto.
  */
 export type AmbitoTareas =
 	| { usuarioId: number }
 	| { responsableId: number }
 	| { asignadorId: number }
+	| { revisorId: number }
 	| { organizacionId: number }
 	| { equipoId: number }
 	| { proyectoId: number };
@@ -54,13 +55,13 @@ export interface TareaRepository {
 		filtros: TareaFiltros,
 	) => Promise<Paginacion<Tarea>>;
 	/**
-	 * Pendientes y en progreso (RN-43) personales del usuario o en las que es
-	 * responsable: vencimiento más próximo primero, sin fecha al final; a igual
-	 * fecha, más prioridad primero.
+	 * Pendientes, en progreso y en revisión (RN-43; `sinRevision`, sin las en revisión)
+	 * personales del usuario o en las que es responsable: vencimiento más próximo
+	 * primero, sin fecha al final; a igual fecha, más prioridad primero.
 	 */
 	buscarPendientes: (
 		usuarioId: number,
-		paginacion: { pagina: number; limite: number },
+		filtros: { pagina: number; limite: number; sinRevision?: boolean },
 	) => Promise<Paginacion<Tarea>>;
 	/**
 	 * Todo lo que el usuario ve (personales, de sus organizaciones, equipos y

@@ -22,8 +22,11 @@ use crate::modelos::Usuario;
 use crate::notas::NotasView;
 use crate::notificaciones::{EventoNotificaciones, NotificacionesView};
 use crate::organizaciones::OrganizacionesView;
+use crate::papelera::PapeleraView;
 use crate::perfil::{EventoPerfil, PerfilView};
 use crate::plantillas::PlantillasView;
+use crate::recordatorios::RecordatoriosView;
+use crate::sistema::{Enlace, EnlacePendiente};
 use crate::tags::TagsView;
 use crate::tareas::TareasView;
 
@@ -38,7 +41,10 @@ actions!(
         IrANotificaciones,
         IrAPerfil,
         IrAConfiguracion,
+        IrARecordatorios,
+        Atras,
         AbrirPaleta,
+        AbrirEnlacePendiente,
         NuevaTarea,
         Recargar,
         CerrarSesion
@@ -65,6 +71,17 @@ pub fn registrar_atajos(cx: &mut App) {
         KeyBinding::new(atajo("k"), AbrirPaleta, Some(CONTEXTO)),
         KeyBinding::new(atajo("n"), NuevaTarea, Some(CONTEXTO)),
         KeyBinding::new(atajo("r"), Recargar, Some(CONTEXTO)),
+        KeyBinding::new(atajo("7"), IrARecordatorios, Some(CONTEXTO)),
+        // Atrás como en los navegadores: Alt+← (Windows/Linux) y Cmd+[ (macOS).
+        KeyBinding::new(
+            if cx.platform_info().is_mac() {
+                "cmd-["
+            } else {
+                "alt-left"
+            },
+            Atras,
+            Some(CONTEXTO),
+        ),
     ]);
 }
 
@@ -78,16 +95,14 @@ enum Seccion {
     Notificaciones,
     Tags,
     Plantillas,
+    Recordatorios,
+    Papelera,
     Perfil,
     Configuracion,
 }
 
-impl Seccion {
-    /// Perfil y Configuración ocupan toda la ventana (sin el sidebar de la app).
-    fn es_ajustes(self) -> bool {
-        matches!(self, Self::Perfil | Self::Configuracion)
-    }
-}
+/// Pasos que recuerda «Atrás»; más allá se descartan los más viejos.
+const MAX_HISTORIAL: usize = 50;
 
 pub enum EventoEspacio {
     SesionCerrada,
@@ -99,8 +114,8 @@ type Comando = Rc<dyn Fn(&mut Espacio, &mut Window, &mut Context<Espacio>)>;
 pub struct Espacio {
     usuario: Usuario,
     seccion: Seccion,
-    /// Adónde vuelve «Volver» desde Perfil/Configuración.
-    seccion_previa: Seccion,
+    /// Secciones visitadas, para «Atrás» (la última es la anterior a la actual).
+    historial: Vec<Seccion>,
     // Inicio y notificaciones (contador de la campana) se crean al entrar; el resto, al visitarlas.
     inicio: Entity<InicioView>,
     notificaciones: Entity<NotificacionesView>,
@@ -110,6 +125,8 @@ pub struct Espacio {
     organizaciones: Option<Entity<OrganizacionesView>>,
     tags: Option<Entity<TagsView>>,
     plantillas: Option<Entity<PlantillasView>>,
+    recordatorios: Option<Entity<RecordatoriosView>>,
+    papelera: Option<Entity<PapeleraView>>,
     perfil: Option<Entity<PerfilView>>,
     no_leidas: usize,
     foco: FocusHandle,
@@ -127,14 +144,20 @@ impl Espacio {
             |this, _, evento: &EventoNotificaciones, cx| {
                 if this.no_leidas != evento.no_leidas {
                     this.no_leidas = evento.no_leidas;
+                    crate::sistema::insignia(this.no_leidas, cx);
                     cx.notify();
                 }
             },
         );
+        crate::sistema::insignia(no_leidas, cx);
+        // Enlace con el que se lanzó la app (o que llegó antes del login).
+        cx.defer_in(window, |this, window, cx| {
+            this.abrir_enlace_pendiente(window, cx)
+        });
         Self {
             usuario,
             seccion: Seccion::Inicio,
-            seccion_previa: Seccion::Inicio,
+            historial: Vec::new(),
             inicio: cx.new(|cx| InicioView::new(window, cx)),
             notificaciones,
             tareas: None,
@@ -143,6 +166,8 @@ impl Espacio {
             organizaciones: None,
             tags: None,
             plantillas: None,
+            recordatorios: None,
+            papelera: None,
             perfil: None,
             no_leidas,
             foco,
@@ -190,6 +215,18 @@ impl Espacio {
         Self::vista(&mut self.plantillas, window, cx, PlantillasView::new)
     }
 
+    fn recordatorios(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<RecordatoriosView> {
+        Self::vista(&mut self.recordatorios, window, cx, RecordatoriosView::new)
+    }
+
+    fn papelera(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<PapeleraView> {
+        Self::vista(&mut self.papelera, window, cx, PapeleraView::new)
+    }
+
     fn organizaciones(
         &mut self,
         window: &mut Window,
@@ -224,18 +261,50 @@ impl Espacio {
     }
 
     fn ir(&mut self, seccion: Seccion, cx: &mut Context<Self>) {
-        if seccion.es_ajustes()
+        if seccion != self.seccion {
+            self.historial.push(self.seccion);
+            if self.historial.len() > MAX_HISTORIAL {
+                self.historial.remove(0);
+            }
+        }
+        self.mostrar(seccion, cx);
+    }
+
+    /// Cierra primero el detalle abierto dentro de la sección (proyecto o equipo) y, si no hay,
+    /// vuelve a la sección anterior.
+    fn atras(&mut self, cx: &mut Context<Self>) {
+        if self.seccion == Seccion::Organizaciones
+            && let Some(orgs) = &self.organizaciones
+            && orgs.update(cx, |v, cx| v.cerrar_detalle(cx))
+        {
+            return;
+        }
+        if let Some(previa) = self.historial.pop() {
+            self.mostrar(previa, cx);
+        }
+    }
+
+    /// Cambia de sección sin tocar el historial.
+    fn mostrar(&mut self, seccion: Seccion, cx: &mut Context<Self>) {
+        // Perfil y Configuración son pestañas de la misma vista: ir a una abre su pestaña.
+        if matches!(seccion, Seccion::Perfil | Seccion::Configuracion)
             && let Some(perfil) = &self.perfil
         {
             perfil.update(cx, |v, cx| {
                 v.mostrar_configuracion(seccion == Seccion::Configuracion, cx)
             });
         }
-        if !self.seccion.es_ajustes() {
-            self.seccion_previa = self.seccion;
-        }
         self.seccion = seccion;
         cx.notify();
+    }
+
+    fn puede_ir_atras(&self, cx: &App) -> bool {
+        !self.historial.is_empty()
+            || (self.seccion == Seccion::Organizaciones
+                && self
+                    .organizaciones
+                    .as_ref()
+                    .is_some_and(|o| o.read(cx).tiene_detalle()))
     }
 
     fn recargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -260,6 +329,12 @@ impl Espacio {
             Seccion::Plantillas => self
                 .plantillas(window, cx)
                 .update(cx, |v, cx| v.cargar(window, cx)),
+            Seccion::Recordatorios => self
+                .recordatorios(window, cx)
+                .update(cx, |v, cx| v.cargar(window, cx)),
+            Seccion::Papelera => self
+                .papelera(window, cx)
+                .update(cx, |v, cx| v.cargar(window, cx)),
             Seccion::Perfil | Seccion::Configuracion => self
                 .perfil(window, cx)
                 .update(cx, |v, cx| v.cargar(window, cx)),
@@ -272,10 +347,37 @@ impl Espacio {
             .update(cx, |v, cx| v.abrir_nueva(window, cx));
     }
 
+    fn abrir_enlace_pendiente(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(enlace) = cx.try_global::<EnlacePendiente>().and_then(|p| p.0) else {
+            return;
+        };
+        cx.set_global(EnlacePendiente(None));
+        match enlace {
+            Enlace::NuevaTarea => self.nueva_tarea(window, cx),
+            Enlace::TareaRapida => crate::tarea_rapida::abrir(cx),
+            Enlace::Tarea(id) => {
+                self.ir(Seccion::Tareas, cx);
+                self.tareas(window, cx)
+                    .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+            }
+            Enlace::Nota(id) => {
+                self.ir(Seccion::Notas, cx);
+                self.notas(window, cx)
+                    .update(cx, |v, cx| v.seleccionar(id, window, cx));
+            }
+        }
+    }
+
     fn nueva_nota(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ir(Seccion::Notas, cx);
         self.notas(window, cx)
             .update(cx, |v, cx| v.abrir_nueva(window, cx));
+    }
+
+    fn nuevo_recordatorio(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ir(Seccion::Recordatorios, cx);
+        self.recordatorios(window, cx)
+            .update(cx, |v, cx| v.abrir_formulario(None, window, cx));
     }
 
     fn nueva_organizacion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -299,7 +401,13 @@ impl Espacio {
             (etiqueta, icono, Rc::new(move |e, _, cx| e.ir(seccion, cx)))
         };
         vec![
-            ir("Ir a inicio", IconName::CircleDot, Seccion::Inicio),
+            ir("Ir a pendientes", IconName::CircleDot, Seccion::Inicio),
+            ir(
+                "Ir a recordatorios",
+                IconName::AlarmClock,
+                Seccion::Recordatorios,
+            ),
+            ir("Ir a papelera", IconName::Trash, Seccion::Papelera),
             ir(
                 "Ir a calendario",
                 IconName::CalendarDays,
@@ -348,6 +456,16 @@ impl Espacio {
                 Rc::new(|e, w, cx| e.nueva_nota(w, cx)),
             ),
             (
+                "Nuevo recordatorio",
+                IconName::AlarmClock,
+                Rc::new(|e, w, cx| e.nuevo_recordatorio(w, cx)),
+            ),
+            (
+                "Atrás",
+                IconName::ArrowLeft,
+                Rc::new(|e, _, cx| e.atras(cx)),
+            ),
+            (
                 "Nueva organización",
                 IconName::Building2,
                 Rc::new(|e, w, cx| e.nueva_organizacion(w, cx)),
@@ -374,6 +492,7 @@ impl Espacio {
 
     fn abrir_paleta(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let estado = cx.new(|cx| CommandState::new(window, cx));
+        let estado_foco = estado.clone();
         let comandos = Self::comandos();
         let espacio = cx.entity().downgrade();
         window.open_dialog(cx, move |dialog, _, _| {
@@ -401,6 +520,8 @@ impl Espacio {
                     }),
             )
         });
+        // `open_dialog` enfoca el propio diálogo; sin esto las flechas no llegan a la paleta.
+        estado_foco.update(cx, |s, cx| s.focus(window, cx));
     }
 }
 
@@ -418,12 +539,18 @@ impl Render for Espacio {
             };
         // Mismos grupos, nombres de icono y orden que el menú lateral de la web.
         let personal = SidebarMenu::new().children([
-            item("Inicio", IconName::CircleDot, Seccion::Inicio, cx),
+            item("Pendientes", IconName::CircleDot, Seccion::Inicio, cx),
             item("Tareas", IconName::ListTodo, Seccion::Tareas, cx),
             item(
                 "Calendario",
                 IconName::CalendarDays,
                 Seccion::Calendario,
+                cx,
+            ),
+            item(
+                "Recordatorios",
+                IconName::AlarmClock,
+                Seccion::Recordatorios,
                 cx,
             ),
             item("Notas", IconName::StickyNote, Seccion::Notas, cx),
@@ -434,6 +561,7 @@ impl Render for Espacio {
                 Seccion::Plantillas,
                 cx,
             ),
+            item("Papelera", IconName::Trash, Seccion::Papelera, cx),
         ]);
         let colaboracion = SidebarMenu::new().children([item(
             "Organizaciones",
@@ -450,9 +578,10 @@ impl Render for Espacio {
             Seccion::Notificaciones => self.notificaciones.clone().into_any_element(),
             Seccion::Tags => self.tags(window, cx).into_any_element(),
             Seccion::Plantillas => self.plantillas(window, cx).into_any_element(),
+            Seccion::Recordatorios => self.recordatorios(window, cx).into_any_element(),
+            Seccion::Papelera => self.papelera(window, cx).into_any_element(),
             Seccion::Perfil | Seccion::Configuracion => self.perfil(window, cx).into_any_element(),
         };
-        let ajustes = self.seccion.es_ajustes();
 
         h_flex()
             .id("espacio")
@@ -473,32 +602,37 @@ impl Render for Espacio {
             .on_action(
                 cx.listener(|e, _: &IrANotificaciones, _, cx| e.ir(Seccion::Notificaciones, cx)),
             )
+            .on_action(
+                cx.listener(|e, _: &IrARecordatorios, _, cx| e.ir(Seccion::Recordatorios, cx)),
+            )
+            .on_action(cx.listener(|e, _: &Atras, _, cx| e.atras(cx)))
             .on_action(cx.listener(|e, _: &AbrirPaleta, w, cx| e.abrir_paleta(w, cx)))
             .on_action(cx.listener(|e, _: &NuevaTarea, w, cx| e.nueva_tarea(w, cx)))
+            .on_action(
+                cx.listener(|e, _: &AbrirEnlacePendiente, w, cx| e.abrir_enlace_pendiente(w, cx)),
+            )
             .on_action(cx.listener(|e, _: &Recargar, w, cx| e.recargar(w, cx)))
             .on_action(cx.listener(|e, _: &CerrarSesion, w, cx| e.cerrar_sesion(w, cx)))
-            .when(!ajustes, |d| {
-                d.child(
-                    Sidebar::new("navegacion")
-                        .w(px(232.))
-                        .header(
-                            SidebarHeader::new()
-                                // macOS pinta los semáforos encima del sidebar.
-                                .when(cfg!(target_os = "macos"), |h| h.mt_6())
-                                .child(
-                                    h_flex().gap_2p5().child(marca(cx)).child(
-                                        div()
-                                            .text_color(cx.theme().sidebar_accent_foreground)
-                                            .font_semibold()
-                                            .child("Cosmoflow"),
-                                    ),
+            .child(
+                Sidebar::new("navegacion")
+                    .w(px(232.))
+                    .header(
+                        SidebarHeader::new()
+                            // macOS pinta los semáforos encima del sidebar.
+                            .when(cfg!(target_os = "macos"), |h| h.mt_6())
+                            .child(
+                                h_flex().gap_2p5().child(marca(cx)).child(
+                                    div()
+                                        .text_color(cx.theme().sidebar_accent_foreground)
+                                        .font_semibold()
+                                        .child("Cosmoflow"),
                                 ),
-                        )
-                        .child(SidebarGroup::new("Personal").child(personal))
-                        .child(SidebarGroup::new("Colaboración").child(colaboracion))
-                        .footer(SidebarFooter::new().child(self.menu_usuario(cx))),
-                )
-            })
+                            ),
+                    )
+                    .child(SidebarGroup::new("Personal").child(personal))
+                    .child(SidebarGroup::new("Colaboración").child(colaboracion))
+                    .footer(SidebarFooter::new().child(self.menu_usuario(cx))),
+            )
             .child(
                 v_flex()
                     .flex_1()
@@ -538,6 +672,10 @@ impl Espacio {
         button::Button::new("menu-usuario")
             .custom(colores)
             .w_full()
+            // El botón mide 32 px; con nombre y email en dos líneas el hover quedaba más bajo
+            // que el contenido.
+            .h_auto()
+            .py_1p5()
             .child(
                 h_flex()
                     .w_full()
@@ -594,18 +732,16 @@ impl Espacio {
     /// Equivale al `Navbar` de la web: búsqueda (paleta) y campana, alineadas a la derecha.
     fn barra_superior(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let no_leidas = self.no_leidas;
-        let ajustes = self.seccion.es_ajustes();
         TitleBar::new()
-            .when(ajustes, |t| {
-                t.child(
-                    button::Button::new("volver")
-                        .ghost()
-                        .small()
-                        .icon(IconName::ArrowLeft)
-                        .label("Volver")
-                        .on_click(cx.listener(|e, _, _, cx| e.ir(e.seccion_previa, cx))),
-                )
-            })
+            .child(
+                button::Button::new("atras")
+                    .ghost()
+                    .small()
+                    .icon(IconName::ArrowLeft)
+                    .tooltip_with_action("Atrás", &Atras, Some(CONTEXTO))
+                    .disabled(!self.puede_ir_atras(cx))
+                    .on_click(cx.listener(|e, _, _, cx| e.atras(cx))),
+            )
             .child(
                 h_flex()
                     .flex_1()

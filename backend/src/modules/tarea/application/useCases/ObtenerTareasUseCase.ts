@@ -8,7 +8,7 @@ import type { ContextosTarea } from "../services/ContextosTarea";
 import { destinoDe } from "./destinoDe";
 
 /**
- * Las personales, las asignadas, las que asignó, o las de una organización, equipo o proyecto
+ * Las personales, las asignadas, las que asignó, las que debe revisar, o las de una organización, equipo o proyecto
  * del que se es miembro. Ser responsable implica verla (decisión 27).
  */
 export class ObtenerTareasUseCase {
@@ -22,6 +22,7 @@ export class ObtenerTareasUseCase {
 		{
 			asignadas,
 			asignadasPorMi,
+			porRevisar,
 			organizacionId,
 			equipoId,
 			proyectoId,
@@ -38,7 +39,9 @@ export class ObtenerTareasUseCase {
 					? { responsableId: usuarioId }
 					: asignadasPorMi
 						? { asignadorId: usuarioId }
-						: { usuarioId }),
+						: porRevisar
+							? { revisorId: usuarioId }
+							: { usuarioId }),
 			filtros,
 		);
 		return { ...resultado, datos: resultado.datos.map(TareaMapper.toDto) };

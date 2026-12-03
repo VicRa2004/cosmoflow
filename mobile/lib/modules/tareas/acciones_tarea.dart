@@ -106,7 +106,8 @@ class AccionesTarea {
     final ok = await confirmar(
       context,
       titulo: '¿Eliminar tarea?',
-      mensaje: '«${tarea.titulo}» se eliminará definitivamente.',
+      mensaje:
+          '«${tarea.titulo}» irá a la papelera, donde podrás restaurarla durante 30 días.',
       accion: 'Eliminar',
     );
     if (!ok || !context.mounted) return false;

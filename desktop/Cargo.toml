@@ -1,7 +1,7 @@
 [package]
 name = "cosmoflow"
 # `pnpm version:bump` la mantiene igual que la del package.json raíz.
-version = "0.14.0"
+version = "0.15.0"
 edition = "2024"
 publish = false
 
@@ -20,3 +20,9 @@ ureq = { version = "=3.5.2", features = ["json"] }
 codegen-units = 1
 lto = true
 strip = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "=0.13.13", default-features = false, features = ["async-io", "global_shortcuts"] }
+async-channel = "=2.5.0"
+futures-util = { version = "=0.3.34", default-features = false }
+zbus = "=5.19.0"

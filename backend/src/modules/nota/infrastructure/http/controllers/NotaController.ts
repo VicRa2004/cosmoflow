@@ -4,6 +4,7 @@ import type { CrearNotaUseCase } from "../../../application/useCases/CrearNotaUs
 import type { DuplicarNotaUseCase } from "../../../application/useCases/DuplicarNotaUseCase";
 import type { EliminarNotaUseCase } from "../../../application/useCases/EliminarNotaUseCase";
 import type { ImportarNotasUseCase } from "../../../application/useCases/ImportarNotasUseCase";
+import type { ObtenerEnlacesEntrantesUseCase } from "../../../application/useCases/ObtenerEnlacesEntrantesUseCase";
 import type { ObtenerIndiceNotasUseCase } from "../../../application/useCases/ObtenerIndiceNotasUseCase";
 import type { ObtenerNotaUseCase } from "../../../application/useCases/ObtenerNotaUseCase";
 import type { ObtenerNotasUseCase } from "../../../application/useCases/ObtenerNotasUseCase";
@@ -32,6 +33,7 @@ export class NotaController extends BaseController {
 			eliminar: EliminarNotaUseCase;
 			duplicar: DuplicarNotaUseCase;
 			importar: ImportarNotasUseCase;
+			enlacesEntrantes: ObtenerEnlacesEntrantesUseCase;
 		},
 	) {
 		super();
@@ -88,6 +90,15 @@ export class NotaController extends BaseController {
 			const { id } = validate(notaIdSchema, c.req.param());
 			await this.useCases.eliminar.ejecutar(c.get("usuario").id, id);
 			return c.body(null, 204);
+		});
+
+	enlacesEntrantes = (c: Context<AuthEnv>): Promise<Response> =>
+		this.executeSafely(c, async () => {
+			const { id } = validate(notaIdSchema, c.req.param());
+			return this.ok(
+				c,
+				await this.useCases.enlacesEntrantes.ejecutar(c.get("usuario").id, id),
+			);
 		});
 
 	importar = (c: Context<AuthEnv>): Promise<Response> =>

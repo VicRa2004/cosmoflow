@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/api/adjuntos_api.dart';
+import '../../../core/widgets/archivos_adjuntos.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/contenido_markdown.dart';
@@ -75,6 +76,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
             OrganizacionesApi(apiClient: widget.acciones.tareasApi.apiClient),
       );
   late List<ResponsableCandidato> _miembros = widget.args.responsables;
+  late List<ResponsableCandidato> _mencionables = widget.args.responsables;
   List<MiembroDto> _miembrosDto = const <MiembroDto>[];
   late List<TagDto> _tags = widget.args.tags;
   late UbicacionTarea? _ubicacion = widget.args.ubicacion;
@@ -138,6 +140,11 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
         proyectoId: tarea.proyectoId,
       );
       final lista = await _contextoCache.obtenerMiembros(orgId);
+      final mencionables = await _contextoCache.obtenerMencionables(
+        organizacionId: orgId,
+        equipoId: tarea.equipoId,
+        proyectoId: tarea.proyectoId,
+      );
       if (mounted) {
         setState(() {
           if (ubicacion != null) _ubicacion = ubicacion;
@@ -148,6 +155,9 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
                   .map((m) => (id: m.usuarioId, nombre: m.nombre))
                   .toList(growable: false);
             }
+          }
+          if (mencionables.isNotEmpty) {
+            _mencionables = mencionables;
           }
         });
       }
@@ -169,6 +179,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
     final nuevas = <SubtareaDto>[
       for (var i = 0; i < tarea.subtareas.length; i++)
         SubtareaDto(
+          id: tarea.subtareas[i].id,
           titulo: tarea.subtareas[i].titulo,
           completada: i == indice
               ? !tarea.subtareas[i].completada
@@ -372,7 +383,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
             return (nombre: dto.nombre, avatarUrl: dto.avatarUrl);
           }
           final m = _miembros.where((r) => r.id == id).firstOrNull;
-          return (nombre: m?.nombre ?? 'Usuario #$id', avatarUrl: null);
+          return (nombre: m?.nombre ?? '…', avatarUrl: null);
         })
         .toList(growable: false);
     final tagsTarea = _tags
@@ -382,10 +393,11 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
     return ListView(
       padding: const EdgeInsets.only(top: 4, bottom: 48),
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: InsigniasUbicacionTarea(tarea: tarea, ubicacion: _ubicacion),
-        ),
+        if (tarea.isCompartida)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: InsigniasUbicacionTarea(tarea: tarea, ubicacion: _ubicacion),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Text(
@@ -496,13 +508,26 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
         const SizedBox(height: 14),
         TarjetaSeccion(
           mostrarDivisores: false,
+          paddingInterno: const EdgeInsets.all(16),
+          children: <Widget>[
+            ArchivosAdjuntos(
+              recurso: 'tareas',
+              id: tarea.id,
+              adjuntosApi: _adjuntosApi,
+              puedeEditar: puedeActualizar,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        TarjetaSeccion(
+          mostrarDivisores: false,
           paddingInterno: const EdgeInsets.symmetric(vertical: 8),
           children: <Widget>[
             ComentariosTareaSection(
               tarea: tarea,
               comentariosApi: _comentariosApi,
               yoId: widget.acciones.sesionStore.usuario?.id,
-              miembros: _miembros,
+              miembros: _mencionables,
               cargarAlIniciar: widget.cargarComentarios,
             ),
           ],

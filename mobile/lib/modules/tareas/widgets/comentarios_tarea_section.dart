@@ -38,13 +38,18 @@ class ComentariosTareaSection extends StatefulWidget {
 class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
   final TextEditingController _nuevo = TextEditingController();
   List<ComentarioTareaDto> _comentarios = const <ComentarioTareaDto>[];
+  int _pagina = 1;
+  int _totalPaginas = 1;
+  int _totalElementos = 0;
   bool _cargando = false;
+  bool _cargandoMas = false;
   bool _enviando = false;
   String? _error;
   int? _respondiendoPadreId;
   String? _respondiendoNombre;
   int? _editandoId;
-  String? _consultaMencion;
+  ({int inicio, String consulta})? _consultaMencion;
+  Map<String, int> _menciones = <String, int>{};
 
   @override
   void initState() {
@@ -58,20 +63,41 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
     super.dispose();
   }
 
-  Future<void> _cargar() async {
+  Future<void> _cargar({int pagina = 1, bool anexar = false}) async {
     setState(() {
-      _cargando = _comentarios.isEmpty;
-      _error = null;
+      if (anexar) {
+        _cargandoMas = true;
+      } else {
+        _cargando = _comentarios.isEmpty;
+        _error = null;
+      }
     });
     try {
-      final pagina = await widget.comentariosApi.obtenerTodos(widget.tarea.id);
-      if (mounted) setState(() => _comentarios = pagina.datos);
+      final res = await widget.comentariosApi.obtenerTodos(
+        widget.tarea.id,
+        pagina: pagina,
+      );
+      if (mounted) {
+        setState(() {
+          _comentarios = anexar
+              ? <ComentarioTareaDto>[..._comentarios, ...res.datos]
+              : res.datos;
+          _pagina = res.pagina;
+          _totalPaginas = res.totalPaginas;
+          _totalElementos = res.totalElementos;
+        });
+      }
     } catch (_) {
-      if (mounted && _comentarios.isEmpty) {
+      if (mounted && !anexar && _comentarios.isEmpty) {
         setState(() => _error = 'No se pudieron cargar los comentarios.');
       }
     } finally {
-      if (mounted) setState(() => _cargando = false);
+      if (mounted) {
+        setState(() {
+          _cargando = false;
+          _cargandoMas = false;
+        });
+      }
     }
   }
 
@@ -80,21 +106,33 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
       if (_consultaMencion != null) setState(() => _consultaMencion = null);
       return;
     }
-    final consulta = consultaMencionActiva(texto);
+    final sel = _nuevo.selection.baseOffset;
+    final cursor = sel >= 0 ? sel : texto.length;
+    final consulta = detectarConsultaMencionEnCursor(texto, cursor);
     if (consulta != _consultaMencion) {
       setState(() => _consultaMencion = consulta);
     }
   }
 
   void _seleccionarMencion(ResponsableCandidato miembro) {
-    final actualizado = insertarMencionEnTexto(
-      _nuevo.text,
-      id: miembro.id,
-      nombre: miembro.nombre,
+    final activa = _consultaMencion;
+    if (activa == null) return;
+    final texto = _nuevo.text;
+    final sel = _nuevo.selection.baseOffset;
+    final cursor = (sel >= 0 ? sel : texto.length).clamp(
+      activa.inicio,
+      texto.length,
     );
+    final antes = texto.substring(0, activa.inicio);
+    final despues = texto.substring(cursor);
+    final insercion = '@${miembro.nombre} ';
+    final actualizado = '$antes$insercion$despues';
+    final nuevoCursor = antes.length + insercion.length;
+
+    _menciones[miembro.nombre] = miembro.id;
     _nuevo.value = TextEditingValue(
       text: actualizado,
-      selection: TextSelection.collapsed(offset: actualizado.length),
+      selection: TextSelection.collapsed(offset: nuevoCursor),
     );
     setState(() => _consultaMencion = null);
   }
@@ -104,13 +142,14 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
         widget.tarea.organizacionId != null &&
         objetivo.padreId != null &&
         objetivo.autorId != widget.yoId;
-    final prefijo = etiquetar
-        ? '[@${objetivo.autorNombre}](mencion:${objetivo.autorId}) '
-        : '';
+    final prefijo = etiquetar ? '@${objetivo.autorNombre} ' : '';
     setState(() {
       _editandoId = null;
       _respondiendoPadreId = hiloId;
       _respondiendoNombre = objetivo.autorNombre;
+      _menciones = etiquetar
+          ? <String, int>{objetivo.autorNombre: objetivo.autorId}
+          : <String, int>{};
       _nuevo.text = prefijo;
       _nuevo.selection = TextSelection.collapsed(offset: prefijo.length);
       _consultaMencion = null;
@@ -118,13 +157,15 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
   }
 
   void _iniciarEdicion(ComentarioTareaDto comentario) {
+    final deserializado = deserializarMencionesParaEditor(comentario.contenido);
     setState(() {
       _respondiendoPadreId = null;
       _respondiendoNombre = null;
       _editandoId = comentario.id;
-      _nuevo.text = comentario.contenido;
+      _menciones = Map<String, int>.from(deserializado.menciones);
+      _nuevo.text = deserializado.texto;
       _nuevo.selection = TextSelection.collapsed(
-        offset: comentario.contenido.length,
+        offset: deserializado.texto.length,
       );
       _consultaMencion = null;
     });
@@ -136,6 +177,7 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
       _respondiendoNombre = null;
       _editandoId = null;
       _consultaMencion = null;
+      _menciones = <String, int>{};
       _nuevo.clear();
     });
   }
@@ -143,6 +185,11 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
   Future<void> _enviar() async {
     final texto = _nuevo.text.trim();
     if (texto.isEmpty || _enviando) return;
+    final serializado = serializarMencionesDesdeEditor(
+      texto,
+      mencionesSeleccionadas: _menciones,
+      miembros: widget.miembros,
+    );
     setState(() => _enviando = true);
     try {
       final ok = await ejecutarConAviso(context, () async {
@@ -150,12 +197,12 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
           await widget.comentariosApi.actualizar(
             widget.tarea.id,
             _editandoId!,
-            contenido: texto,
+            contenido: serializado,
           );
         } else {
           await widget.comentariosApi.crear(
             widget.tarea.id,
-            contenido: texto,
+            contenido: serializado,
             padreId: _respondiendoPadreId,
           );
         }
@@ -197,11 +244,13 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
         : widget.miembros
               .where(
                 (m) => m.nombre.toLowerCase().contains(
-                  _consultaMencion!.toLowerCase(),
+                  _consultaMencion!.consulta.trim().toLowerCase(),
                 ),
               )
               .take(6)
               .toList(growable: false);
+    final total = _totalElementos > 0 ? _totalElementos : _comentarios.length;
+    final tieneMas = _pagina < _totalPaginas;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
@@ -218,9 +267,7 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
               ),
               const SizedBox(width: 10),
               Text(
-                _comentarios.isEmpty
-                    ? 'Comentarios'
-                    : 'Comentarios (${_comentarios.length})',
+                total == 0 ? 'Comentarios' : 'Comentarios ($total)',
                 style: textTheme.titleMedium,
               ),
             ],
@@ -288,6 +335,16 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
                   child: Divider(),
                 ),
             ],
+          if (tieneMas)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: OutlinedButton(
+                onPressed: _cargandoMas
+                    ? null
+                    : () => _cargar(pagina: _pagina + 1, anexar: true),
+                child: Text(_cargandoMas ? 'Cargando…' : 'Cargar más'),
+              ),
+            ),
           const SizedBox(height: 14),
           if (_editandoId != null || _respondiendoNombre != null)
             Padding(
@@ -373,32 +430,41 @@ class _ComentariosTareaSectionState extends State<ComentariosTareaSection> {
               SizedBox(
                 width: TemaApp.altoBoton,
                 height: TemaApp.altoBoton,
-                child: IconButton.filled(
-                  style: IconButton.styleFrom(
-                    backgroundColor: colores.indigoMarca,
-                    foregroundColor: colores.sobreAcento,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(TemaApp.radioControl),
-                    ),
-                  ),
-                  tooltip: _editandoId != null
-                      ? 'Guardar comentario'
-                      : 'Enviar comentario',
-                  onPressed: _enviando ? null : _enviar,
-                  icon: _enviando
-                      ? SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colores.sobreAcento,
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _nuevo,
+                  builder: (_, valor, _) {
+                    final deshabilitado =
+                        _enviando || valor.text.trim().isEmpty;
+                    return IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: colores.indigoMarca,
+                        foregroundColor: colores.sobreAcento,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            TemaApp.radioControl,
                           ),
-                        )
-                      : Icon(
-                          _editandoId != null
-                              ? LucideIcons.check
-                              : LucideIcons.send,
-                          size: 18,
                         ),
+                      ),
+                      tooltip: _editandoId != null
+                          ? 'Guardar comentario'
+                          : 'Enviar comentario',
+                      onPressed: deshabilitado ? null : _enviar,
+                      icon: _enviando
+                          ? SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colores.sobreAcento,
+                              ),
+                            )
+                          : Icon(
+                              _editandoId != null
+                                  ? LucideIcons.check
+                                  : LucideIcons.send,
+                              size: 18,
+                            ),
+                    );
+                  },
                 ),
               ),
             ],

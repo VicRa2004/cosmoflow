@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PendientesPage } from "@/modules/tareas/pages/PendientesPage";
+import { PendientesLayout } from "@/modules/tareas/pages/PendientesLayout";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-	component: PendientesPage,
+	component: PendientesLayout,
 });

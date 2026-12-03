@@ -156,8 +156,16 @@ void main() {
           'estado': 'en_progreso',
           'prioridad': 'alta',
           'subtareas': <Map<String, dynamic>>[
-            <String, dynamic>{'titulo': 'Compilar', 'completada': true},
-            <String, dynamic>{'titulo': 'Publicar', 'completada': false},
+            <String, dynamic>{
+              'id': 41,
+              'titulo': 'Compilar',
+              'completada': true,
+            },
+            <String, dynamic>{
+              'id': 42,
+              'titulo': 'Publicar',
+              'completada': false,
+            },
           ],
         });
       }
@@ -203,6 +211,8 @@ void main() {
 
     expect(find.text('2/2 (100%)'), findsOneWidget);
     expect(subtareasEnviadas, hasLength(2));
+    expect((subtareasEnviadas![0] as Map<String, dynamic>)['id'], 41);
+    expect((subtareasEnviadas![1] as Map<String, dynamic>)['id'], 42);
     expect(
       (subtareasEnviadas![1] as Map<String, dynamic>)['completada'],
       isTrue,
@@ -237,6 +247,27 @@ void main() {
       insertarMencionEnTexto('Hola @an', id: 7, nombre: 'Ana'),
       'Hola [@Ana](mencion:7) ',
     );
+
+    final deserializado = deserializarMencionesParaEditor(
+      'Hola [@Ana María](mencion:7) y [@Ana](mencion:2)',
+    );
+    expect(deserializado.texto, 'Hola @Ana María y @Ana');
+    expect(deserializado.menciones, <String, int>{'Ana María': 7, 'Ana': 2});
+    expect(
+      serializarMencionesDesdeEditor(
+        deserializado.texto,
+        mencionesSeleccionadas: deserializado.menciones,
+      ),
+      'Hola [@Ana María](mencion:7) y [@Ana](mencion:2)',
+    );
+
+    final enMitad = detectarConsultaMencionEnCursor(
+      'Revisar @lu por favor',
+      11,
+    );
+    expect(enMitad, isNotNull);
+    expect(enMitad!.inicio, 8);
+    expect(enMitad.consulta, 'lu');
   });
 
   testWidgets(
@@ -316,17 +347,65 @@ void main() {
 
       expect(find.text('Comentarios (1)'), findsOneWidget);
 
-      // Escribir @An y elegir sugerencia de mención.
+      // Escribir @An y elegir sugerencia de mención: el editor muestra @Ana limpio
+      // y al enviar lo serializa como [@Ana](mencion:2).
       await tester.enterText(find.byType(TextField), 'Revisado @An');
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ActionChip, 'Ana'));
       await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Revisado @Ana ',
+      );
 
       await tester.tap(find.byTooltip('Enviar comentario'));
       await tester.pumpAndSettle();
 
       expect(ultimoEnviado, 'Revisado [@Ana](mencion:2)');
       expect(find.text('Comentarios (2)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PapeleraPage solo carga la pestaña permitida cuando falta notas:leer',
+    (tester) async {
+      final store =
+          SesionStore(almacenamientoSeguro: MemoriaAlmacenamientoSeguro())
+            ..establecerSesion(
+              accessToken: 'jwt',
+              usuario: const UsuarioSesion(
+                id: 1,
+                nombre: 'Marcos',
+                email: 'marcos@cosmoflow.com',
+                emailVerificado: true,
+              ),
+            )
+            ..establecerPermisos(<String>{'tareas:leer', 'tareas:eliminar'});
+      final llamadas = <String>[];
+      final apiClient = _api(store, (o) {
+        llamadas.add('${o.method} ${o.path}');
+        return _json(<String, dynamic>{
+          'datos': const <dynamic>[],
+          'pagina': 1,
+          'totalElementos': 0,
+          'totalPaginas': 1,
+        });
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TemaApp.claro,
+          home: PapeleraPage(
+            sesionStore: store,
+            papeleraApi: PapeleraApi(apiClient: apiClient),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(llamadas, contains('GET /tareas/papelera'));
+      expect(llamadas, isNot(contains('GET /notas/papelera')));
+      expect(find.text('Papelera · Tareas'), findsOneWidget);
     },
   );
 }

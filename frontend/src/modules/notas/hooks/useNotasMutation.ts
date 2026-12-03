@@ -81,3 +81,16 @@ export function useFijarNotaMutation() {
 		onError,
 	});
 }
+
+export function useRestaurarVersionMutation() {
+	const invalidar = useInvalidar();
+	return useMutation({
+		mutationFn: ({ id, versionId }: { id: number; versionId: number }) =>
+			notasApi.restaurarVersion(id, versionId),
+		onSuccess: () => {
+			toast.success("Versión restaurada");
+			return invalidar();
+		},
+		onError,
+	});
+}

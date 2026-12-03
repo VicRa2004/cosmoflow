@@ -20,6 +20,7 @@ import {
 	moverTareaSchema,
 	obtenerTareasSchema,
 	paginacionSchema,
+	pendientesSchema,
 	resultadoLoteTareasSchema,
 	tareaDtoSchema,
 	tareaIdSchema,
@@ -165,8 +166,8 @@ export class TareaRouter {
 			security,
 			summary: "Tareas pendientes",
 			description:
-				"Pendientes y en progreso, por vencimiento más próximo (sin fecha al final) y, a igual fecha, por prioridad (RN-43).",
-			request: { query: paginacionSchema },
+				"Pendientes, en progreso y en revisión (con `sinRevision=true`, sin estas), por vencimiento más próximo (sin fecha al final) y, a igual fecha, por prioridad (RN-43).",
+			request: { query: pendientesSchema },
 			responses: {
 				200: jsonResponse(tareaPaginaSchema, "Lista paginada"),
 				400: errorResponse("Parámetros inválidos"),

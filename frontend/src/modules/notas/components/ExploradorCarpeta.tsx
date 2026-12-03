@@ -57,6 +57,7 @@ interface ExploradorCarpetaProps {
 	onMoverA: (moviendo: Moviendo) => void;
 	onDuplicarNota?: (nota: NotaIndiceDto) => void;
 	onFijarNota?: (nota: NotaIndiceDto) => void;
+	onEliminarNota?: (nota: NotaIndiceDto) => void;
 }
 
 const miga =
@@ -94,6 +95,7 @@ export function ExploradorCarpeta({
 	onMoverA,
 	onDuplicarNota,
 	onFijarNota,
+	onEliminarNota,
 }: ExploradorCarpetaProps) {
 	const [menu, setMenu] = useState<MenuAbierto>();
 	const cerrarMenu = useCallback(() => setMenu(undefined), []);
@@ -110,7 +112,7 @@ export function ExploradorCarpeta({
 	);
 
 	const abrirMenuNota = (nota: NotaIndiceDto) => (e: MouseEvent) => {
-		if (!onFijarNota && !onDuplicarNota && !editable) return;
+		if (!onFijarNota && !onDuplicarNota && !onEliminarNota && !editable) return;
 		e.preventDefault();
 		e.stopPropagation();
 		const opciones: OpcionMenu[] = [];
@@ -139,6 +141,14 @@ export function ExploradorCarpeta({
 				texto: "Duplicar",
 				icono: Copy,
 				onClick: () => onDuplicarNota(nota),
+			});
+		}
+		if (onEliminarNota) {
+			opciones.push({
+				texto: "Eliminar",
+				icono: Trash2,
+				peligrosa: true,
+				onClick: () => onEliminarNota(nota),
 			});
 		}
 		if (opciones.length === 0) return;

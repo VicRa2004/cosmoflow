@@ -20,6 +20,7 @@ const preparar = (nota: Nota | null, tagsValidos = true) => {
 		useCase: new ActualizarNotaUseCase(
 			repo as never,
 			new ProyectosNota(repo as never, { contexto: mock(async () => null) }),
+			{ antesDeCambiar: mock(async () => {}) } as never,
 		),
 	};
 };

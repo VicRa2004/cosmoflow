@@ -43,19 +43,22 @@ enum PrioridadTarea {
 
 /// Subtarea dentro del checklist de una tarea.
 class SubtareaDto {
-  const SubtareaDto({required this.titulo, this.completada = false});
+  const SubtareaDto({this.id, required this.titulo, this.completada = false});
 
+  final int? id;
   final String titulo;
   final bool completada;
 
   factory SubtareaDto.fromJson(Map<String, dynamic> json) {
     return SubtareaDto(
+      id: (json['id'] as num?)?.toInt(),
       titulo: json['titulo'] as String? ?? '',
       completada: json['completada'] as bool? ?? false,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': ?id,
     'titulo': titulo,
     'completada': completada,
   };

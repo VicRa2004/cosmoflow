@@ -62,14 +62,20 @@ export class McpController {
 
 	private api(autorizacion: string, traceparent?: string): Api {
 		return async (metodo, ruta, cuerpo) => {
+			const multipart = cuerpo instanceof FormData;
 			const res = await this.despachar(ruta, {
 				method: metodo,
 				headers: {
 					Authorization: autorizacion,
 					...(traceparent && { traceparent }),
-					"Content-Type": "application/json",
+					// El multipart pone su propio Content-Type con el boundary.
+					...(!multipart && { "Content-Type": "application/json" }),
 				},
-				body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+				body: multipart
+					? cuerpo
+					: cuerpo === undefined
+						? undefined
+						: JSON.stringify(cuerpo),
 			});
 			const texto = await res.text();
 			if (res.ok) return texto ? JSON.parse(texto) : null;

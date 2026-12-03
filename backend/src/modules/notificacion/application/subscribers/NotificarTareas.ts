@@ -38,7 +38,8 @@ const etiqueta = (estado: string) => ETIQUETAS_ESTADO[estado] ?? estado;
 
 /**
  * Tarea asignada → sus responsables nuevos; mención → los mencionados nuevos; cambio
- * de estado → quien la creó (y, al pasar a revisión, sus revisores); comentario → los mencionados (como mención) y, el resto,
+ * de estado → quien la creó, sus revisores al pasar a revisión y sus responsables
+ * cuando la aprueban o la devuelven (todo como `estadoCambiado`); comentario → los mencionados (como mención) y, el resto,
  * sus responsables y quien la creó, nunca el autor.
  */
 export class NotificarTareas {
@@ -115,19 +116,61 @@ export class NotificarTareas {
 		const tarea = await this.repo.tarea(tareaId);
 		if (tarea === null) return;
 		const { titulo, organizacionId } = tarea;
-		await this.notificador.notificar({
-			evento: "estadoCambiado",
-			usuarioIds: [creadorId, ...(nuevo === "en_revision" ? revisorIds : [])],
-			organizacionId,
-			actorId: event.meta?.usuarioId,
-			clave: this.clave(event, tareaId),
-			aviso: {
-				asunto: `«${titulo}» pasó a ${etiqueta(nuevo)}`,
-				texto: `La tarea «${titulo}» que creaste pasó de ${etiqueta(anterior)} a ${etiqueta(nuevo)}.`,
-				enlace: this.enlace(tareaId),
-				destino: { tipo: "tarea", id: tareaId },
-			},
-		});
+		const actorId = event.meta?.usuarioId;
+		const avisar = (
+			usuarioIds: number[],
+			sufijo: string,
+			asunto: string,
+			texto: string,
+		) =>
+			this.notificador.notificar({
+				evento: "estadoCambiado",
+				organizacionId,
+				actorId,
+				usuarioIds,
+				clave: `${this.clave(event, tareaId)}${sufijo}`,
+				aviso: {
+					asunto,
+					texto,
+					enlace: this.enlace(tareaId),
+					destino: { tipo: "tarea", id: tareaId },
+				},
+			});
+		const quien = (await this.nombre(actorId)) ?? "Alguien";
+		// Revisores al entrar en revisión; responsables al salir (aprobada o devuelta).
+		let avisados: number[] = [];
+		if (nuevo === "en_revision") {
+			avisados = revisorIds;
+			await avisar(
+				avisados,
+				":revision",
+				`«${titulo}» espera tu revisión`,
+				`${quien} envió «${titulo}» a revisión.`,
+			);
+		} else if (anterior === "en_revision") {
+			avisados = tarea.responsableIds;
+			const aprobada = nuevo === "completada";
+			await avisar(
+				avisados,
+				":resultado",
+				aprobada ? `Aprobaron «${titulo}»` : `Devolvieron «${titulo}»`,
+				aprobada
+					? `${quien} aprobó la revisión de «${titulo}».`
+					: `${quien} devolvió «${titulo}»: pasó a ${etiqueta(nuevo)}.`,
+			);
+		}
+		// Sin sufijo, como antes del aviso de revisión: los reintentos no lo repiten.
+		await avisar(
+			avisados.includes(creadorId) ? [] : [creadorId],
+			"",
+			`«${titulo}» pasó a ${etiqueta(nuevo)}`,
+			`La tarea «${titulo}» que creaste pasó de ${etiqueta(anterior)} a ${etiqueta(nuevo)}.`,
+		);
+	}
+
+	private async nombre(usuarioId?: number): Promise<string | undefined> {
+		if (usuarioId === undefined) return undefined;
+		return (await this.repo.destinatarios([usuarioId]))[0]?.nombre;
 	}
 
 	private async onComentada(event: DomainEvent): Promise<void> {

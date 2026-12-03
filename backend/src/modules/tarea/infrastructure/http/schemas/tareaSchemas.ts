@@ -103,10 +103,18 @@ export const paginacionSchema = z.object({
 	limite: numero.optional().default(10),
 });
 
+/** `sinRevision=true` deja fuera las «En revisión» (esperan a otro). */
+export const pendientesSchema = paginacionSchema.extend({
+	sinRevision: z
+		.literal("true")
+		.transform(() => true)
+		.optional(),
+});
+
 /**
  * Sin destino, las personales; `organizacionId` solo, las de la organización;
  * `asignadas=true`, en las que se es responsable; `asignadasPorMi=true`, las que
- * se asignaron a otros.
+ * se asignaron a otros; `porRevisar=true`, las «En revisión» de las que se es revisor.
  */
 export const obtenerTareasSchema = paginacionSchema
 	.extend({
@@ -129,6 +137,10 @@ export const obtenerTareasSchema = paginacionSchema
 			.literal("true")
 			.transform(() => true)
 			.optional(),
+		porRevisar: z
+			.literal("true")
+			.transform(() => true)
+			.optional(),
 	})
 	.refine(sinDosDestinos, unSoloDestino)
 	.refine(
@@ -136,11 +148,12 @@ export const obtenerTareasSchema = paginacionSchema
 			[
 				v.asignadas,
 				v.asignadasPorMi,
+				v.porRevisar,
 				v.organizacionId ?? v.equipoId ?? v.proyectoId,
 			].filter((d) => d !== undefined).length <= 1,
 		{
 			message:
-				"`asignadas` y `asignadasPorMi` no se combinan entre sí ni con un destino",
+				"`asignadas`, `asignadasPorMi` y `porRevisar` no se combinan entre sí ni con un destino",
 			path: ["asignadas"],
 		},
 	);

@@ -10,6 +10,7 @@ import {
 } from "../hooks/useCarpetas";
 import {
 	useDuplicarNotaMutation,
+	useEliminarNotaMutation,
 	useFijarNotaMutation,
 	useMoverNotaMutation,
 } from "../hooks/useNotasMutation";
@@ -45,7 +46,11 @@ export function PanelCarpetas({
 }: PanelCarpetasProps) {
 	const { puede } = usePermisos();
 	const [eliminando, setEliminando] = useState<CarpetaDto | null>(null);
+	const [eliminandoNota, setEliminandoNota] = useState<NotaIndiceDto | null>(
+		null,
+	);
 	const [moviendo, setMoviendo] = useState<Moviendo>();
+	const eliminarNota = useEliminarNotaMutation();
 	const eliminar = useEliminarCarpetaMutation();
 	const descargar = useDescargarCarpeta(carpetas, proyectoId);
 	const moverNota = useMoverNotaMutation();
@@ -100,6 +105,7 @@ export function PanelCarpetas({
 								fijarNota.mutate({ id: nota.id, isFijada: !nota.isFijada })
 						: undefined
 				}
+				onEliminarNota={puede("notas:eliminar") ? setEliminandoNota : undefined}
 			/>
 			<MoverDialog
 				moviendo={moviendo}
@@ -123,6 +129,21 @@ export function PanelCarpetas({
 								onSeleccionar(eliminando.padreId ?? undefined);
 							setEliminando(null);
 						},
+					})
+				}
+			/>
+			<ConfirmDialog
+				abierto={eliminandoNota !== null}
+				titulo={`¿Eliminar «${eliminandoNota?.titulo}»?`}
+				mensaje="Irá a la papelera, donde podrás restaurarla durante 30 días."
+				textoConfirmar="Eliminar"
+				peligroso
+				isLoading={eliminarNota.isPending}
+				onCancelar={() => setEliminandoNota(null)}
+				onConfirmar={() =>
+					eliminandoNota &&
+					eliminarNota.mutate(eliminandoNota.id, {
+						onSuccess: () => setEliminandoNota(null),
 					})
 				}
 			/>

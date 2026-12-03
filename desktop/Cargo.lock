@@ -1198,8 +1198,11 @@ dependencies = [
 
 [[package]]
 name = "cosmoflow"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
+ "ashpd",
+ "async-channel",
+ "futures-util",
  "getrandom 0.4.3",
  "gpui-kit",
  "jiff",
@@ -1209,6 +1212,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "zbus 5.19.0",
 ]
 
 [[package]]

@@ -1,3 +1,4 @@
+import { EnlacesEntrantes } from "./EnlacesEntrantes";
 import { useStore } from "@tanstack/react-form";
 import { useBlocker } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -7,11 +8,13 @@ import { useAtajoGuardar } from "@/core/components/form/useAtajoGuardar";
 import { Button } from "@/core/components/ui/Button";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
 import { Kbd } from "@/core/components/ui/Kbd";
+import { ArchivosAdjuntos } from "@/modules/adjuntos/components/ArchivosAdjuntos";
 import { EditorMarkdown } from "@/modules/adjuntos/components/EditorMarkdown";
 import { SelectorTags } from "@/modules/tags/components/SelectorTags";
 import type { NotaDto } from "../api/notasApi";
 import { AccionesNota } from "./AccionesNota";
 import { useCarpetasQuery } from "../hooks/useCarpetas";
+import { useEnlacesEntrantesQuery } from "../hooks/useNotasQuery";
 import {
 	useActualizarNotaMutation,
 	useCrearNotaMutation,
@@ -52,6 +55,8 @@ interface NotaFormProps {
 	contexto?: ContextoNotaSearch;
 	/** Al crear, con la nota recién creada. */
 	onGuardada: (nota: NotaDto) => void;
+	/** Al restaurar una versión del historial. */
+	onRestaurada?: (nota: NotaDto) => void;
 	onVolver: () => void;
 }
 
@@ -60,6 +65,7 @@ export function NotaForm({
 	inicial,
 	contexto,
 	onGuardada,
+	onRestaurada,
 	onVolver,
 }: NotaFormProps) {
 	const crear = useCrearNotaMutation();
@@ -69,6 +75,7 @@ export function NotaForm({
 	const organizacionId =
 		(inicial ? inicial.organizacionId : contexto?.organizacionId) ?? null;
 	const { data: carpetas = [] } = useCarpetasQuery(proyectoId ?? undefined);
+	const { data: enlaces = [] } = useEnlacesEntrantesQuery(inicial?.id);
 
 	const iniciales = inicial
 		? notaAFormValues(inicial)
@@ -203,6 +210,11 @@ export function NotaForm({
 										descartada.current = true;
 										onVolver();
 									}}
+									onRestaurada={(nota) => {
+										// Lo que hubiera sin guardar no debe pisar la versión restaurada.
+										descartada.current = true;
+										onRestaurada?.(nota);
+									}}
 								/>
 							</>
 						) : (
@@ -276,7 +288,21 @@ export function NotaForm({
 						/>
 					)}
 				</form.AppField>
+				{enlaces.length > 0 && (
+					<div className="border-t border-borde pt-6">
+						<EnlacesEntrantes enlaces={enlaces} />
+					</div>
+				)}
 			</form.Formulario>
+			{/* Fuera del formulario: sus botones y su selector no deben enviarlo. */}
+			{inicial && (
+				<div className="mx-auto mt-8 max-w-3xl border-t border-borde pt-6">
+					<ArchivosAdjuntos
+						destino={{ recurso: "notas", id: inicial.id }}
+						editable
+					/>
+				</div>
+			)}
 			<ConfirmDialog
 				abierto={salida.status === "blocked"}
 				titulo={inicial ? "No se pudo guardar" : "¿Salir sin guardar?"}

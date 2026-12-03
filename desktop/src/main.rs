@@ -15,12 +15,15 @@ mod monitoreo;
 mod notas;
 mod notificaciones;
 mod organizaciones;
+mod papelera;
 mod perfil;
 mod plantillas;
 mod preferencias;
+mod recordatorios;
 mod recursos;
 mod sistema;
 mod tags;
+mod tarea_rapida;
 mod tareas;
 
 use std::rc::Rc;
@@ -56,9 +59,13 @@ fn aplicar_tema(cx: &mut App) {
 
 fn main() {
     let _monitoreo = monitoreo::iniciar();
+    let enlace = std::env::args().nth(1);
+    // Si ya hay una ventana abierta, le pasa el enlace y este proceso termina aquí.
+    #[cfg(target_os = "linux")]
+    let servicio = sistema::linux::iniciar(enlace.as_deref());
     gpui_kit::application()
         .with_assets(recursos::Recursos)
-        .run(|cx| {
+        .run(move |cx| {
             gpui_kit::init(cx);
             recursos::registrar_fuentes(cx);
             cx.set_app_identity("com.cosmoflow.desktop", "Cosmoflow");
@@ -68,7 +75,20 @@ fn main() {
             espacio::registrar_atajos(cx);
             notas::registrar_atajos(cx);
             sistema::registrar(cx);
-            cx.on_window_closed(|cx, _| cx.quit()).detach();
+            cx.set_global(sistema::EnlacePendiente(
+                enlace.as_deref().and_then(sistema::Enlace::leer),
+            ));
+            #[cfg(target_os = "linux")]
+            if let Some(servicio) = servicio {
+                sistema::linux::conectar(servicio, cx);
+            }
+            // La tarea rápida es otra ventana: cerrarla no debe cerrar la app.
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
 
             let opciones = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(800.)), cx)),
@@ -76,10 +96,11 @@ fn main() {
                 app_id: Some("com.cosmoflow.desktop".into()),
                 ..TitleBar::window_options()
             };
-            gpui_kit::open_window(opciones, cx, |window, cx| {
+            let (ventana, _) = gpui_kit::open_window(opciones, cx, |window, cx| {
                 cx.new(|cx| app::CosmoflowApp::new(window, cx))
             })
             .expect("no se pudo abrir la ventana");
+            cx.set_global(sistema::VentanaPrincipal(ventana));
             cx.activate(true);
         });
 }

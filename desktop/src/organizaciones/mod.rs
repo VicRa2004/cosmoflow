@@ -164,6 +164,20 @@ impl OrganizacionesView {
         cx.notify();
     }
 
+    /// Hay un proyecto o equipo abierto (lo que «Atrás» cierra antes de cambiar de sección).
+    pub fn tiene_detalle(&self) -> bool {
+        self.proyecto_activo.is_some() || self.equipo_activo.is_some()
+    }
+
+    /// Igual que los botones «← Proyectos» / «← Equipos». Devuelve si había algo que cerrar.
+    pub fn cerrar_detalle(&mut self, cx: &mut Context<Self>) -> bool {
+        let habia = self.tiene_detalle();
+        self.proyecto_activo = None;
+        self.equipo_activo = None;
+        cx.notify();
+        habia
+    }
+
     pub fn abrir_nueva(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
         abrir_dialogo_organizacion(None, weak, window, cx);
