@@ -740,7 +740,11 @@ describe("Conector MCP (e2e)", () => {
 			});
 			const sinDestino = await herramienta(token, "listar_adjuntos", {});
 
-			expect(sql).toMatchObject({ nombre: "itvhback_vacio.sql", bytes: 24 });
+			expect(sql).toMatchObject({
+				nombre: "itvhback_vacio.sql",
+				bytes: 24,
+				url: `${env.APP_URL}/tareas/${tarea.id}`,
+			});
 			expect(pdf.tipo).toBe("application/pdf");
 			expect(falso.isError).toBe(true);
 			expect(sinDestino.isError).toBe(true);
