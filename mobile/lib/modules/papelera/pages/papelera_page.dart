@@ -25,34 +25,39 @@ class PapeleraPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tipos = <TipoPapelera>[
+      if (sesionStore.puede('tareas:leer')) TipoPapelera.tareas,
+      if (sesionStore.puede('notas:leer')) TipoPapelera.notas,
+    ];
+    final pestanas = tipos.isEmpty ? TipoPapelera.values : tipos;
+
+    Widget listaPara(TipoPapelera tipo) => _ListaPapelera(
+      tipo: tipo,
+      papeleraApi: papeleraApi,
+      puedeGestionar: sesionStore.puede('${tipo.segmento}:eliminar'),
+      cargarAlIniciar: cargarAlIniciar,
+    );
+
+    if (pestanas.length == 1) {
+      final tipo = pestanas.first;
+      return Scaffold(
+        appBar: AppBar(title: Text('Papelera · ${tipo.titulo}')),
+        body: SafeArea(child: listaPara(tipo)),
+      );
+    }
+
     return DefaultTabController(
-      length: 2,
+      length: pestanas.length,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Papelera'),
-          bottom: const TabBar(
-            tabs: <Tab>[
-              Tab(text: 'Tareas'),
-              Tab(text: 'Notas'),
-            ],
+          bottom: TabBar(
+            tabs: <Tab>[for (final t in pestanas) Tab(text: t.titulo)],
           ),
         ),
         body: SafeArea(
           child: TabBarView(
-            children: <Widget>[
-              _ListaPapelera(
-                tipo: TipoPapelera.tareas,
-                papeleraApi: papeleraApi,
-                puedeGestionar: sesionStore.puede('tareas:eliminar'),
-                cargarAlIniciar: cargarAlIniciar,
-              ),
-              _ListaPapelera(
-                tipo: TipoPapelera.notas,
-                papeleraApi: papeleraApi,
-                puedeGestionar: sesionStore.puede('notas:eliminar'),
-                cargarAlIniciar: cargarAlIniciar,
-              ),
-            ],
+            children: <Widget>[for (final t in pestanas) listaPara(t)],
           ),
         ),
       ),
@@ -84,6 +89,7 @@ class _ListaPapeleraState extends State<_ListaPapelera>
   int _totalPaginas = 1;
   bool _cargando = false;
   bool _cargandoMas = false;
+  final Set<int> _procesandoIds = <int>{};
   String? _error;
 
   @override
@@ -132,20 +138,27 @@ class _ListaPapeleraState extends State<_ListaPapelera>
   }
 
   Future<void> _restaurar(ElementoPapeleraDto elemento) async {
-    final ok = await ejecutarConAviso(
-      context,
-      () => widget.papeleraApi.restaurar(widget.tipo, elemento.id),
-      error: 'No se pudo restaurar la ${widget.tipo.singular}.',
-      exito: '«${elemento.titulo}» restaurada.',
-    );
-    if (ok && mounted) {
-      setState(
-        () => _datos = _datos.where((e) => e.id != elemento.id).toList(),
+    if (_procesandoIds.contains(elemento.id)) return;
+    setState(() => _procesandoIds.add(elemento.id));
+    try {
+      final ok = await ejecutarConAviso(
+        context,
+        () => widget.papeleraApi.restaurar(widget.tipo, elemento.id),
+        error: 'No se pudo restaurar la ${widget.tipo.singular}.',
+        exito: '«${elemento.titulo}» restaurada.',
       );
+      if (ok && mounted) {
+        setState(
+          () => _datos = _datos.where((e) => e.id != elemento.id).toList(),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _procesandoIds.remove(elemento.id));
     }
   }
 
   Future<void> _eliminarDefinitivo(ElementoPapeleraDto elemento) async {
+    if (_procesandoIds.contains(elemento.id)) return;
     final confirmado = await confirmar(
       context,
       titulo: '¿Borrar la ${widget.tipo.singular} definitivamente?',
@@ -154,16 +167,21 @@ class _ListaPapeleraState extends State<_ListaPapelera>
       accion: 'Borrar definitivamente',
     );
     if (!confirmado || !mounted) return;
-    final ok = await ejecutarConAviso(
-      context,
-      () => widget.papeleraApi.eliminarDefinitivo(widget.tipo, elemento.id),
-      error: 'No se pudo eliminar definitivamente.',
-      exito: 'Eliminada definitivamente.',
-    );
-    if (ok && mounted) {
-      setState(
-        () => _datos = _datos.where((e) => e.id != elemento.id).toList(),
+    setState(() => _procesandoIds.add(elemento.id));
+    try {
+      final ok = await ejecutarConAviso(
+        context,
+        () => widget.papeleraApi.eliminarDefinitivo(widget.tipo, elemento.id),
+        error: 'No se pudo eliminar definitivamente.',
+        exito: 'Eliminada definitivamente.',
       );
+      if (ok && mounted) {
+        setState(
+          () => _datos = _datos.where((e) => e.id != elemento.id).toList(),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _procesandoIds.remove(elemento.id));
     }
   }
 
@@ -251,13 +269,17 @@ class _ListaPapeleraState extends State<_ListaPapelera>
                             IconButton(
                               tooltip: 'Restaurar',
                               color: colores.indigoMarca,
-                              onPressed: () => _restaurar(elemento),
+                              onPressed: _procesandoIds.contains(elemento.id)
+                                  ? null
+                                  : () => _restaurar(elemento),
                               icon: const Icon(LucideIcons.rotateCcw, size: 19),
                             ),
                             IconButton(
                               tooltip: 'Borrar definitivamente',
                               color: colores.rosePeligro,
-                              onPressed: () => _eliminarDefinitivo(elemento),
+                              onPressed: _procesandoIds.contains(elemento.id)
+                                  ? null
+                                  : () => _eliminarDefinitivo(elemento),
                               icon: const Icon(LucideIcons.trash2, size: 19),
                             ),
                           ],

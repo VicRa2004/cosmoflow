@@ -57,13 +57,7 @@ class InsigniasUbicacionTarea extends StatelessWidget {
   Widget build(BuildContext context) {
     final colores = context.colores;
     if (!tarea.isCompartida) {
-      return const Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: <Widget>[
-          InsigniaPill(texto: 'Personal', icono: LucideIcons.user),
-        ],
-      );
+      return const SizedBox.shrink();
     }
 
     return Wrap(
@@ -286,7 +280,7 @@ class ResumenPropiedadesTarea extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-      if (responsables.isNotEmpty)
+      if (tarea.isCompartida && responsables.isNotEmpty)
         _FilaPropiedadCompacta(
           icono: LucideIcons.users,
           etiqueta: 'Responsables',
