@@ -5,9 +5,11 @@ type TareasPapelera =
 	paths["/api/tareas/papelera"]["get"]["responses"][200]["content"]["application/json"];
 type NotasPapelera =
 	paths["/api/notas/papelera"]["get"]["responses"][200]["content"]["application/json"];
+type RecordatoriosPapelera =
+	paths["/api/recordatorios/papelera"]["get"]["responses"][200]["content"]["application/json"];
 
-/** Tareas y notas borradas: se purgan solas a los 30 días. */
-export type TipoPapelera = "tareas" | "notas";
+/** Tareas, notas y recordatorios borrados: se purgan solos a los 30 días. */
+export type TipoPapelera = "tareas" | "notas" | "recordatorios";
 
 export const papeleraApi = {
 	async tareas(pagina: number): Promise<TareasPapelera> {
@@ -21,6 +23,16 @@ export const papeleraApi = {
 		const response = await apiClient.get<NotasPapelera>("/notas/papelera", {
 			params: { pagina, limite: 10 },
 		});
+		return response.data;
+	},
+
+	async recordatorios(pagina: number): Promise<RecordatoriosPapelera> {
+		const response = await apiClient.get<RecordatoriosPapelera>(
+			"/recordatorios/papelera",
+			{
+				params: { pagina, limite: 10 },
+			},
+		);
 		return response.data;
 	},
 

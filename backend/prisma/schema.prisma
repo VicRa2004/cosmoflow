@@ -42,7 +42,7 @@ model Usuario {
   codigosOAuth             CodigoOAuth[]
   tags                     Tag[]
   tareas                   Tarea[]
-  tareasARevisar           Tarea[]            @relation("RevisorTarea")
+  tareasARevisar           Tarea[]                   @relation("RevisorTarea")
   notas                    Nota[]
   carpetasNota             CarpetaNota[]
   adjuntos                 Adjunto[]
@@ -54,11 +54,12 @@ model Usuario {
   plantillasTarea          PlantillaTarea[]
   dispositivosPush         DispositivoPush[]
   notificaciones           Notificacion[]
-  notificacionesProvocadas Notificacion[]           @relation("NotificacionActor")
+  notificacionesProvocadas Notificacion[]            @relation("NotificacionActor")
   mencionesTarea           TareaMencion[]
   comentariosTarea         ComentarioTarea[]
   asignacionesTarea        TareaResponsable[]
   clavesIdempotencia       ClaveIdempotencia[]
+  recordatorios            Recordatorio[]
 
   @@map("usuario")
 }
@@ -381,8 +382,6 @@ model Tarea {
   fijada           Boolean           @default(false) @map("tar_fijada")
   /// Recurrencia (#57): al completarla se crea la siguiente con las fechas desplazadas
   recurrencia      RecurrenciaTarea? @map("tar_recurrencia")
-  /// Tarea principal: esta no se empieza ni se completa hasta que aquella esté completada
-  dependeDeId      Int?              @map("tar_fkdepende_de")
   /// Tareas de equipo: valida la tarea en revisión; sin él, quien la asignó
   revisorId        Int?              @map("tar_fkrevisor")
   createdAt        DateTime          @default(now()) @map("created_at")
@@ -406,9 +405,11 @@ model Tarea {
   menciones    TareaMencion[]
   comentarios  ComentarioTarea[]
   subtareas    Subtarea[]
-  dependeDe    Tarea?             @relation("DependenciaTarea", fields: [dependeDeId], references: [id], onDelete: SetNull)
-  dependientes Tarea[]            @relation("DependenciaTarea")
+  /// De las que depende (#229): no se empieza ni se completa hasta resolverlas todas
+  dependencias DependenciaTarea[] @relation("DependenciaDeTarea")
+  dependientes DependenciaTarea[] @relation("TareaBloqueante")
   revisor      Usuario?           @relation("RevisorTarea", fields: [revisorId], references: [id], onDelete: SetNull)
+  adjuntos     Adjunto[]
 
   /// Destino de la FK compuesta de `TareaResponsable`
   @@unique([organizacionId, id])
@@ -423,6 +424,20 @@ model Tarea {
 }
 
 /// Subtarea o elemento de checklist dentro de una tarea (#57).
+/// #229: `tareaId` depende de `dependeDeId` (mismo sitio, sin ciclos). Si la bloqueante
+/// va a la papelera la fila se conserva y deja de contar; se borra con la tarea.
+model DependenciaTarea {
+  tareaId     Int @map("dta_fktarea")
+  dependeDeId Int @map("dta_fkdepende_de")
+
+  tarea     Tarea @relation("DependenciaDeTarea", fields: [tareaId], references: [id], onDelete: Cascade)
+  dependeDe Tarea @relation("TareaBloqueante", fields: [dependeDeId], references: [id], onDelete: Cascade)
+
+  @@id([tareaId, dependeDeId])
+  @@index([dependeDeId])
+  @@map("dependencia_tarea")
+}
+
 model Subtarea {
   id         Int     @id @default(autoincrement()) @map("sub_id")
   tareaId    Int     @map("sub_fktarea")
@@ -526,10 +541,12 @@ model Nota {
   carpetaId      Int? @map("not_fkcarpeta")
 
   /// Quien la creó; en las personales, su dueño
-  usuario  Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  proyecto Proyecto?    @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
-  carpeta  CarpetaNota? @relation(fields: [carpetaId], references: [id], onDelete: SetNull)
-  tags     NotaTag[]
+  usuario   Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  proyecto  Proyecto?     @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
+  carpeta   CarpetaNota?  @relation(fields: [carpetaId], references: [id], onDelete: SetNull)
+  adjuntos  Adjunto[]
+  tags      NotaTag[]
+  versiones NotaVersion[]
 
   @@index([usuarioId, updatedAt])
   @@index([proyectoId, updatedAt])
@@ -542,6 +559,22 @@ model Nota {
 
 /// Carpeta para ordenar notas, anidable. Mismo ámbito que sus notas: personal
 /// (solo su dueño) o de un proyecto (sus miembros, RN-33).
+/// Historial de una nota: el título y el contenido que tenía antes de una edición (tope por nota)
+model NotaVersion {
+  id        Int      @id @default(autoincrement()) @map("nve_id")
+  notaId    Int      @map("nve_fknota")
+  titulo    String   @map("nve_titulo") @db.VarChar(255)
+  contenido String   @map("nve_contenido")
+  /// Cuándo se guardó ese estado en la nota (su `updatedAt` de entonces)
+  editadaEn DateTime @map("nve_editada_en")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  nota Nota @relation(fields: [notaId], references: [id], onDelete: Cascade)
+
+  @@index([notaId, createdAt])
+  @@map("nota_version")
+}
+
 model CarpetaNota {
   id        Int       @id @default(autoincrement()) @map("car_id")
   usuarioId Int       @map("car_fkusuario")
@@ -590,7 +623,7 @@ model Adjunto {
   id        Int      @id @default(autoincrement()) @map("adj_id")
   usuarioId Int      @map("adj_fkusuario")
   clave     String   @unique @map("adj_clave") @db.VarChar(255)
-  tipo      String   @map("adj_tipo") @db.VarChar(64)
+  tipo      String   @map("adj_tipo") @db.VarChar(128)
   bytes     Int      @map("adj_bytes")
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -601,12 +634,23 @@ model Adjunto {
   equipoId       Int? @map("adj_fkequipo")
   proyectoId     Int? @map("adj_fkproyecto")
 
+  /// Archivo adjunto a una tarea o nota (#270): lo ve quien ve esa tarea o nota. Sin
+  /// ellas es una imagen enlazada desde el markdown. Al purgarla queda huérfano.
+  tareaId Int?    @map("adj_fktarea")
+  notaId  Int?    @map("adj_fknota")
+  /// Nombre original del archivo, para la descarga
+  nombre  String? @map("adj_nombre") @db.VarChar(255)
+
   usuario      Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   organizacion Organizacion? @relation(fields: [organizacionId], references: [id], onDelete: SetNull)
   equipo       Equipo?       @relation(fields: [equipoId], references: [id], onDelete: SetNull)
   proyecto     Proyecto?     @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
+  tarea        Tarea?        @relation(fields: [tareaId], references: [id], onDelete: SetNull)
+  nota         Nota?         @relation(fields: [notaId], references: [id], onDelete: SetNull)
 
   @@index([usuarioId])
+  @@index([tareaId])
+  @@index([notaId])
   @@map("adjunto")
 }
 
@@ -634,6 +678,7 @@ model Organizacion {
   tareas                   Tarea[]
   adjuntos                 Adjunto[]
   preferenciasNotificacion PreferenciaNotificacionOrganizacion[]
+  recordatorios            Recordatorio[]
 
   @@map("organizacion")
 }
@@ -652,6 +697,7 @@ model MiembroOrganizacion {
   equipos      MiembroEquipo[]
   proyectos    IntegranteProyecto[]
   tareas       TareaResponsable[]
+  recordatoriosDestinatario RecordatorioDestinatario[]
 
   @@id([organizacionId, usuarioId])
   @@index([usuarioId])
@@ -995,4 +1041,78 @@ model PlantillaTarea {
   @@index([usuarioId])
   @@index([organizacionId])
   @@map("plantilla_tarea")
+}
+
+// ─────────────────────────────────────────────
+//  Recordatorios independientes
+// ─────────────────────────────────────────────
+
+enum EstadoRecordatorio {
+  activo
+  pausado
+  terminado
+
+  @@map("estado_recordatorio")
+}
+
+enum TipoRepeticion {
+  una_vez
+  diaria
+  semanal
+  mensual
+  anual
+
+  @@map("tipo_repeticion")
+}
+
+/// Recordatorio independiente de tareas (personal o de organización).
+model Recordatorio {
+  id                  Int                @id @default(autoincrement()) @map("rec_id")
+  usuarioId           Int                @map("rec_fkusuario")
+  organizacionId      Int?               @map("rec_fkorganizacion")
+  titulo              String             @map("rec_titulo") @db.VarChar(255)
+  descripcion         String             @default("") @map("rec_descripcion") @db.Text
+  estado              EstadoRecordatorio @default(activo) @map("rec_estado")
+  paraTodos           Boolean            @default(false) @map("rec_para_todos")
+  zonaHoraria         String             @map("rec_zona_horaria") @db.VarChar(64)
+  fechaInicio         DateTime           @map("rec_fecha_inicio") @db.Date
+  horaLocal           String             @map("rec_hora_local") @db.VarChar(5)
+  tipoRepeticion      TipoRepeticion     @default(una_vez) @map("rec_tipo_repeticion")
+  intervalo           Int                @default(1) @map("rec_intervalo")
+  /// Días ISO (1=lunes .. 7=domingo) para repetición semanal
+  diasSemana          Int[]              @default([]) @map("rec_dias_semana")
+  fechaFin            DateTime?          @map("rec_fecha_fin") @db.Date
+  maxRepeticiones     Int?               @map("rec_max_repeticiones")
+  proximaOcurrencia   DateTime?          @map("rec_proxima_ocurrencia")
+  ultimoEnvioEn       DateTime?          @map("rec_ultimo_envio_en")
+  ocurrenciasEnviadas Int                @default(0) @map("rec_ocurrencias_enviadas")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime?          @updatedAt @map("updated_at")
+  deletedAt           DateTime?          @map("deleted_at")
+
+  usuario       Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  organizacion  Organizacion?              @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  destinatarios RecordatorioDestinatario[]
+
+  @@unique([organizacionId, id])
+  @@index([usuarioId])
+  @@index([organizacionId])
+  @@index([estado, deletedAt, proximaOcurrencia])
+  @@map("recordatorio")
+}
+
+/// Destinatarios concretos de un recordatorio de organización (`paraTodos = false`).
+/// Las FK compuestas garantizan que pertenezcan a la misma organización y que al salir
+/// de la organización dejen de ser destinatarios.
+model RecordatorioDestinatario {
+  organizacionId Int @map("rde_fkorganizacion")
+  recordatorioId Int @map("rde_fkrecordatorio")
+  usuarioId      Int @map("rde_fkusuario")
+
+  recordatorio Recordatorio        @relation(fields: [organizacionId, recordatorioId], references: [organizacionId, id], onDelete: Cascade)
+  miembro      MiembroOrganizacion @relation(fields: [organizacionId, usuarioId], references: [organizacionId, usuarioId], onDelete: Cascade)
+
+  @@id([recordatorioId, usuarioId])
+  @@index([organizacionId, usuarioId])
+  @@map("recordatorio_destinatario")
 }

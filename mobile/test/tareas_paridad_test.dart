@@ -310,7 +310,7 @@ void main() {
 
       expect(adapter.subidas, 1);
       expect(adapter.descargas, 1);
-      expect(find.text('Adjuntos (1)'), findsOneWidget);
+      expect(find.text('Imágenes (1)'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
 
       // Eliminar con confirmación.
@@ -320,7 +320,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Eliminar'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Adjuntos'), findsOneWidget);
+      expect(find.text('Imágenes'), findsOneWidget);
       expect(contenido, 'Descripción');
     },
   );

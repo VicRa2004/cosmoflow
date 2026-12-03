@@ -12,7 +12,9 @@ import type {
 } from "../../domain/repository/BandejaNotificacionRepository";
 
 const aTipo = (valor: string | null): DestinoAviso["tipo"] | null =>
-	valor === "tarea" || valor === "nota" ? valor : null;
+	valor === "tarea" || valor === "nota" || valor === "recordatorio"
+		? valor
+		: null;
 
 const aEvento = (valor: string | null): EventoNotificacion | null =>
 	EVENTOS_NOTIFICACION.find((e) => e === valor) ?? null;
@@ -22,8 +24,8 @@ const persona = { select: { id: true, nombre: true } } as const;
 export class PrismaBandejaNotificacionRepository
 	implements BandejaNotificacionRepository
 {
-	async crear(entrada: CrearNotificacionApp): Promise<void> {
-		await prisma.notificacion.create({
+	async crear(entrada: CrearNotificacionApp): Promise<number> {
+		const creada = await prisma.notificacion.create({
 			data: {
 				usuarioId: entrada.usuarioId,
 				asunto: entrada.asunto.slice(0, 255),
@@ -34,7 +36,9 @@ export class PrismaBandejaNotificacionRepository
 				evento: entrada.evento,
 				actorId: entrada.actorId,
 			},
+			select: { id: true },
 		});
+		return creada.id;
 	}
 
 	async buscar(

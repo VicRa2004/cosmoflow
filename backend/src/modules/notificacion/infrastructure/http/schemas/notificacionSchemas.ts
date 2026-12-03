@@ -120,7 +120,7 @@ export const notificacionAppSchema = z
 		enlace: z
 			.string()
 			.openapi({ example: "https://app.cosmoflow.dev/tareas/42" }),
-		tipo: z.enum(["tarea", "nota"]).nullable(),
+		tipo: z.enum(["tarea", "nota", "recordatorio"]).nullable(),
 		recursoId: z.number().int().nullable(),
 		/** Qué se avisa; `null` en las anteriores a guardarlo. */
 		evento: z.enum(EVENTOS_NOTIFICACION).nullable(),

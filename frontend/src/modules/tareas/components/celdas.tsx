@@ -183,14 +183,22 @@ export function AccionAsignar({
 	);
 }
 
-/** Candado si depende de una tarea aún sin completar. */
+/** «Bloqueada por N tareas»: dependencias sin completar ni cancelar (#229). */
+export const bloqueadaPor = (tarea: Pick<TareaDto, "dependencias">) => {
+	const faltan = tarea.dependencias.filter(
+		(d) => d.estado !== "completada" && d.estado !== "cancelada",
+	).length;
+	return `Bloqueada por ${faltan} ${faltan === 1 ? "tarea" : "tareas"}`;
+};
+
+/** Candado si alguna de sus dependencias sigue sin resolver. */
 export const BloqueadaIcono = ({ tarea }: { tarea: TareaDto }) =>
 	tarea.bloqueada && (
 		<Lock
 			className="h-3.5 w-3.5 shrink-0 text-amber-400"
-			aria-label="Bloqueada: depende de una tarea sin completar"
+			aria-label={bloqueadaPor(tarea)}
 		>
-			<title>Bloqueada: depende de una tarea sin completar</title>
+			<title>{bloqueadaPor(tarea)}</title>
 		</Lock>
 	);
 

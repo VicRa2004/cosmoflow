@@ -48,6 +48,28 @@ describe("MovilCanal", () => {
 		expect(eliminarPorToken).not.toHaveBeenCalled();
 	});
 
+	it("incluye notificacionId en datos cuando está presente y lo omite si no", async () => {
+		const enviar = mock(async (): Promise<ResultadoEnvioPush> => "enviado");
+		const eliminarPorToken = mock(async () => {});
+		const canal = new MovilCanal({ enviar }, { eliminarPorToken } as never);
+
+		await canal.enviar(destinatario(["token-1"]), {
+			...aviso,
+			notificacionId: 99,
+		});
+
+		expect(enviar).toHaveBeenCalledWith("token-1", {
+			titulo: aviso.asunto,
+			cuerpo: aviso.texto,
+			datos: {
+				enlace: aviso.enlace,
+				tipo: "tarea",
+				id: "42",
+				notificacionId: "99",
+			},
+		});
+	});
+
 	it("elimina automáticamente los tokens marcados como inválidos", async () => {
 		const enviar = mock(
 			async (token: string): Promise<ResultadoEnvioPush> =>

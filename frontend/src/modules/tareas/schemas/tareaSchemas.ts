@@ -64,11 +64,13 @@ export type NuevaTareaSearch = z.infer<typeof nuevaTareaSearch>;
 
 /**
  * Lista de `/tareas`: un contexto, `?asignadas=true` (en las que se es responsable)
- * o `?asignadasPorMi=true` (las que se asignaron a otros).
+ * `?asignadasPorMi=true` (las que se asignaron a otros) o `?porRevisar=true`
+ * (las «En revisión» que le toca revisar).
  */
 export const listaTareasSearch = contextoTareaSearch.extend({
 	asignadas: z.literal(true).optional().catch(undefined),
 	asignadasPorMi: z.literal(true).optional().catch(undefined),
+	porRevisar: z.literal(true).optional().catch(undefined),
 	/** Kanban por estado en lugar de la tabla. */
 	vista: z.literal("tablero").optional().catch(undefined),
 });
@@ -93,8 +95,8 @@ export const tareaFormSchema = z
 		responsableIds: z.array(z.number()),
 		// "" = sin revisor: revisa quien la asignó.
 		revisorId: z.string().transform((v) => (v ? Number(v) : null)),
-		// "" = no depende de ninguna: `null` la quita.
-		dependeDeId: z.string().transform((v) => (v ? Number(v) : null)),
+		// Reemplaza el conjunto (#229): `[]` no depende de ninguna.
+		dependeDeIds: z.array(z.number()),
 		// "" = no se repite: `null` la quita.
 		recurrencia: z
 			.union([z.literal(""), z.enum(recurrencias)])
@@ -145,7 +147,7 @@ export const tareaFormVacio = (): TareaFormValues => ({
 	tagIds: [],
 	responsableIds: [],
 	revisorId: "",
-	dependeDeId: "",
+	dependeDeIds: [],
 	recurrencia: "",
 	subtareas: [],
 });
@@ -161,7 +163,7 @@ export const tareaAFormValues = (dto: TareaDto): TareaFormValues => ({
 	tagIds: dto.tagIds,
 	responsableIds: dto.responsableIds,
 	revisorId: dto.revisorId ? String(dto.revisorId) : "",
-	dependeDeId: dto.dependeDeId ? String(dto.dependeDeId) : "",
+	dependeDeIds: dto.dependeDeIds,
 	recurrencia: dto.recurrencia ?? "",
 	subtareas: dto.subtareas.map((s) => ({
 		id: s.id,

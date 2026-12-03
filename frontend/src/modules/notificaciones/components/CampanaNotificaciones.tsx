@@ -20,6 +20,9 @@ function rutaDe(notificacion: NotificacionApp): string | null {
 	if (notificacion.tipo === "nota" && notificacion.recursoId) {
 		return `/notas/${notificacion.recursoId}`;
 	}
+	if (notificacion.tipo === "recordatorio") {
+		return "/recordatorios";
+	}
 	try {
 		const url = new URL(notificacion.enlace);
 		return `${url.pathname}${url.search}${url.hash}`;

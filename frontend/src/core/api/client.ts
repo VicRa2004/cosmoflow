@@ -89,7 +89,9 @@ export const apiClient = axios.create({
 // que reenvíen el mismo token revocado invalidarían todas las sesiones.
 let refreshPromise: Promise<string> | null = null;
 
-function refreshAccessToken(tokenFallido: string | null): Promise<string> {
+export function refreshAccessToken(
+	tokenFallido: string | null,
+): Promise<string> {
 	refreshPromise ??= conBloqueoRefresh(async () => {
 		// Rehidrata desde localStorage por si otra pestaña ya renovó mientras esperábamos el lock.
 		await useAuthStore.persist?.rehydrate();

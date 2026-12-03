@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Copy, Download, Pin, Trash2 } from "lucide-react";
+import { Copy, Download, History, Pin, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { usePermisos } from "@/core/auth/usePermisos";
 import { Button } from "@/core/components/ui/Button";
@@ -11,14 +11,18 @@ import {
 	useFijarNotaMutation,
 } from "../hooks/useNotasMutation";
 import { descargarNotaMd } from "../utils/exportar";
+import { HistorialNotaDialog } from "./HistorialNotaDialog";
 
-/** Fijar, duplicar, descargar en `.md` y eliminar: cabecera de la nota, en edición y en lectura. */
+/** Fijar, duplicar, historial, descargar en `.md` y eliminar: cabecera de la nota, en edición y en lectura. */
 export function AccionesNota({
 	nota,
 	onEliminada,
+	onRestaurada,
 }: {
 	nota: NotaDto;
 	onEliminada: () => void;
+	/** Tras restaurar una versión (el editor se recarga con ella). */
+	onRestaurada?: (nota: NotaDto) => void;
 }) {
 	const navigate = useNavigate();
 	const { puede } = usePermisos();
@@ -26,6 +30,7 @@ export function AccionesNota({
 	const duplicar = useDuplicarNotaMutation();
 	const fijar = useFijarNotaMutation();
 	const [confirmando, setConfirmando] = useState(false);
+	const [historial, setHistorial] = useState(false);
 	return (
 		<>
 			{puede("notas:actualizar") && (
@@ -67,6 +72,15 @@ export function AccionesNota({
 			<Button
 				variant="ghost"
 				size="sm"
+				aria-label="Historial de versiones"
+				title="Historial"
+				onClick={() => setHistorial(true)}
+			>
+				<History className="h-4 w-4" />
+			</Button>
+			<Button
+				variant="ghost"
+				size="sm"
 				aria-label="Descargar .md"
 				title="Descargar .md"
 				onClick={() => descargarNotaMd(nota)}
@@ -84,6 +98,12 @@ export function AccionesNota({
 					<Trash2 className="h-4 w-4" />
 				</Button>
 			)}
+			<HistorialNotaDialog
+				nota={nota}
+				abierto={historial}
+				onCerrar={() => setHistorial(false)}
+				onRestaurada={onRestaurada}
+			/>
 			<ConfirmDialog
 				abierto={confirmando}
 				titulo="¿Eliminar nota?"

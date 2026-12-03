@@ -7,6 +7,7 @@ import { z } from "zod";
 import { env } from "@/core/config/env";
 import { MIME_VISTA, uriVista, VISTAS, type Vista, vistaHtml } from "./vistas";
 
+/** `cuerpo` va como JSON salvo un `FormData`, que viaja como multipart (archivos). */
 export type Api = (
 	metodo: "GET" | "POST" | "PUT" | "DELETE",
 	ruta: string,
@@ -31,6 +32,16 @@ const ESTADOS = [
 	"en_revision",
 	"completada",
 	"cancelada",
+] as const;
+
+// Copia de los de Recordatorio: el MCP no importa internos de otro módulo.
+const ESTADOS_RECORDATORIO = ["activo", "pausado", "terminado"] as const;
+const TIPOS_REPETICION = [
+	"una_vez",
+	"diaria",
+	"semanal",
+	"mensual",
+	"anual",
 ] as const;
 
 const destino = {
@@ -75,12 +86,15 @@ const camposTarea = {
 		.nullable()
 		.optional()
 		.describe(
-			"Solo en tareas de equipo: miembro que aprueba o devuelve la revisión; null, quien la asignó",
+			"Solo en tareas de equipo o proyecto: miembro que aprueba o devuelve la revisión; null, quien la asignó",
 		),
-	dependeDeId: id
-		.nullable()
+	dependeDeIds: z
+		.array(id)
+		.max(50)
 		.optional()
-		.describe("Tarea del mismo sitio de la que depende; null la quita"),
+		.describe(
+			"Tareas del mismo sitio de las que depende (sin ciclos); reemplaza la lista, [] la vacía",
+		),
 	recurrencia: z
 		.enum(["diaria", "semanal", "mensual"])
 		.nullable()
@@ -135,6 +149,8 @@ const consulta = (valores: Record<string, string | number | undefined>) => {
 /** Todo pasa por la API REST con el token del usuario: mismos permisos y validaciones, nunca más. */
 export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	registrarExtras(servidor, api);
+	registrarAdjuntos(servidor, api);
+	registrarRecordatorios(servidor, api);
 	registrarPrompts(servidor);
 	registrarRecursos(servidor, api);
 	registrarVistas(servidor, api);
@@ -155,11 +171,12 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		"listar_tareas",
 		{
 			description:
-				"Lista tareas. Sin destino, las personales; con organizacionId solo, las de la organización (sin equipo ni proyecto); con equipoId o proyectoId, las de ese sitio; asignadas=true, en las que el usuario es responsable; asignadasPorMi=true, las que asignó a otros.",
+				"Lista tareas. Sin destino, las personales; con organizacionId solo, las de la organización (sin equipo ni proyecto); con equipoId o proyectoId, las de ese sitio; asignadas=true, en las que el usuario es responsable; asignadasPorMi=true, las que asignó a otros; porRevisar=true, las «En revisión» que le toca revisar.",
 			inputSchema: {
 				...destino,
 				asignadas: z.boolean().optional(),
 				asignadasPorMi: z.boolean().optional(),
+				porRevisar: z.boolean().optional(),
 				busqueda: z.string().min(1).max(128).optional(),
 				estado: z.enum(ESTADOS).optional(),
 				tagId: id.optional(),
@@ -170,7 +187,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 			},
 			annotations: { readOnlyHint: true },
 		},
-		({ asignadas, asignadasPorMi, ...args }) =>
+		({ asignadas, asignadasPorMi, porRevisar, ...args }) =>
 			resultado(() =>
 				api(
 					"GET",
@@ -178,6 +195,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 						...args,
 						asignadas: asignadas ? "true" : undefined,
 						asignadasPorMi: asignadasPorMi ? "true" : undefined,
+						porRevisar: porRevisar ? "true" : undefined,
 					})}`,
 				),
 			),
@@ -186,11 +204,16 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
 		"obtener_tarea",
 		{
-			description: "Una tarea por id, con su descripción completa.",
+			description:
+				"Una tarea por id, con su descripción completa y sus archivos adjuntos.",
 			inputSchema: { id },
 			annotations: { readOnlyHint: true },
 		},
-		({ id }) => resultado(() => api("GET", `/api/tareas/${id}`)),
+		({ id }) =>
+			resultado(async () => ({
+				...((await api("GET", `/api/tareas/${id}`)) as object),
+				adjuntos: await api("GET", `/api/tareas/${id}/archivos`),
+			})),
 	);
 
 	servidor.registerTool(
@@ -310,7 +333,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		"completar_tarea",
 		{
 			description:
-				"Marca una tarea como completada. En las de equipo pasa a «en revisión» salvo que lo haga su revisor (revisorIds), que es quien la aprueba.",
+				"Marca una tarea como completada. En las de equipo o proyecto pasa a «en revisión» salvo que lo haga su revisor (revisorIds), que es quien la aprueba.",
 			inputSchema: { id: z.number().int().positive() },
 			annotations: { idempotentHint: true },
 		},
@@ -383,11 +406,16 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
 		"obtener_nota",
 		{
-			description: "Una nota por id, con su contenido completo.",
+			description:
+				"Una nota por id, con su contenido completo y sus archivos adjuntos.",
 			inputSchema: { id },
 			annotations: { readOnlyHint: true },
 		},
-		({ id }) => resultado(() => api("GET", `/api/notas/${id}`)),
+		({ id }) =>
+			resultado(async () => ({
+				...((await api("GET", `/api/notas/${id}`)) as object),
+				adjuntos: await api("GET", `/api/notas/${id}/archivos`),
+			})),
 	);
 
 	servidor.registerTool(
@@ -568,6 +596,77 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 const rutaTags = (organizacionId?: number) =>
 	`${organizacionId ? `/api/organizaciones/${organizacionId}` : "/api"}/tags`;
 
+/** Tarea o nota de un archivo adjunto: exactamente una. */
+const destinoArchivo = {
+	tareaId: id.optional().describe("Tarea destino (o notaId)"),
+	notaId: id.optional().describe("Nota destino (o tareaId)"),
+};
+
+function rutaArchivos({
+	tareaId,
+	notaId,
+}: {
+	tareaId?: number;
+	notaId?: number;
+}) {
+	if ((tareaId === undefined) === (notaId === undefined)) {
+		throw new Error("Indica tareaId o notaId (solo uno)");
+	}
+	return tareaId
+		? `/api/tareas/${tareaId}/archivos`
+		: `/api/notas/${notaId}/archivos`;
+}
+
+function registrarAdjuntos(servidor: McpServer, api: Api): void {
+	servidor.registerTool(
+		"subir_adjunto",
+		{
+			description:
+				"Adjunta un archivo a una tarea o nota (tareaId o notaId). Tipos: texto (sql, txt, md, csv, tsv, json, log, xml, yaml), pdf, docx, xlsx, pptx, odt, ods, odp, doc, xls, ppt, zip, png, jpg, webp. Manda `texto` para archivos de texto o `contenidoBase64` para binarios; el contenido debe coincidir con la extensión del nombre.",
+			inputSchema: {
+				...destinoArchivo,
+				nombre: z
+					.string()
+					.min(1)
+					.max(255)
+					.describe("Con extensión, p. ej. backup.sql"),
+				texto: z
+					.string()
+					.optional()
+					.describe("Contenido de un archivo de texto"),
+				contenidoBase64: z
+					.string()
+					.optional()
+					.describe("Contenido binario en base64"),
+			},
+		},
+		({ nombre, texto, contenidoBase64, ...destino }) =>
+			resultado(() => {
+				if ((texto === undefined) === (contenidoBase64 === undefined)) {
+					throw new Error("Manda `texto` o `contenidoBase64` (solo uno)");
+				}
+				const datos =
+					texto !== undefined
+						? new TextEncoder().encode(texto)
+						: Uint8Array.from(Buffer.from(contenidoBase64 ?? "", "base64"));
+				const form = new FormData();
+				form.append("archivo", new File([datos], nombre));
+				return api("POST", rutaArchivos(destino), form);
+			}),
+	);
+
+	servidor.registerTool(
+		"listar_adjuntos",
+		{
+			description:
+				"Archivos adjuntos de una tarea o nota (tareaId o notaId): nombre, tipo, tamaño, autor, fecha y url de descarga.",
+			inputSchema: destinoArchivo,
+			annotations: { readOnlyHint: true },
+		},
+		(destino) => resultado(() => api("GET", rutaArchivos(destino))),
+	);
+}
+
 function registrarExtras(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
 		"listar_tareas_por_fechas",
@@ -664,6 +763,126 @@ function registrarExtras(servidor: McpServer, api: Api): void {
 					cambios,
 				),
 			),
+	);
+}
+
+function registrarRecordatorios(servidor: McpServer, api: Api): void {
+	const camposRecordatorio = {
+		descripcion: z.string().max(5_000).optional(),
+		paraTodos: z
+			.boolean()
+			.optional()
+			.describe(
+				"Solo en organización: true avisa a todos los miembros; false usa destinatarioIds",
+			),
+		destinatarioIds: z
+			.array(id)
+			.max(200)
+			.optional()
+			.describe("Ids de miembros de listar_miembros cuando paraTodos=false"),
+		zonaHoraria: z
+			.string()
+			.min(1)
+			.max(64)
+			.optional()
+			.describe("Zona IANA, p. ej. America/Mexico_City"),
+		fechaInicio: z.iso.date().describe("AAAA-MM-DD"),
+		horaLocal: z
+			.string()
+			.regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+			.describe("HH:mm en 24h"),
+		tipoRepeticion: z.enum(TIPOS_REPETICION).optional(),
+		intervalo: z.number().int().min(1).max(365).optional(),
+		diasSemana: z
+			.array(z.number().int().min(1).max(7))
+			.max(7)
+			.optional()
+			.describe("1=lunes .. 7=domingo para tipoRepeticion=semanal"),
+		fechaFin: z.iso.date().nullable().optional(),
+		maxRepeticiones: z.number().int().min(1).max(10_000).nullable().optional(),
+	};
+
+	servidor.registerTool(
+		"listar_recordatorios",
+		{
+			description:
+				"Lista los recordatorios visibles para el usuario (personales y de organización), con filtros opcionales de ámbito, organización y estado.",
+			inputSchema: {
+				...paginacion,
+				ambito: z.enum(["personal", "organizacion"]).optional(),
+				organizacionId: id.optional(),
+				estado: z.enum(ESTADOS_RECORDATORIO).optional(),
+			},
+			annotations: { readOnlyHint: true },
+		},
+		(args) =>
+			resultado(() => api("GET", `/api/recordatorios?${consulta(args)}`)),
+	);
+
+	servidor.registerTool(
+		"crear_recordatorio",
+		{
+			description:
+				"Crea un recordatorio independiente (personal si no se pasa organizacionId, o de organización para toda la organización o miembros concretos).",
+			inputSchema: {
+				titulo: z.string().min(1).max(255),
+				organizacionId: id.nullable().optional(),
+				...camposRecordatorio,
+			},
+		},
+		(args) => resultado(() => api("POST", "/api/recordatorios", args)),
+	);
+
+	servidor.registerTool(
+		"actualizar_recordatorio",
+		{
+			description:
+				"Edita un recordatorio existente (en organización solo puede el creador o un administrador).",
+			inputSchema: {
+				id,
+				titulo: z.string().min(1).max(255).optional(),
+				...camposRecordatorio,
+				fechaInicio: camposRecordatorio.fechaInicio.optional(),
+				horaLocal: camposRecordatorio.horaLocal.optional(),
+			},
+			annotations: { idempotentHint: true },
+		},
+		({ id, ...cambios }) =>
+			resultado(() => api("PUT", `/api/recordatorios/${id}`, cambios)),
+	);
+
+	servidor.registerTool(
+		"pausar_recordatorio",
+		{
+			description:
+				"Pausa un recordatorio activo para que deje de enviar avisos hasta reactivarlo.",
+			inputSchema: { id },
+			annotations: { idempotentHint: true },
+		},
+		({ id }) => resultado(() => api("POST", `/api/recordatorios/${id}/pausar`)),
+	);
+
+	servidor.registerTool(
+		"activar_recordatorio",
+		{
+			description:
+				"Reactiva un recordatorio pausado o terminado (calcula su siguiente ocurrencia futura).",
+			inputSchema: { id },
+			annotations: { idempotentHint: true },
+		},
+		({ id }) =>
+			resultado(() => api("POST", `/api/recordatorios/${id}/activar`)),
+	);
+
+	servidor.registerTool(
+		"eliminar_recordatorio",
+		{
+			description:
+				"Envía un recordatorio a la papelera (en organización solo el creador o un administrador).",
+			inputSchema: { id },
+			annotations: { destructiveHint: true },
+		},
+		({ id }) => resultado(() => api("DELETE", `/api/recordatorios/${id}`)),
 	);
 }
 

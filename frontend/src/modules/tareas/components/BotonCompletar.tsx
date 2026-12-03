@@ -1,13 +1,19 @@
-import { CircleCheck, RotateCcw, Undo2 } from "lucide-react";
+import { CircleCheck, RotateCcw, Send, Undo2 } from "lucide-react";
 import { useAuthStore } from "@/core/auth/store";
 import { usePermisos } from "@/core/auth/usePermisos";
 import { Button } from "@/core/components/ui/Button";
-import type { EstadoTarea, TareaDto } from "../api/tareasApi";
+import {
+	type EstadoTarea,
+	tieneRevision,
+	type TareaDto,
+} from "../api/tareasApi";
 import { useActualizarTareaMutation } from "../hooks/useTareasMutation";
+import { bloqueadaPor } from "./celdas";
 
 /**
- * Dice lo que hará: «Completar» si está abierta, «Reabrir» si está completada; nada si
- * cancelada. En revisión, su revisor la aprueba o la devuelve y el resto solo espera.
+ * Dice lo que hará: «Completar» si está abierta («Entregar» si en una de equipo o proyecto la manda
+ * a revisión), «Reabrir» si está completada; nada si cancelada. En revisión, su revisor la
+ * aprueba o la devuelve y el resto solo espera.
  */
 export function BotonCompletar({ tarea }: { tarea: TareaDto }) {
 	const { puede } = usePermisos();
@@ -53,24 +59,32 @@ export function BotonCompletar({ tarea }: { tarea: TareaDto }) {
 	}
 
 	const completada = tarea.estado === "completada";
-	const Icono = completada ? RotateCcw : CircleCheck;
+	// Igual que el backend: en equipo o proyecto, completar sin ser revisor la deja en revisión.
+	const entrega =
+		!completada &&
+		tieneRevision(tarea) &&
+		(yo === undefined || !tarea.revisorIds.includes(yo));
+	const accion = completada ? "Reabrir" : entrega ? "Entregar" : "Completar";
+	const Icono = completada ? RotateCcw : entrega ? Send : CircleCheck;
 	return (
 		<Button
 			variant="outline"
 			size="sm"
 			isLoading={actualizar.isPending}
-			// Hasta completar la tarea de la que depende (el backend también lo exige).
+			// Hasta resolver sus dependencias (el backend también lo exige).
 			disabled={tarea.bloqueada && !completada}
 			title={
 				tarea.bloqueada && !completada
-					? "Depende de una tarea sin completar"
-					: undefined
+					? bloqueadaPor(tarea)
+					: entrega
+						? "Enviar a revisión"
+						: undefined
 			}
-			aria-label={`${completada ? "Reabrir" : "Completar"} «${tarea.titulo}»`}
+			aria-label={`${accion} «${tarea.titulo}»`}
 			onClick={() => cambiar(completada ? "pendiente" : "completada")}
 		>
 			{!actualizar.isPending && <Icono className="h-4 w-4" />}
-			{completada ? "Reabrir" : "Completar"}
+			{accion}
 		</Button>
 	);
 }

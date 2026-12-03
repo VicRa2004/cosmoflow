@@ -26,6 +26,8 @@ export class CrearTareaUseCase {
 			responsableIds,
 			subtareas,
 			estado,
+			dependeDeId,
+			dependeDeIds,
 			...campos
 		} = dto;
 		const destino = destinoDe({ organizacionId, equipoId, proyectoId });
@@ -36,6 +38,8 @@ export class CrearTareaUseCase {
 			usuarioId,
 			{
 				...campos,
+				dependeDeIds:
+					dependeDeIds ?? (dependeDeId != null ? [dependeDeId] : []),
 				...(subtareas !== undefined && {
 					subtareas: subtareas.map((sub) => ({
 						titulo: sub.titulo,

@@ -6,10 +6,11 @@ import type { ListaTareasSearch } from "../schemas/tareaSchemas";
 
 const LIMITE = 10;
 
-/** `""` personal · `"asignadas"` · `"asignadasPorMi"` · `"o:1"` · `"e:1:5"` · `"p:1:2"` ↔ búsqueda de `/tareas`. */
+/** `""` personal · `"asignadas"` · `"asignadasPorMi"` · `"porRevisar"` · `"o:1"` · `"e:1:5"` · `"p:1:2"` ↔ búsqueda de `/tareas`. */
 export const aValor = ({
 	asignadas,
 	asignadasPorMi,
+	porRevisar,
 	organizacionId,
 	equipoId,
 	proyectoId,
@@ -18,17 +19,20 @@ export const aValor = ({
 		? "asignadas"
 		: asignadasPorMi
 			? "asignadasPorMi"
-			: !organizacionId
-				? ""
-				: equipoId
-					? `e:${organizacionId}:${equipoId}`
-					: proyectoId
-						? `p:${organizacionId}:${proyectoId}`
-						: `o:${organizacionId}`;
+			: porRevisar
+				? "porRevisar"
+				: !organizacionId
+					? ""
+					: equipoId
+						? `e:${organizacionId}:${equipoId}`
+						: proyectoId
+							? `p:${organizacionId}:${proyectoId}`
+							: `o:${organizacionId}`;
 
 export const aSearch = (valor: string): ListaTareasSearch => {
 	if (valor === "asignadas") return { asignadas: true };
 	if (valor === "asignadasPorMi") return { asignadasPorMi: true };
+	if (valor === "porRevisar") return { porRevisar: true };
 	const [tipo, org, id] = valor.split(":");
 	if (!org) return {};
 	const organizacionId = Number(org);
@@ -93,6 +97,7 @@ export function SelectorContextoTareas({
 			<option value="">Personales</option>
 			<option value="asignadas">Asignadas a mí</option>
 			<option value="asignadasPorMi">Asignadas por mí</option>
+			<option value="porRevisar">Por revisar</option>
 			{organizaciones?.datos.map((o) => (
 				<Opciones key={o.id} organizacionId={o.id} nombre={o.nombre} />
 			))}

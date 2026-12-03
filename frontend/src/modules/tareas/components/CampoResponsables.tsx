@@ -63,23 +63,25 @@ export function CampoResponsables({
 	);
 }
 
-/** Revisor de una tarea de equipo; `""` = quien la asignó. */
+/** Revisor de una tarea de equipo o proyecto; `""` = quien la asignó. */
 export function CampoRevisor({
 	organizacionId,
 	equipoId,
+	proyectoId,
 	valor,
 	onChange,
 }: {
 	organizacionId: number;
-	equipoId: number;
+	equipoId?: number | null;
+	proyectoId?: number | null;
 	valor: string;
 	onChange: (valor: string) => void;
 }) {
-	const miembros = useMiembrosDestino(organizacionId, equipoId);
+	const miembros = useMiembrosDestino(organizacionId, equipoId, proyectoId);
 	const elegido = miembros.find((m) => String(m.id) === valor);
 	return (
 		<Combobox
-			label="Revisor"
+			label="Revisor (opcional)"
 			opciones={[
 				{ id: "", etiqueta: "Quien la asignó" },
 				...miembros.map((m) => ({

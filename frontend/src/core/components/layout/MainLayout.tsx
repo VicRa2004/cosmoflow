@@ -1,6 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "@/core/utils/cn";
 import { useAplicarPreferencias } from "@/modules/configuracion/hooks/usePreferencias";
+import { useTareasEnVivo } from "@/modules/tareas/hooks/useTareasEnVivo";
 import { Navbar } from "./Navbar";
 import { PaletaComandos } from "./PaletaComandos";
 import { Sidebar } from "./Sidebar";
@@ -20,6 +21,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
 	const [paleta, setPaleta] = useState(false);
 	const cajon = useRef<HTMLDialogElement>(null);
 	useAplicarPreferencias();
+	useTareasEnVivo();
 
 	const alternar = () => {
 		setColapsado(!colapsado);

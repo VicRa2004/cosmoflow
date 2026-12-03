@@ -1,8 +1,10 @@
 import type { AppModule } from "@/core/shared/infrastructure/di/AppModule";
 import { TOKENS } from "@/core/shared/infrastructure/di/tokens";
+import { ADJUNTO_TOKENS } from "@/modules/adjunto";
 import { AUTH_TOKENS } from "@/modules/auth";
 import { PROYECTO_TOKENS } from "@/modules/proyecto";
 import { CarpetasNota } from "./application/services/CarpetasNota";
+import { HistorialNota } from "./application/services/HistorialNota";
 import { ProyectosNota } from "./application/services/ProyectosNota";
 import { ActualizarCarpetaUseCase } from "./application/useCases/ActualizarCarpetaUseCase";
 import { ActualizarNotaUseCase } from "./application/useCases/ActualizarNotaUseCase";
@@ -14,6 +16,7 @@ import { EliminarNotaDefinitivoUseCase } from "./application/useCases/EliminarNo
 import { EliminarNotaUseCase } from "./application/useCases/EliminarNotaUseCase";
 import { ImportarNotasUseCase } from "./application/useCases/ImportarNotasUseCase";
 import { ObtenerCarpetasUseCase } from "./application/useCases/ObtenerCarpetasUseCase";
+import { ObtenerEnlacesEntrantesUseCase } from "./application/useCases/ObtenerEnlacesEntrantesUseCase";
 import { ObtenerIndiceNotasUseCase } from "./application/useCases/ObtenerIndiceNotasUseCase";
 import { ObtenerNotaUseCase } from "./application/useCases/ObtenerNotaUseCase";
 import { ObtenerNotasUseCase } from "./application/useCases/ObtenerNotasUseCase";
@@ -22,17 +25,44 @@ import {
 	ObtenerPapeleraNotasUseCase,
 } from "./application/useCases/ObtenerPapeleraNotasUseCase";
 import { RestaurarNotaUseCase } from "./application/useCases/RestaurarNotaUseCase";
+import {
+	ObtenerVersionesNotaUseCase,
+	ObtenerVersionNotaUseCase,
+	RestaurarVersionNotaUseCase,
+} from "./application/useCases/VersionesNotaUseCases";
 import { CarpetaController } from "./infrastructure/http/controllers/CarpetaController";
 import { NotaController } from "./infrastructure/http/controllers/NotaController";
 import { PapeleraNotaController } from "./infrastructure/http/controllers/PapeleraNotaController";
+import { VersionNotaController } from "./infrastructure/http/controllers/VersionNotaController";
 import { CarpetaRouter } from "./infrastructure/http/routes/CarpetaRouter";
 import { NotaRouter } from "./infrastructure/http/routes/NotaRouter";
 import { PrismaCarpetaNotaRepository } from "./infrastructure/repository/PrismaCarpetaNotaRepository";
 import { PrismaNotaRepository } from "./infrastructure/repository/PrismaNotaRepository";
+import { PrismaNotaVersionRepository } from "./infrastructure/repository/PrismaNotaVersionRepository";
+import { NotaNoEncontradaError } from "./domain/error/NotaNoEncontradaError";
 
 const repo = new PrismaNotaRepository();
 
 export const notaModule: AppModule = {
+	register(container) {
+		// Quien ve la nota ve sus archivos adjuntos (módulo `adjunto`).
+		container.set(ADJUNTO_TOKENS.NotasVisibles, () => {
+			const proyectos = new ProyectosNota(
+				repo,
+				container.get(PROYECTO_TOKENS.TareasProyecto),
+			);
+			return {
+				ve: (usuarioId, id) =>
+					proyectos.buscarVisible(usuarioId, id).then(
+						() => true,
+						(error) => {
+							if (error instanceof NotaNoEncontradaError) return false;
+							throw error;
+						},
+					),
+			};
+		});
+	},
 	mount(app, container) {
 		// Idempotente: la reentrega del outbox ya no encuentra notas del proyecto.
 		container
@@ -44,6 +74,8 @@ export const notaModule: AppModule = {
 			repo,
 			container.get(PROYECTO_TOKENS.TareasProyecto),
 		);
+		const versionRepo = new PrismaNotaVersionRepository();
+		const historial = new HistorialNota(versionRepo);
 		const carpetaRepo = new PrismaCarpetaNotaRepository();
 		const carpetas = new CarpetasNota(carpetaRepo, proyectos);
 		const auth = container.get(AUTH_TOKENS.AuthMiddleware);
@@ -56,7 +88,7 @@ export const notaModule: AppModule = {
 				obtenerTodos: new ObtenerNotasUseCase(repo, proyectos),
 				obtenerIndice: new ObtenerIndiceNotasUseCase(repo, proyectos),
 				obtenerUno: new ObtenerNotaUseCase(proyectos),
-				actualizar: new ActualizarNotaUseCase(repo, proyectos),
+				actualizar: new ActualizarNotaUseCase(repo, proyectos, historial),
 				eliminar: new EliminarNotaUseCase(repo, proyectos),
 				duplicar: new DuplicarNotaUseCase(repo, proyectos),
 				importar: new ImportarNotasUseCase(
@@ -65,11 +97,22 @@ export const notaModule: AppModule = {
 					proyectos,
 					container.get(TOKENS.UnitOfWork),
 				),
+				enlacesEntrantes: new ObtenerEnlacesEntrantesUseCase(repo, proyectos),
 			}),
 			new PapeleraNotaController({
 				obtenerTodos: new ObtenerPapeleraNotasUseCase(repo),
 				restaurar: new RestaurarNotaUseCase(repo, proyectos),
 				eliminar: new EliminarNotaDefinitivoUseCase(repo, proyectos),
+			}),
+			new VersionNotaController({
+				obtenerTodas: new ObtenerVersionesNotaUseCase(versionRepo, proyectos),
+				obtenerUna: new ObtenerVersionNotaUseCase(versionRepo, proyectos),
+				restaurar: new RestaurarVersionNotaUseCase(
+					repo,
+					versionRepo,
+					historial,
+					proyectos,
+				),
 			}),
 		);
 		app.route("/api/notas", router.router);

@@ -10,6 +10,7 @@ const EXENTOS: Record<string, string> = {
 	RolPermiso: "relación",
 	UsuarioPermiso: "relación",
 	TareaTag: "relación",
+	DependenciaTarea: "relación",
 	NotaTag: "relación",
 	// Salir o ser expulsado borra la fila; quién lo hizo queda en auditoría.
 	MiembroOrganizacion: "relación",
@@ -19,6 +20,7 @@ const EXENTOS: Record<string, string> = {
 	ProyectoEquipo: "relación",
 	IntegranteProyecto: "relación",
 	TareaResponsable: "relación",
+	RecordatorioDestinatario: "relación",
 	TareaMencion: "relación",
 	// Técnicas: no son datos del usuario y caducan o se purgan solas.
 	RefreshToken: "técnica",
@@ -42,6 +44,8 @@ const EXENTOS: Record<string, string> = {
 	PreferenciaNotificacionOrganizacion:
 		"ajuste de la organización; se sobrescribe, no se borra",
 	Auditoria: "registro histórico, nunca se borra",
+	NotaVersion:
+		"historial de su nota: cae con ella y se recorta por tope (las más antiguas)",
 	Adjunto:
 		"sin endpoint de borrado; la limpieza de huérfanos borra los que nada enlaza",
 	ComentarioTarea:

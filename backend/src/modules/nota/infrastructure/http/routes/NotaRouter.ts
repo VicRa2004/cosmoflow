@@ -9,9 +9,11 @@ import { idempotencia } from "@/core/shared/infrastructure/http/idempotencia";
 import type { PermisoGuard } from "@/core/shared/infrastructure/http/permisoGuard";
 import { NotaController } from "../controllers/NotaController";
 import type { PapeleraNotaController } from "../controllers/PapeleraNotaController";
+import type { VersionNotaController } from "../controllers/VersionNotaController";
 import {
 	actualizarNotaSchema,
 	crearNotaSchema,
+	enlacesEntrantesSchema,
 	importarNotasSchema,
 	obtenerIndiceNotasSchema,
 	obtenerNotasSchema,
@@ -21,6 +23,9 @@ import {
 	notaPaginaSchema,
 	papeleraNotasSchema,
 	resultadoImportacionSchema,
+	versionesNotaSchema,
+	versionNotaIdSchema,
+	versionNotaSchema,
 } from "../schemas/notaSchemas";
 
 const tags = ["Notas"];
@@ -35,6 +40,7 @@ export class NotaRouter {
 		guard: PermisoGuard,
 		controller: NotaController,
 		papelera: PapeleraNotaController,
+		versiones: VersionNotaController,
 	) {
 		const docs = this.router.openAPIRegistry;
 		this.router.use(authMiddleware.handle);
@@ -212,6 +218,88 @@ export class NotaRouter {
 			"/:id",
 			guard.handle(recurso, "leer"),
 			controller.obtenerUno,
+		);
+
+		docs.registerPath({
+			method: "get",
+			path: "/{id}/enlaces-entrantes",
+			tags,
+			security,
+			summary: "Backlinks de una nota",
+			description:
+				"Notas del mismo ámbito (personales o del proyecto) que la enlazan con `[[Título]]`, sin distinguir mayúsculas.",
+			request: { params: notaIdSchema },
+			responses: {
+				200: jsonResponse(enlacesEntrantesSchema, "Notas que la enlazan"),
+				...protectedErrorResponses(`${recurso}:leer`),
+				404: errorResponse("Nota no encontrada"),
+			},
+		});
+		this.router.get(
+			"/:id/enlaces-entrantes",
+			guard.handle(recurso, "leer"),
+			controller.enlacesEntrantes,
+		);
+
+		docs.registerPath({
+			method: "get",
+			path: "/{id}/versiones",
+			tags,
+			security,
+			summary: "Historial de una nota",
+			description:
+				"Versiones anteriores (título y fecha, sin contenido), la más reciente primero. Se guarda una al editar el título o el contenido, como mucho cada 10 minutos, y hasta 50 por nota.",
+			request: { params: notaIdSchema },
+			responses: {
+				200: jsonResponse(versionesNotaSchema, "Versiones"),
+				...protectedErrorResponses(`${recurso}:leer`),
+				404: errorResponse("Nota no encontrada"),
+			},
+		});
+		this.router.get(
+			"/:id/versiones",
+			guard.handle(recurso, "leer"),
+			versiones.obtenerTodas,
+		);
+
+		docs.registerPath({
+			method: "get",
+			path: "/{id}/versiones/{versionId}",
+			tags,
+			security,
+			summary: "Versión de una nota",
+			request: { params: versionNotaIdSchema },
+			responses: {
+				200: jsonResponse(versionNotaSchema, "Versión con su contenido"),
+				...protectedErrorResponses(`${recurso}:leer`),
+				404: errorResponse("Nota o versión no encontrada"),
+			},
+		});
+		this.router.get(
+			"/:id/versiones/:versionId",
+			guard.handle(recurso, "leer"),
+			versiones.obtenerUna,
+		);
+
+		docs.registerPath({
+			method: "post",
+			path: "/{id}/versiones/{versionId}/restaurar",
+			tags,
+			security,
+			summary: "Restaurar una versión",
+			description:
+				"Vuelve al título y contenido de esa versión; lo que había queda como versión nueva del historial.",
+			request: { params: versionNotaIdSchema },
+			responses: {
+				200: jsonResponse(notaDtoSchema, "Nota restaurada"),
+				...protectedErrorResponses(`${recurso}:actualizar`),
+				404: errorResponse("Nota o versión no encontrada"),
+			},
+		});
+		this.router.post(
+			"/:id/versiones/:versionId/restaurar",
+			guard.handle(recurso, "actualizar"),
+			versiones.restaurar,
 		);
 
 		docs.registerPath({

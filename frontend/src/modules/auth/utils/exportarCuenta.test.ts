@@ -46,9 +46,11 @@ describe("archivosExportacion", () => {
 				},
 			],
 			carpetas: [{ id: 7, nombre: "Personal", padreId: null }],
+			recordatorios: [],
 		});
 		expect(Object.keys(archivos).sort()).toEqual([
 			"notas/Personal/Diario.md",
+			"recordatorios.json",
 			"tareas.csv",
 			"tareas.json",
 		]);

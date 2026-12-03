@@ -28,6 +28,17 @@ export type PrioridadTarea = (typeof PRIORIDADES_TAREA)[number];
 export const RECURRENCIAS_TAREA = ["diaria", "semanal", "mensual"] as const;
 export type RecurrenciaTarea = (typeof RECURRENCIAS_TAREA)[number];
 
+/** Tarea de la que depende otra (dato de lectura): lo justo para mostrarla. */
+export interface DependenciaTarea {
+	id: number;
+	titulo: string;
+	estado: EstadoTarea;
+}
+
+/** Una cancelada tampoco bloquea: ya no se va a hacer. */
+export const resuelta = (estado: EstadoTarea) =>
+	estado === "completada" || estado === "cancelada";
+
 export interface SubtareaTarea {
 	id?: number;
 	titulo: string;
@@ -49,13 +60,13 @@ export interface DatosTarea {
 	isFijada: boolean;
 	/** Personal: tags del dueño; compartida: de la organización (RN-60). */
 	tagIds: number[];
-	/** Tarea principal (mismo sitio): hasta completarla, esta no empieza ni se completa. */
-	dependeDeId: number | null;
+	/** De las que depende (mismo sitio, #229): hasta resolverlas, esta no empieza ni se completa. */
+	dependeDeIds: number[];
 	/** Recurrencia (#57): al completarla se crea la siguiente con fechas desplazadas. */
 	recurrencia: RecurrenciaTarea | null;
 	/** Checklist de subtareas en orden (#57). */
 	subtareas: SubtareaTarea[];
-	/** Tareas de equipo: quien valida la revisión; `null`, quien la asignó. */
+	/** Tareas de equipo o proyecto: quien valida la revisión; `null`, quien la asignó. */
 	revisorId: number | null;
 }
 
@@ -89,8 +100,8 @@ export class Tarea extends Entity {
 	/** Responsable → quien lo asignó (las asignaciones antiguas no lo tienen). */
 	private asignadoPor: Record<number, number>;
 	private mencionIds: number[];
-	/** Su principal sigue sin completar (dato de lectura). */
-	private readonly bloqueada: boolean;
+	/** Sus dependencias vivas (fuera de la papelera), con su estado (dato de lectura). */
+	private readonly dependencias: DependenciaTarea[];
 
 	private constructor(
 		id: EntityId,
@@ -99,12 +110,12 @@ export class Tarea extends Entity {
 		ubicacion: UbicacionTarea,
 		responsableIds: number[],
 		mencionIds: number[],
-		bloqueada = false,
+		dependencias: DependenciaTarea[] = [],
 		asignadoPor: Record<number, number> = {},
 	) {
 		super(id);
 		this.asignadoPor = asignadoPor;
-		this.bloqueada = bloqueada;
+		this.dependencias = dependencias;
 		this.usuarioId = usuarioId;
 		this.datos = Tarea.validar(datos);
 		this.ubicacion = ubicacion;
@@ -142,7 +153,7 @@ export class Tarea extends Entity {
 			color: null,
 			isFijada: false,
 			tagIds: [],
-			dependeDeId: null,
+			dependeDeIds: [],
 			recurrencia: null,
 			subtareas: [],
 			revisorId: null,
@@ -169,7 +180,7 @@ export class Tarea extends Entity {
 		ubicacion: UbicacionTarea = PERSONAL,
 		responsableIds: number[] = [],
 		mencionIds: number[] = [],
-		bloqueada = false,
+		dependencias: DependenciaTarea[] = [],
 		asignadoPor: Record<number, number> = {},
 	): Tarea {
 		return new Tarea(
@@ -179,13 +190,18 @@ export class Tarea extends Entity {
 			ubicacion,
 			responsableIds,
 			mencionIds,
-			bloqueada,
+			dependencias,
 			asignadoPor,
 		);
 	}
 
+	getDependencias(): readonly DependenciaTarea[] {
+		return this.dependencias;
+	}
+
+	/** Alguna de sus dependencias sigue sin resolver. */
 	isBloqueada(): boolean {
-		return this.bloqueada;
+		return this.dependencias.some((d) => !resuelta(d.estado));
 	}
 
 	/** Solo puede depender de otra del mismo sitio (y, si es personal, del mismo dueño). */
@@ -250,8 +266,8 @@ export class Tarea extends Entity {
 			throw new TareaInvalidaError("Una tarea compartida no se puede mover");
 		}
 		this.ubicacion = Tarea.ubicar(destino);
-		// Sus tags y su dependencia eran del sitio anterior.
-		this.datos = { ...this.datos, tagIds: [], dependeDeId: null };
+		// Sus tags y sus dependencias eran del sitio anterior.
+		this.datos = { ...this.datos, tagIds: [], dependeDeIds: [] };
 		this.addDomainEvent(
 			new TareaMovidaEvent({
 				tareaId: this.getId(),
@@ -313,6 +329,7 @@ export class Tarea extends Entity {
 		return {
 			...this.datos,
 			tagIds: [...this.datos.tagIds],
+			dependeDeIds: [...this.datos.dependeDeIds],
 			subtareas: this.datos.subtareas.map((sub) => ({ ...sub })),
 		};
 	}
@@ -344,7 +361,7 @@ export class Tarea extends Entity {
 				isFijada: false,
 				fechaInicio,
 				fechaVencimiento,
-				dependeDeId: null,
+				dependeDeIds: [],
 				subtareas: this.datos.subtareas.map((sub) => ({
 					titulo: sub.titulo,
 					completada: false,
@@ -353,7 +370,7 @@ export class Tarea extends Entity {
 			{ ...this.ubicacion },
 			[...this.responsableIds],
 			[],
-			false,
+			[],
 			{ ...this.asignadoPor },
 		);
 	}
@@ -365,8 +382,15 @@ export class Tarea extends Entity {
 		return asignadores.length > 0 ? asignadores : [this.usuarioId];
 	}
 
+	/** Solo las de equipo o proyecto pasan por «En revisión». */
+	public tieneRevision(): boolean {
+		return (
+			this.ubicacion.equipoId !== null || this.ubicacion.proyectoId !== null
+		);
+	}
+
 	/**
-	 * Estado que queda al pedir `pedido`: en las de equipo, completar pasa a revisión salvo
+	 * Estado que queda al pedir `pedido`: en las de equipo o proyecto, completar pasa a revisión salvo
 	 * que lo haga un revisor, y solo un revisor saca una tarea de revisión.
 	 */
 	public estadoPedidoPor(
@@ -374,10 +398,10 @@ export class Tarea extends Entity {
 		usuarioId: number,
 	): EstadoTarea | undefined {
 		if (pedido === undefined || pedido === this.datos.estado) return pedido;
-		if (this.ubicacion.equipoId === null) {
+		if (!this.tieneRevision()) {
 			if (pedido === "en_revision") {
 				throw new TareaInvalidaError(
-					"Solo las tareas de equipo pasan por revisión",
+					"Solo las tareas de equipo o proyecto pasan por revisión",
 				);
 			}
 			return pedido;
@@ -450,7 +474,18 @@ export class Tarea extends Entity {
 				completada: sub.completada,
 			};
 		});
-		return { ...datos, tagIds: [...new Set(datos.tagIds)], subtareas };
+		const dependeDeIds = [...new Set(datos.dependeDeIds)];
+		if (dependeDeIds.length > MAX_DEPENDENCIAS) {
+			throw new TareaInvalidaError(
+				`Una tarea depende como mucho de ${MAX_DEPENDENCIAS} tareas`,
+			);
+		}
+		return {
+			...datos,
+			tagIds: [...new Set(datos.tagIds)],
+			dependeDeIds,
+			subtareas,
+		};
 	}
 }
 
@@ -470,6 +505,8 @@ export function avanzarDia(dia: string, recurrencia: RecurrenciaTarea): string {
 }
 
 const aIsoUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+export const MAX_DEPENDENCIAS = 50;
 
 const CAMPOS_HISTORIAL: CampoHistorial[] = [
 	"titulo",

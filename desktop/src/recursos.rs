@@ -10,6 +10,7 @@ use gpui_kit::*;
 icon_assets!(
     Iconos,
     [
+        AlarmClock,
         BellOff,
         CalendarDays,
         CheckCheck,
@@ -29,6 +30,8 @@ icon_assets!(
         Pencil,
         Pin,
         PinOff,
+        Repeat,
+        RotateCcw,
         Save,
         Send,
         Shield,
@@ -36,9 +39,12 @@ icon_assets!(
         StickyNote,
         Tag,
         Tags,
+        Trash,
+        Undo2,
         UserCheck,
         UserMinus,
         UserPlus,
+        Users,
         X,
     ]
 );

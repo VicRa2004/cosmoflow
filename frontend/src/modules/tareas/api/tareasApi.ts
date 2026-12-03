@@ -35,6 +35,8 @@ export interface ObtenerTareasParams {
 	asignadas?: boolean;
 	/** Las que se asignaron a otros, de cualquier contexto (sin destino). */
 	asignadasPorMi?: boolean;
+	/** Las «En revisión» que le toca revisar, de cualquier contexto (sin destino). */
+	porRevisar?: boolean;
 	equipoId?: number;
 	proyectoId?: number;
 }
@@ -57,6 +59,12 @@ export const destinoDe = ({
 }): DestinoTarea =>
 	equipoId ? { equipoId } : proyectoId ? { proyectoId } : { organizacionId };
 
+/** Solo las de equipo o proyecto pasan por «En revisión» (igual que el backend). */
+export const tieneRevision = (t: {
+	equipoId?: number | null;
+	proyectoId?: number | null;
+}) => !!(t.equipoId || t.proyectoId);
+
 export const tareasApi = {
 	async obtenerTodos(params: ObtenerTareasParams = {}): Promise<TareasPagina> {
 		const response = await apiClient.get<TareasPagina>("/tareas", { params });
@@ -64,7 +72,7 @@ export const tareasApi = {
 	},
 
 	async obtenerPendientes(
-		params: { pagina?: number; limite?: number } = {},
+		params: { pagina?: number; limite?: number; sinRevision?: boolean } = {},
 	): Promise<TareasPagina> {
 		const response = await apiClient.get<TareasPagina>("/tareas/pendientes", {
 			params,

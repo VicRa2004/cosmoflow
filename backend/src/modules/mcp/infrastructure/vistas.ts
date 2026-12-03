@@ -204,7 +204,7 @@ function pintarPendientes(datos) {
 					chip("Prioridad " + PRIORIDAD[tarea.prioridad].toLowerCase(), tarea.prioridad),
 					chipVence(tarea.fechaVencimiento, tarea.estado),
 					tarea.subtareas.length > 0 && chip("☑ " + hechas + "/" + tarea.subtareas.length),
-					tarea.bloqueada && chip("Bloqueada"),
+					tarea.bloqueada && chip(bloqueadaPor(tarea)),
 				),
 			),
 			boton("Ver", () => abrirTarea(tarea.id), { "aria-label": "Ver «" + tarea.titulo + "»" }),
@@ -237,6 +237,11 @@ function filasDetalle(filas) {
 	const dl = el("dl");
 	for (const [termino, valor] of filas) if (valor) dl.append(el("dt", { textContent: termino }), el("dd", { textContent: valor }));
 	return dl;
+}
+
+function bloqueadaPor(tarea) {
+	const faltan = (tarea.dependencias ?? []).filter((d) => d.estado !== "completada" && d.estado !== "cancelada").length;
+	return faltan === 1 ? "Bloqueada por 1 tarea" : "Bloqueada por " + faltan + " tareas";
 }
 
 function pintarTarea(tarea) {
@@ -273,7 +278,7 @@ function pintarTarea(tarea) {
 				chip("Prioridad " + PRIORIDAD[tarea.prioridad].toLowerCase(), tarea.prioridad),
 				chipVence(tarea.fechaVencimiento, tarea.estado),
 				tarea.recurrencia && chip("↻ " + RECURRENCIA[tarea.recurrencia]),
-				tarea.bloqueada && chip("Bloqueada por otra tarea", "vencida"),
+				tarea.bloqueada && chip(bloqueadaPor(tarea), "vencida"),
 			),
 		),
 		filasDetalle([
@@ -282,6 +287,7 @@ function pintarTarea(tarea) {
 			["Empieza", dia(tarea.fechaInicio)],
 			["Vence", dia(tarea.fechaVencimiento)],
 			["Tags", d.tags?.join(", ")],
+			["Depende de", tarea.dependencias?.map((t) => t.titulo + " (" + (ESTADOS.find(([v]) => v === t.estado)?.[1] ?? t.estado).toLowerCase() + ")").join(", ")],
 		]),
 		el("h2", {}, el("span", { textContent: "Descripción" })),
 		tarea.contenido?.trim() ? el("div", { className: "texto", textContent: tarea.contenido }) : el("p", { className: "tenue", textContent: "Sin descripción." }),

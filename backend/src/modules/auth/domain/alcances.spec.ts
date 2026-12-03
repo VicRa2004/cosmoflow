@@ -34,5 +34,18 @@ describe("permiteAlcance", () => {
 		expect(permiteAlcance(lectura, "GET", "/api/usuarios")).toBe(false);
 		expect(permiteAlcance(lectura, "GET", "/api/tareasx")).toBe(false);
 		expect(permiteAlcance(lectura, "POST", "/mcp")).toBe(true);
+		expect(
+			permiteAlcance(["recordatorios:leer"], "GET", "/api/recordatorios"),
+		).toBe(true);
+		expect(
+			permiteAlcance(["recordatorios:leer"], "POST", "/api/recordatorios"),
+		).toBe(false);
+		expect(
+			permiteAlcance(
+				["recordatorios:escribir"],
+				"POST",
+				"/api/recordatorios/1/pausar",
+			),
+		).toBe(true);
 	});
 });

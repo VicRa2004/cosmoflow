@@ -38,10 +38,18 @@ const campos = {
 	tagIds: z.array(z.number().int().positive()).max(50).optional(),
 	/** Solo en las compartidas (RN-44). */
 	responsableIds: z.array(z.number().int().positive()).max(50).optional(),
-	/** Solo en las de equipo: quien valida la revisión; `null`, quien la asignó. */
+	/** Solo en las de equipo o proyecto: quien valida la revisión; `null`, quien la asignó. */
 	revisorId: z.number().int().positive().nullable().optional(),
-	/** Tarea principal del mismo sitio; `null` quita la dependencia. */
-	dependeDeId: z.number().int().positive().nullable().optional(),
+	/** Tareas del mismo sitio de las que depende (#229); reemplaza el conjunto, `[]` lo vacía. */
+	dependeDeIds: z.array(z.number().int().positive()).max(50).optional(),
+	/** Obsoleto: usar `dependeDeIds`. Sin `dependeDeIds`, sustituye el conjunto por esta (si cambia). */
+	dependeDeId: z
+		.number()
+		.int()
+		.positive()
+		.nullable()
+		.optional()
+		.openapi({ deprecated: true }),
 	/** Recurrencia (#57); `null` la desactiva. */
 	recurrencia: z.enum(RECURRENCIAS_TAREA).nullable().optional(),
 	/** Checklist de subtareas en orden (#57). */
@@ -95,10 +103,18 @@ export const paginacionSchema = z.object({
 	limite: numero.optional().default(10),
 });
 
+/** `sinRevision=true` deja fuera las «En revisión» (esperan a otro). */
+export const pendientesSchema = paginacionSchema.extend({
+	sinRevision: z
+		.literal("true")
+		.transform(() => true)
+		.optional(),
+});
+
 /**
  * Sin destino, las personales; `organizacionId` solo, las de la organización;
  * `asignadas=true`, en las que se es responsable; `asignadasPorMi=true`, las que
- * se asignaron a otros.
+ * se asignaron a otros; `porRevisar=true`, las «En revisión» de las que se es revisor.
  */
 export const obtenerTareasSchema = paginacionSchema
 	.extend({
@@ -121,6 +137,10 @@ export const obtenerTareasSchema = paginacionSchema
 			.literal("true")
 			.transform(() => true)
 			.optional(),
+		porRevisar: z
+			.literal("true")
+			.transform(() => true)
+			.optional(),
 	})
 	.refine(sinDosDestinos, unSoloDestino)
 	.refine(
@@ -128,11 +148,12 @@ export const obtenerTareasSchema = paginacionSchema
 			[
 				v.asignadas,
 				v.asignadasPorMi,
+				v.porRevisar,
 				v.organizacionId ?? v.equipoId ?? v.proyectoId,
 			].filter((d) => d !== undefined).length <= 1,
 		{
 			message:
-				"`asignadas` y `asignadasPorMi` no se combinan entre sí ni con un destino",
+				"`asignadas`, `asignadasPorMi` y `porRevisar` no se combinan entre sí ni con un destino",
 			path: ["asignadas"],
 		},
 	);
@@ -212,8 +233,18 @@ export const tareaDtoSchema = z
 		responsableIds: z.array(z.number().int()),
 		/** Responsable → quien lo asignó; sin entrada en las asignaciones antiguas. */
 		asignadoPor: z.record(z.string(), z.number().int()),
-		dependeDeId: z.number().int().nullable(),
-		/** Tareas de equipo: el revisor elegido; `null`, quien la asignó. */
+		/** Obsoleto: la primera de `dependeDeIds`. */
+		dependeDeId: z.number().int().nullable().openapi({ deprecated: true }),
+		dependeDeIds: z.array(z.number().int()),
+		/** Las de `dependeDeIds` con su título y estado. */
+		dependencias: z.array(
+			z.object({
+				id: z.number().int(),
+				titulo: z.string(),
+				estado: z.enum(ESTADOS_TAREA),
+			}),
+		),
+		/** Tareas de equipo o proyecto: el revisor elegido; `null`, quien la asignó. */
 		revisorId: z.number().int().nullable(),
 		/** Quienes aprueban o devuelven la tarea en revisión. */
 		revisorIds: z.array(z.number().int()),
@@ -225,6 +256,7 @@ export const tareaDtoSchema = z
 				completada: z.boolean(),
 			}),
 		),
+		/** Alguna dependencia sin completar ni cancelar: no se puede empezar ni completar. */
 		bloqueada: z.boolean(),
 	})
 	.openapi("TareaDto");

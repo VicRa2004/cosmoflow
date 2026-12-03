@@ -6,7 +6,13 @@
 import { prisma } from "../src/core/config/prisma";
 
 // Recursos de cada usuario: solo opera sobre los suyos o los de sus organizaciones (lo filtra el repositorio).
-const PERMISOS_PERSONALES = ["tags", "tareas", "notas", "organizaciones"]
+const PERMISOS_PERSONALES = [
+	"tags",
+	"tareas",
+	"notas",
+	"recordatorios",
+	"organizaciones",
+]
 	.flatMap((recurso) =>
 		["crear", "leer", "actualizar", "eliminar"].map((accion) => ({
 			recurso,

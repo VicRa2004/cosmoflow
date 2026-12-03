@@ -1,6 +1,19 @@
 import { prisma } from "@/core/config/prisma";
 import type { Adjunto, AmbitoAdjunto } from "../../domain/Adjunto";
-import type { AdjuntoRepository } from "../../domain/repository/AdjuntoRepository";
+import type { DestinoArchivo } from "../../domain/DestinoArchivo";
+import type {
+	AdjuntoRepository,
+	Archivo,
+} from "../../domain/repository/AdjuntoRepository";
+
+const conAutor = { usuario: { select: { id: true, nombre: true } } } as const;
+const aArchivo = ({
+	usuario,
+	...adjunto
+}: Adjunto & { createdAt: Date; usuario: Archivo["autor"] }): Archivo => ({
+	...adjunto,
+	autor: usuario,
+});
 
 export class PrismaAdjuntoRepository implements AdjuntoRepository {
 	crear(datos: Omit<Adjunto, "id">): Promise<Adjunto> {
@@ -9,6 +22,23 @@ export class PrismaAdjuntoRepository implements AdjuntoRepository {
 
 	buscarPorId(id: number): Promise<Adjunto | null> {
 		return prisma.adjunto.findUnique({ where: { id } });
+	}
+
+	async buscarArchivo(id: number): Promise<Archivo | null> {
+		const adjunto = await prisma.adjunto.findUnique({
+			where: { id },
+			include: conAutor,
+		});
+		return adjunto && aArchivo(adjunto);
+	}
+
+	async listarArchivos(destino: DestinoArchivo): Promise<Archivo[]> {
+		const adjuntos = await prisma.adjunto.findMany({
+			where: destino,
+			include: conAutor,
+			orderBy: { id: "desc" },
+		});
+		return adjuntos.map(aArchivo);
 	}
 
 	// Consulta las tablas de tareas y notas sin importar sus módulos: solo el dato.
@@ -21,6 +51,8 @@ export class PrismaAdjuntoRepository implements AdjuntoRepository {
 			SELECT a.adj_id AS id, a.adj_clave AS clave
 			FROM adjunto a
 			WHERE a.created_at < ${antesDe}
+				AND a.adj_fktarea IS NULL
+				AND a.adj_fknota IS NULL
 				AND NOT EXISTS (
 					SELECT 1 FROM tarea t
 					WHERE t.tar_contenido ~ ('/api/adjuntos/' || a.adj_id || '([^0-9]|$)')

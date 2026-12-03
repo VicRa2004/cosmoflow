@@ -315,7 +315,7 @@ impl NotasView {
         cx.notify();
     }
 
-    fn seleccionar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn seleccionar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if self.guardando {
             return;
         }

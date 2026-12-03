@@ -5,11 +5,11 @@ import { Kbd } from "@/core/components/ui/Kbd";
 import { useAppForm } from "@/core/components/form/useAppForm";
 import { useAtajoGuardar } from "@/core/components/form/useAtajoGuardar";
 import type { PlantillaTareaDto } from "@/modules/plantillas/api/plantillasApi";
-import { destinoDe, type TareaDto } from "../api/tareasApi";
+import { destinoDe, type TareaDto, tieneRevision } from "../api/tareasApi";
 import { CampoResponsables, CampoRevisor } from "./CampoResponsables";
 import {
 	AtajosFecha,
-	CampoDependeDe,
+	CampoDependencias,
 	CampoEstado,
 	CampoPrioridad,
 	CampoRecurrencia,
@@ -65,9 +65,9 @@ export function TareaForm({
 			? destinoDe({ organizacionId, equipoId, proyectoId })
 			: undefined;
 
-	// Candidatas a principal: las del mismo sitio (las personales sin destino).
+	// Candidatas a dependencia: las del mismo sitio (las personales sin destino).
 	const { data: delSitio } = useTareasQuery({ ...destino, limite: 100 });
-	const principales = (delSitio?.datos ?? []).filter(
+	const candidatas = (delSitio?.datos ?? []).filter(
 		(t) => t.id !== inicial?.id,
 	);
 
@@ -144,7 +144,7 @@ export function TareaForm({
 					<form.AppField name="estado">
 						{(campo) => (
 							<CampoEstado
-								conRevision={!!equipoId}
+								conRevision={tieneRevision({ equipoId, proyectoId })}
 								valor={campo.state.value}
 								onChange={campo.handleChange}
 							/>
@@ -182,12 +182,13 @@ export function TareaForm({
 					</form.AppField>
 				</div>
 				<div className="grid gap-4 sm:grid-cols-2">
-					<form.AppField name="dependeDeId">
+					<form.AppField name="dependeDeIds">
 						{(campo) => (
-							<CampoDependeDe
+							<CampoDependencias
 								valor={campo.state.value}
 								onChange={campo.handleChange}
-								candidatas={principales}
+								candidatas={candidatas}
+								actuales={inicial?.dependencias ?? []}
 							/>
 						)}
 					</form.AppField>
@@ -223,19 +224,27 @@ export function TareaForm({
 							)}
 						</form.Field>
 					)}
-					{organizacionId !== null && equipoId && (
+				</div>
+				{organizacionId !== null && tieneRevision({ equipoId, proyectoId }) && (
+					<div className="grid gap-4 sm:grid-cols-2">
 						<form.Field name="revisorId">
 							{(campo) => (
-								<CampoRevisor
-									organizacionId={organizacionId}
-									equipoId={equipoId}
-									valor={campo.state.value}
-									onChange={campo.handleChange}
-								/>
+								<div className="space-y-1.5">
+									<CampoRevisor
+										organizacionId={organizacionId}
+										equipoId={equipoId}
+										proyectoId={proyectoId}
+										valor={campo.state.value}
+										onChange={campo.handleChange}
+									/>
+									<p className="text-xs text-tinta-tenue">
+										Aprueba o devuelve la tarea cuando se entrega.
+									</p>
+								</div>
 							)}
 						</form.Field>
-					)}
-				</div>
+					</div>
+				)}
 				<form.Field name="subtareas">
 					{(campo) => (
 						<SubtareasField

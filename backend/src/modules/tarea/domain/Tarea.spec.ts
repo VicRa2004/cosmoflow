@@ -15,14 +15,14 @@ describe("Tarea", () => {
 			color: null,
 			isFijada: false,
 			tagIds: [],
-			dependeDeId: null,
+			dependeDeIds: [],
 			recurrencia: null,
 			subtareas: [],
 			revisorId: null,
 		});
 	});
 
-	describe("revisión en tareas de equipo", () => {
+	describe("revisión en tareas de equipo o proyecto", () => {
 		const deEquipo = (revisorId: number | null = null) =>
 			Tarea.reconstituir(
 				1,
@@ -31,7 +31,7 @@ describe("Tarea", () => {
 				{ organizacionId: 10, equipoId: 3, proyectoId: null },
 				[8],
 				[],
-				false,
+				[],
 				{ 8: 9 },
 			);
 
@@ -71,12 +71,18 @@ describe("Tarea", () => {
 			expect(tarea.getRevisorIds()).toEqual([7]);
 		});
 
-		it("fuera de un equipo se completa directo y no admite revisión", () => {
+		it("en un proyecto también pasa por revisión", () => {
 			const tarea = Tarea.crear(
 				7,
 				{ titulo: "Demo" },
 				{ proyectoId: 2, organizacionId: 10 },
 			);
+			expect(tarea.estadoPedidoPor("completada", 8)).toBe("en_revision");
+			expect(tarea.estadoPedidoPor("completada", 7)).toBe("completada");
+		});
+
+		it("fuera de un equipo o proyecto se completa directo y no admite revisión", () => {
+			const tarea = Tarea.crear(7, { titulo: "Demo" }, { organizacionId: 10 });
 			expect(tarea.estadoPedidoPor("completada", 8)).toBe("completada");
 			expect(() => tarea.estadoPedidoPor("en_revision", 7)).toThrow(
 				TareaInvalidaError,
@@ -122,7 +128,7 @@ describe("Tarea", () => {
 			{ organizacionId: 10, equipoId: null, proyectoId: null },
 			[8, 9],
 			[],
-			false,
+			[],
 			{ 8: 7 },
 		);
 
@@ -204,7 +210,7 @@ describe("Tarea", () => {
 				prioridad: "alta",
 				fechaInicio: "2026-11-16",
 				fechaVencimiento: "2026-11-20",
-				dependeDeId: 3,
+				dependeDeIds: [3],
 				recurrencia: "semanal",
 				subtareas: [
 					{ titulo: "Reunir métricas", completada: true },
@@ -214,7 +220,7 @@ describe("Tarea", () => {
 			{ organizacionId: 1, equipoId: null, proyectoId: 2 },
 			[7, 8],
 			[],
-			false,
+			[],
 			{ 8: 7 },
 		);
 
@@ -226,7 +232,7 @@ describe("Tarea", () => {
 			prioridad: "alta",
 			fechaInicio: "2026-11-23",
 			fechaVencimiento: "2026-11-27",
-			dependeDeId: null,
+			dependeDeIds: [],
 			recurrencia: "semanal",
 			subtareas: [
 				{ titulo: "Reunir métricas", completada: false },
@@ -252,7 +258,7 @@ describe("Tarea", () => {
 				{ organizacionId: null, equipoId: null, proyectoId: null },
 				[],
 				[],
-				false,
+				[],
 				{},
 			);
 

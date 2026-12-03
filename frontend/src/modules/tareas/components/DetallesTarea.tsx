@@ -3,6 +3,7 @@ import {
 	CalendarClock,
 	CalendarPlus,
 	CircleDashed,
+	Link2,
 	Lock,
 	type LucideIcon,
 	Repeat,
@@ -11,19 +12,21 @@ import {
 	UserCheck,
 	Users,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Avatar } from "@/core/components/ui/Avatar";
 import { Badge } from "@/core/components/ui/Badge";
 import { cn } from "@/core/utils/cn";
 import { useMiembrosQuery } from "@/modules/organizaciones/hooks/useMiembros";
 import { TagsBadges } from "@/modules/tags/components/TagsBadges";
-import type { TareaDto } from "../api/tareasApi";
+import { type TareaDto, tieneRevision } from "../api/tareasApi";
 import {
 	ETIQUETAS_ESTADO,
 	ETIQUETAS_PRIORIDAD,
 	ETIQUETAS_RECURRENCIA,
 } from "../schemas/tareaSchemas";
 import {
+	bloqueadaPor,
 	DondeTarea,
 	formatearDia,
 	IconoEstado,
@@ -119,13 +122,9 @@ export function DetallesTarea({ tarea }: { tarea: TareaDto }) {
 					{ETIQUETAS_ESTADO[tarea.estado]}
 				</span>
 				{tarea.bloqueada && (
-					<Badge
-						variant="warning"
-						className="gap-1"
-						title="Depende de una tarea sin completar"
-					>
+					<Badge variant="warning" className="gap-1">
 						<Lock aria-hidden className="size-3" />
-						Bloqueada
+						{bloqueadaPor(tarea)}
 					</Badge>
 				)}
 			</Propiedad>
@@ -162,11 +161,32 @@ export function DetallesTarea({ tarea }: { tarea: TareaDto }) {
 					/>
 				</Propiedad>
 			)}
-			{tarea.organizacionId !== null && tarea.equipoId !== null && (
+			{tarea.organizacionId !== null && tieneRevision(tarea) && (
 				<Propiedad icono={UserCheck} etiqueta="Revisor">
 					<Revisores
 						tarea={{ ...tarea, organizacionId: tarea.organizacionId }}
 					/>
+				</Propiedad>
+			)}
+			{tarea.dependencias.length > 0 && (
+				<Propiedad icono={Link2} etiqueta="Depende de" ancha>
+					<ul className="space-y-1">
+						{tarea.dependencias.map((d) => (
+							<li key={d.id} className="flex items-center gap-1.5">
+								<IconoEstado estado={d.estado} />
+								<Link
+									to="/tareas/$id"
+									params={{ id: String(d.id) }}
+									className={cn(
+										"truncate hover:underline",
+										d.estado === "cancelada" && "text-tinta-tenue line-through",
+									)}
+								>
+									{d.titulo}
+								</Link>
+							</li>
+						))}
+					</ul>
 				</Propiedad>
 			)}
 			{tarea.tagIds.length > 0 && (

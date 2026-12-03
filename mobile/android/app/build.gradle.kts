@@ -27,7 +27,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Definitivo: lo usan Firebase (google-services.json) y Google Play; no se puede cambiar tras publicar.
         applicationId = "com.cosmoflow.cosmoflow_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -56,6 +56,8 @@ android {
         release {
             // Sin key.properties (desarrollo local) se firma con la clave debug.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Símbolos del código nativo dentro del .aab: Play los pide y simboliza los fallos nativos.
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }
 }

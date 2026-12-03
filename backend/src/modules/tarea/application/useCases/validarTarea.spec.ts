@@ -33,23 +33,33 @@ const editar = (
 	return validarTarea(repo, t, null, antes);
 };
 
-describe("validarTarea · dependencias", () => {
-	it("no deja empezar ni completar hasta completar la principal", async () => {
-		const principal = tarea(1);
-		const hija = tarea(2, { dependeDeId: 1 });
-		const repo = repoCon(principal, hija);
+describe("validarTarea · dependencias (#229)", () => {
+	it("con 3 dependencias no empieza hasta resolverlas todas", async () => {
+		const [a, b, c] = [tarea(1), tarea(2), tarea(3)];
+		const repo = repoCon(a, b, c);
+		const hija = () => tarea(4, { dependeDeIds: [1, 2, 3] });
 
-		await expect(editar(repo, hija, { estado: "en_progreso" })).rejects.toThrow(
-			"Primero hay que completar «T1»",
-		);
-		principal.actualizar({ estado: "completada" });
-		await editar(repo, tarea(2, { dependeDeId: 1 }), { estado: "completada" });
+		await expect(
+			editar(repo, hija(), { estado: "en_progreso" }),
+		).rejects.toThrow("Primero hay que completar «T1» y 2 más");
+		a.actualizar({ estado: "completada" });
+		b.actualizar({ estado: "cancelada" });
+		await expect(
+			editar(repo, hija(), { estado: "completada" }),
+		).rejects.toThrow("Primero hay que completar «T3»");
+		c.actualizar({ estado: "completada" });
+		await editar(repo, hija(), { estado: "completada" });
+		// Reabrir una dependencia vuelve a bloquear.
+		c.actualizar({ estado: "pendiente" });
+		await expect(
+			editar(repo, hija(), { estado: "en_progreso" }),
+		).rejects.toThrow("«T3»");
 	});
 
-	it("una tarea nueva ya empezada también respeta la dependencia", async () => {
+	it("una tarea nueva ya empezada también respeta sus dependencias", async () => {
 		const nueva = Tarea.crear(USUARIO, {
 			titulo: "Nueva",
-			dependeDeId: 1,
+			dependeDeIds: [1],
 			estado: "completada",
 		});
 		await expect(validarTarea(repoCon(tarea(1)), nueva, null)).rejects.toThrow(
@@ -57,26 +67,54 @@ describe("validarTarea · dependencias", () => {
 		);
 	});
 
-	it("rechaza ciclos y principales de otro sitio", async () => {
-		const a = tarea(1, { dependeDeId: 2 });
-		const b = tarea(2);
-		const ajena = tarea(3, {}, USUARIO + 1);
-		const repo = repoCon(a, b, ajena);
+	it("una dependencia en la papelera ya no bloquea", async () => {
+		// `buscarPorId` no devuelve las borradas.
+		await editar(repoCon(), tarea(2, { dependeDeIds: [1] }), {
+			estado: "en_progreso",
+		});
+	});
 
-		await expect(editar(repo, b, { dependeDeId: 1 })).rejects.toThrow(
-			"no puede depender de sí misma",
-		);
-		await expect(editar(repo, tarea(2), { dependeDeId: 2 })).rejects.toThrow(
-			"no puede depender de sí misma",
-		);
-		await expect(editar(repo, tarea(2), { dependeDeId: 3 })).rejects.toThrow(
-			"mismo sitio",
+	it("rechaza autodependencia y tareas de otro sitio", async () => {
+		const ajena = tarea(3, {}, USUARIO + 1);
+		const repo = repoCon(tarea(1), ajena);
+
+		await expect(
+			editar(repo, tarea(2), { dependeDeIds: [1, 2] }),
+		).rejects.toThrow("no puede depender de sí misma");
+		await expect(
+			editar(repo, tarea(2), { dependeDeIds: [1, 3] }),
+		).rejects.toThrow("mismo sitio");
+		await expect(
+			editar(repo, tarea(2), { dependeDeIds: [99] }),
+		).rejects.toThrow("mismo sitio");
+	});
+
+	it("rechaza ciclos directos e indirectos nombrando sus tareas", async () => {
+		const a = tarea(1, { dependeDeIds: [2] });
+		const b = tarea(2, { dependeDeIds: [3] });
+		const c = tarea(3);
+		const repo = repoCon(a, b, c);
+
+		await expect(
+			editar(repo, tarea(2), { dependeDeIds: [3, 1] }),
+		).rejects.toThrow("Dependencia circular: «T2» → «T1» → «T2»");
+		await expect(editar(repo, c, { dependeDeIds: [1] })).rejects.toThrow(
+			"Dependencia circular: «T3» → «T1» → «T2» → «T3»",
 		);
 	});
 
-	it("editar otra cosa de una tarea ya empezada no exige la principal", async () => {
+	it("quita duplicados y pone un tope", () => {
+		expect(tarea(2, { dependeDeIds: [1, 1] }).getDatos().dependeDeIds).toEqual([
+			1,
+		]);
+		expect(() =>
+			tarea(2, { dependeDeIds: Array.from({ length: 51 }, (_, i) => i + 10) }),
+		).toThrow("como mucho de 50");
+	});
+
+	it("editar otra cosa de una tarea ya empezada no exige sus dependencias", async () => {
 		const repo = repoCon(tarea(1));
-		await editar(repo, tarea(2, { dependeDeId: 1, estado: "en_progreso" }), {
+		await editar(repo, tarea(2, { dependeDeIds: [1], estado: "en_progreso" }), {
 			titulo: "Otro",
 		});
 	});

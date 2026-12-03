@@ -35,6 +35,7 @@ vi.mock("@/modules/tags/components/SelectorTags", () => ({
 }));
 vi.mock("./CampoResponsables", () => ({
 	CampoResponsables: () => <div data-testid="campo-responsables-stub" />,
+	CampoRevisor: () => null,
 }));
 vi.mock("./MoverTareaDialog", () => ({
 	MoverTareaDialog: () => null,
@@ -61,6 +62,8 @@ const tareaInicial: TareaDto = {
 	revisorId: null,
 	revisorIds: [],
 	dependeDeId: null,
+	dependeDeIds: [],
+	dependencias: [],
 	recurrencia: null,
 	subtareas: [],
 	bloqueada: false,
@@ -119,7 +122,7 @@ describe("TareaForm", () => {
 					estado: "pendiente",
 					prioridad: "media",
 					color: null,
-					dependeDeId: null,
+					dependeDeIds: [],
 					recurrencia: null,
 				}),
 				expect.anything(),

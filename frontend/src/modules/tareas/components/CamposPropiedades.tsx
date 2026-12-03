@@ -25,7 +25,7 @@ interface CampoProps<T> {
 
 const iconoTenue = "size-4 shrink-0 text-tinta-tenue";
 
-/** `conRevision`: tareas de equipo, las únicas que pasan por «En revisión». */
+/** `conRevision`: tareas de equipo o proyecto, las únicas que pasan por «En revisión». */
 export const CampoEstado = ({
 	valor,
 	onChange,
@@ -67,25 +67,42 @@ export const CampoPrioridad = ({
 	</Combobox>
 );
 
-/** `""` = no depende de ninguna. */
-export function CampoDependeDe({
+/**
+ * Tareas del mismo sitio de las que depende (#229). `actuales` da nombre a las ya
+ * elegidas aunque no estén entre las candidatas cargadas.
+ */
+export function CampoDependencias({
 	valor,
 	onChange,
 	candidatas,
-}: CampoProps<string> & { candidatas: TareaDto[] }) {
-	const elegida = candidatas.find((t) => String(t.id) === valor);
+	actuales,
+}: CampoProps<number[]> & {
+	candidatas: TareaDto[];
+	actuales: TareaDto["dependencias"];
+}) {
+	const opciones = [
+		...actuales.filter((d) => !candidatas.some((t) => t.id === d.id)),
+		...candidatas,
+	].map((t) => ({
+		id: t.id,
+		etiqueta: t.titulo,
+		icono: <IconoEstado estado={t.estado} />,
+	}));
+	const resumen =
+		valor.length > 1
+			? `${valor.length} tareas`
+			: (opciones.find((o) => o.id === valor[0])?.etiqueta ??
+				(valor.length === 1 ? "1 tarea" : "Ninguna"));
 	return (
 		<Combobox
 			label="Depende de"
-			opciones={[
-				{ id: "", etiqueta: "Ninguna" },
-				...candidatas.map((t) => ({ id: String(t.id), etiqueta: t.titulo })),
-			]}
+			multiple
+			opciones={opciones}
 			valor={valor}
 			onChange={onChange}
 		>
 			<Link2 aria-hidden className={iconoTenue} />
-			<span className="truncate">{elegida?.titulo ?? "Ninguna"}</span>
+			<span className="truncate">{resumen}</span>
 		</Combobox>
 	);
 }
