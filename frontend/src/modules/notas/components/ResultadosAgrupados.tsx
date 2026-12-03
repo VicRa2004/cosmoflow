@@ -12,7 +12,7 @@ import {
 	ordenarNotas,
 	rutaDe,
 } from "../utils/arbolCarpetas";
-import { FilaNota } from "./ExploradorCarpeta";
+import { FilaNota } from "./FilaNota";
 import { IconoCarpeta } from "./IconoCarpeta";
 
 /** Resultados de búsqueda agrupados por carpeta, como en Obsidian; el encabezado abre la carpeta. */

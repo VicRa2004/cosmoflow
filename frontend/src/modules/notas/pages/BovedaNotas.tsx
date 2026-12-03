@@ -31,10 +31,16 @@ import {
 import { ImportarObsidianDialog } from "../components/ImportarObsidianDialog";
 import { PanelCarpetas } from "../components/PanelCarpetas";
 import { ResultadosAgrupados } from "../components/ResultadosAgrupados";
+import { SelectorVistaNotas } from "../components/SelectorVistaNotas";
 import { useCarpetasQuery } from "../hooks/useCarpetas";
 import { useExploradorNotas } from "../hooks/useNotasQuery";
 import type { ContextoNotaSearch } from "../schemas/notaSchemas";
 import { type OrdenNotas, rutaDe } from "../utils/arbolCarpetas";
+import {
+	guardarVistaNotas,
+	leerVistaNotas,
+	type VistaNotas,
+} from "../utils/vistaNotas";
 
 const ORDENES: [OrdenNotas, string][] = [
 	["nombre", "Nombre"],
@@ -69,6 +75,11 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 	const navigate = useNavigate();
 	const abrir = (id?: number) =>
 		navigate({ to: "/notas", search: { ...ambito, carpetaId: id } });
+	const [vista, setVista] = useState<VistaNotas>(leerVistaNotas);
+	const cambiarVista = (nueva: VistaNotas) => {
+		setVista(nueva);
+		guardarVistaNotas(nueva);
+	};
 	const [busqueda, setBusqueda] = useState("");
 	const [tagId, setTagId] = useState("");
 	const [soloFijadas, setSoloFijadas] = useState(false);
@@ -85,6 +96,7 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 	const orden = usePreferenciasQuery().data?.ordenNotas ?? "nombre";
 	const cambiarPreferencias = useCambiarPreferenciasMutation();
 	const filtrosFecha = Object.values(rangos).filter(Boolean).length;
+	const filtrosActivos = filtrosFecha + (tagId ? 1 : 0);
 	const texto = busqueda.trim();
 	const filtrando = !!texto || !!tagId || soloFijadas || filtrosFecha > 0;
 	const { data: notas = [], isLoading } = useExploradorNotas({
@@ -109,17 +121,77 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 					)
 				}
 			>
-				<div className="relative sm:w-72">
-					<Input
-						aria-label="Buscar en título y contenido"
-						placeholder="Buscar..."
-						value={busqueda}
-						onChange={(e) => setBusqueda(e.target.value)}
-						className="pl-9"
-					/>
-					<Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-tinta-tenue" />
+				{puede("notas:crear") && (
+					<div className="flex flex-wrap items-center gap-2">
+						<Button
+							variant="ghost"
+							aria-label="Importar de Obsidian"
+							title="Importar de Obsidian"
+							onClick={() => setImportando(true)}
+						>
+							<Upload className="h-4 w-4" />
+							<span className="hidden sm:inline">Importar</span>
+						</Button>
+						<Button
+							variant="outline"
+							onClick={() => setDialogoCarpeta({ padreId: carpetaId ?? null })}
+						>
+							<FolderPlus className="h-4 w-4" />
+							Crear carpeta
+						</Button>
+						<Button
+							onClick={() =>
+								navigate({
+									to: "/notas/nueva",
+									search: { ...ambito, carpetaId },
+								})
+							}
+						>
+							<FilePlus className="h-4 w-4" />
+							Nueva nota
+						</Button>
+					</div>
+				)}
+			</EncabezadoPagina>
+
+			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+				<div className="flex flex-wrap items-center gap-2">
+					<div className="relative w-full sm:w-72">
+						<Input
+							aria-label="Buscar en título y contenido"
+							placeholder="Buscar..."
+							value={busqueda}
+							onChange={(e) => setBusqueda(e.target.value)}
+							className="pl-9"
+						/>
+						<Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-tinta-tenue" />
+					</div>
+					<Button
+						variant={soloFijadas ? "secondary" : "outline"}
+						aria-label="Fijadas"
+						title="Solo fijadas"
+						aria-pressed={soloFijadas}
+						onClick={() => setSoloFijadas((v) => !v)}
+					>
+						<Pin className="h-4 w-4" />
+						Fijadas
+					</Button>
+					<Button
+						variant={verFiltros || filtrosActivos > 0 ? "secondary" : "outline"}
+						aria-label="Filtros"
+						title="Filtros"
+						aria-expanded={verFiltros}
+						onClick={() => setVerFiltros((v) => !v)}
+					>
+						<SlidersHorizontal className="h-4 w-4" />
+						Filtros
+						{filtrosActivos > 0 && (
+							<span className="tabular-nums">({filtrosActivos})</span>
+						)}
+					</Button>
 				</div>
-				<div className="flex flex-wrap items-center gap-1.5">
+
+				<div className="flex items-center gap-2">
 					<Select
 						aria-label="Ordenar notas y carpetas"
 						title="Ordenar"
@@ -137,62 +209,12 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 							</option>
 						))}
 					</Select>
-					<Button
-						variant={soloFijadas ? "secondary" : "ghost"}
-						aria-label="Fijadas"
-						title="Solo fijadas"
-						aria-pressed={soloFijadas}
-						onClick={() => setSoloFijadas((v) => !v)}
-					>
-						<Pin className="h-4 w-4" />
-						Fijadas
-					</Button>
-					<Button
-						variant="ghost"
-						aria-label="Filtros"
-						title="Filtros"
-						aria-expanded={verFiltros}
-						onClick={() => setVerFiltros((v) => !v)}
-					>
-						<SlidersHorizontal className="h-4 w-4" />
-						{filtrosFecha > 0 && filtrosFecha}
-					</Button>
-					{puede("notas:crear") && (
-						<>
-							<Button
-								variant="ghost"
-								aria-label="Importar de Obsidian"
-								title="Importar de Obsidian"
-								onClick={() => setImportando(true)}
-							>
-								<Upload className="h-4 w-4" />
-							</Button>
-							<Button
-								variant="outline"
-								onClick={() =>
-									setDialogoCarpeta({ padreId: carpetaId ?? null })
-								}
-							>
-								<FolderPlus className="h-4 w-4" />
-								Crear carpeta
-							</Button>
-							<Button
-								onClick={() =>
-									navigate({
-										to: "/notas/nueva",
-										search: { ...ambito, carpetaId },
-									})
-								}
-							>
-								<FilePlus className="h-4 w-4" />
-								Nueva nota
-							</Button>
-						</>
-					)}
+					<SelectorVistaNotas vista={vista} onChange={cambiarVista} />
 				</div>
-			</EncabezadoPagina>
+			</div>
+
 			{verFiltros && (
-				<div className="flex flex-wrap items-start gap-3">
+				<div className="flex flex-wrap items-center gap-3 rounded-lg border border-borde bg-superficie p-3">
 					{tags.length > 0 && (
 						<Select
 							aria-label="Filtrar por tag"
@@ -210,13 +232,20 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 						</Select>
 					)}
 					<FiltrosFecha valor={rangos} onChange={setRangos} />
-					{filtrosFecha > 0 && (
-						<Button variant="ghost" onClick={() => setRangos(sinRangos)}>
+					{filtrosActivos > 0 && (
+						<Button
+							variant="ghost"
+							onClick={() => {
+								setTagId("");
+								setRangos(sinRangos);
+							}}
+						>
 							Limpiar
 						</Button>
 					)}
 				</div>
 			)}
+
 			{filtrando ? (
 				<ResultadosAgrupados
 					notas={notas}
@@ -234,6 +263,7 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 				/>
 			) : (
 				<PanelCarpetas
+					vista={vista}
 					carpetas={carpetas}
 					notas={notas}
 					searchNota={ambito}
@@ -243,9 +273,11 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 					onAbrirCarpetaDialog={setDialogoCarpeta}
 				/>
 			)}
-			<p className="text-xs text-tinta-tenue">
-				{notas.length} {notas.length === 1 ? "nota" : "notas"}
+
+			<p className="text-xs text-tinta-tenue tabular-nums">
+				{notas.length} {notas.length === 1 ? "nota" : "notas"} en total
 			</p>
+
 			<CarpetaDialog
 				estado={dialogoCarpeta}
 				carpetas={carpetas}
