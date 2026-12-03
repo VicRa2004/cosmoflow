@@ -146,3 +146,26 @@ export function agruparPorCarpeta<
 	}
 	return grupos.filter((g) => g.notas.length > 0);
 }
+
+/** Cuenta subcarpetas y notas directas dentro de una carpeta. */
+export function contarElementosCarpeta(
+	carpetaId: number,
+	carpetas: Pick<CarpetaDto, "padreId">[],
+	notas: { carpetaId: number | null }[],
+): number {
+	let total = 0;
+	for (const c of carpetas) {
+		if (c.padreId === carpetaId) total++;
+	}
+	for (const n of notas) {
+		if (n.carpetaId === carpetaId) total++;
+	}
+	return total;
+}
+
+/** Etiqueta legible para el total de elementos de una carpeta. */
+export function etiquetaElementos(total: number): string {
+	if (total === 0) return "Vacía";
+	if (total === 1) return "1 elemento";
+	return `${total} elementos`;
+}

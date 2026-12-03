@@ -1,11 +1,10 @@
-import { Link } from "@tanstack/react-router";
 import {
 	ChevronRight,
 	Copy,
 	Download,
 	FilePlus,
-	FileText,
 	FolderInput,
+	FolderOpen,
 	FolderPlus,
 	Pencil,
 	Pin,
@@ -18,27 +17,26 @@ import {
 	useCallback,
 	useState,
 } from "react";
-import { PuntoColor } from "@/core/components/ui/PuntoColor";
+import { Button } from "@/core/components/ui/Button";
+import { EmptyState } from "@/core/components/ui/EmptyState";
 import { cn } from "@/core/utils/cn";
+import { usePreferenciasQuery } from "@/modules/configuracion/hooks/usePreferencias";
 import type { CarpetaDto, NotaIndiceDto } from "../api/notasApi";
 import type { ContextoNotaSearch } from "../schemas/notaSchemas";
-import { usePreferenciasQuery } from "@/modules/configuracion/hooks/usePreferencias";
 import { cadenaDe, contenidoDe, subarbol } from "../utils/arbolCarpetas";
-import { IconoCarpeta } from "./IconoCarpeta";
-import type { Moviendo } from "./MoverDialog";
+import type { VistaNotas } from "../utils/vistaNotas";
+import { type Arrastrado, resaltada, TIPO_ARRASTRE } from "./arrastre";
 import {
 	type MenuAbierto,
 	MenuContextual,
 	type OpcionMenu,
 } from "./MenuContextual";
-
-/** Lo que se arrastra: una nota o una carpeta. */
-export interface Arrastrado {
-	tipo: "nota" | "carpeta";
-	id: number;
-}
+import type { Moviendo } from "./MoverDialog";
+import { VistaCarpetasNotas } from "./VistaCarpetasNotas";
+import { VistaListaNotas } from "./VistaListaNotas";
 
 interface ExploradorCarpetaProps {
+	vista: VistaNotas;
 	carpetas: CarpetaDto[];
 	notas: NotaIndiceDto[];
 	searchNota: ContextoNotaSearch;
@@ -62,106 +60,26 @@ interface ExploradorCarpetaProps {
 	onEliminarNota?: (nota: NotaIndiceDto) => void;
 }
 
-const TIPO_ARRASTRE = "application/x-cosmoflow";
-
-const fila =
-	"flex h-11 w-full items-center gap-3 px-4 text-left text-sm text-tinta-suave hover:bg-elevada hover:text-tinta";
 const miga =
 	"rounded-md px-1.5 py-0.5 text-tinta-tenue hover:bg-elevada hover:text-tinta aria-[current=page]:text-tinta aria-[current=page]:font-medium";
-const resaltada = "bg-indigo-950/40 ring-1 ring-indigo-500";
 
-const arrastrar = (arrastrado: Arrastrado) => (e: DragEvent) => {
-	e.dataTransfer.setData(TIPO_ARRASTRE, JSON.stringify(arrastrado));
-	e.dataTransfer.effectAllowed = "move";
-};
-
-export function FilaNota({
-	nota,
-	search,
-	arrastrable = false,
-	onDuplicar,
-	onFijar,
-	onContextMenu,
-}: {
-	nota: NotaIndiceDto;
-	search: ContextoNotaSearch;
-	arrastrable?: boolean;
-	onDuplicar?: (nota: NotaIndiceDto) => void;
-	onFijar?: (nota: NotaIndiceDto) => void;
-	onContextMenu?: (e: MouseEvent) => void;
-}) {
-	return (
-		<div className="group/nota flex h-11 w-full items-center gap-2 px-4 text-sm text-tinta-suave hover:bg-elevada hover:text-tinta">
-			<Link
-				to="/notas/$id"
-				params={{ id: String(nota.id) }}
-				search={search}
-				draggable={arrastrable}
-				onDragStart={
-					arrastrable ? arrastrar({ tipo: "nota", id: nota.id }) : undefined
-				}
-				onContextMenu={onContextMenu}
-				className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left"
-			>
-				{nota.color ? (
-					<PuntoColor color={nota.color} />
-				) : (
-					<FileText className="h-4 w-4 shrink-0 text-tinta-tenue" />
-				)}
-				{nota.isFijada && (
-					<Pin
-						aria-label="Fijada"
-						className="h-3.5 w-3.5 shrink-0 text-indigo-400"
-					/>
-				)}
-				<span className="truncate">{nota.titulo}</span>
-			</Link>
-			{(onFijar || onDuplicar) && (
-				<div
-					className={cn(
-						"flex shrink-0 items-center gap-0.5 transition-opacity",
-						nota.isFijada
-							? "opacity-100"
-							: "opacity-0 group-focus-within/nota:opacity-100 group-hover/nota:opacity-100 [@media(hover:none)]:opacity-100",
-					)}
-				>
-					{onFijar && (
-						<button
-							type="button"
-							onClick={() => onFijar(nota)}
-							aria-label={nota.isFijada ? "Desfijar nota" : "Fijar nota"}
-							title={nota.isFijada ? "Desfijar" : "Fijar"}
-							className={cn(
-								"rounded p-1 text-tinta-tenue hover:bg-superficie hover:text-tinta",
-								nota.isFijada && "text-indigo-400",
-							)}
-						>
-							<Pin className="h-3.5 w-3.5" />
-						</button>
-					)}
-					{onDuplicar && (
-						<button
-							type="button"
-							onClick={() => onDuplicar(nota)}
-							aria-label="Duplicar nota"
-							title="Duplicar"
-							className="rounded p-1 text-tinta-tenue hover:bg-superficie hover:text-tinta"
-						>
-							<Copy className="h-3.5 w-3.5" />
-						</button>
-					)}
-				</div>
-			)}
-		</div>
-	);
+function resumenContenido(carpetas: number, notas: number): string {
+	const partes: string[] = [];
+	if (carpetas > 0) {
+		partes.push(carpetas === 1 ? "1 carpeta" : `${carpetas} carpetas`);
+	}
+	if (notas > 0) {
+		partes.push(notas === 1 ? "1 nota" : `${notas} notas`);
+	}
+	return partes.join(" · ");
 }
 
 /**
- * Explorador de archivos: migas de la carpeta abierta y su contenido (subcarpetas y
- * notas). Clic en una carpeta entra en ella; clic derecho (o tecla de menú) abre sus
- * acciones; notas y carpetas se arrastran a una carpeta o a una miga.
+ * Explorador de archivos con migas de navegación y vistas intercambiables
+ * (lista o carpetas). Soporta menú contextual y arrastrar/soltar.
  */
 export function ExploradorCarpeta({
+	vista,
 	carpetas,
 	notas,
 	searchNota,
@@ -187,6 +105,11 @@ export function ExploradorCarpeta({
 	const actual = migas.at(-1) ?? null;
 	const orden = usePreferenciasQuery().data?.ordenNotas;
 	const contenido = contenidoDe(actual?.id ?? null, carpetas, notas, orden);
+	const vacia = contenido.carpetas.length + contenido.notas.length === 0;
+	const resumen = resumenContenido(
+		contenido.carpetas.length,
+		contenido.notas.length,
+	);
 
 	const abrirMenuNota = (nota: NotaIndiceDto) => (e: MouseEvent) => {
 		if (!onFijarNota && !onDuplicarNota && !onEliminarNota && !editable) return;
@@ -320,80 +243,105 @@ export function ExploradorCarpeta({
 				}
 			: {};
 
+	const propsVista = {
+		carpetas: contenido.carpetas,
+		notas: contenido.notas,
+		todasCarpetas: carpetas,
+		todasNotas: notas,
+		searchNota,
+		orden,
+		editable,
+		destino,
+		soltable,
+		onSeleccionar,
+		onAbrirMenuCarpeta: abrirMenu,
+		onAbrirMenuNota: abrirMenuNota,
+		onDuplicarNota,
+		onFijarNota,
+	};
+
 	return (
 		<div className="space-y-3">
-			<nav
-				aria-label="Ruta de la carpeta"
-				className="flex flex-wrap items-center gap-0.5 text-sm"
-			>
-				<button
-					type="button"
-					onClick={() => onSeleccionar(undefined)}
-					onContextMenu={abrirMenu(null)}
-					aria-current={actual ? undefined : "page"}
-					{...soltable(null)}
-					className={cn(miga, destino === "raiz" && resaltada)}
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<nav
+					aria-label="Ruta de la carpeta"
+					className="flex flex-wrap items-center gap-0.5 text-sm"
 				>
-					Raíz
-				</button>
-				{migas.map((carpeta) => (
-					<Fragment key={carpeta.id}>
-						<ChevronRight className="h-3.5 w-3.5 text-tinta-tenue" />
-						<button
-							type="button"
-							onClick={() => onSeleccionar(carpeta.id)}
-							onContextMenu={abrirMenu(carpeta)}
-							aria-current={carpeta === actual ? "page" : undefined}
-							{...soltable(carpeta.id)}
-							className={cn(miga, destino === carpeta.id && resaltada)}
-						>
-							{carpeta.nombre}
-						</button>
-					</Fragment>
-				))}
-			</nav>
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: clic derecho en el hueco = menú de la carpeta abierta; con teclado está en su miga */}
-			<div
-				onContextMenu={abrirMenu(actual)}
-				className="min-h-48 divide-y divide-borde overflow-hidden rounded-lg border border-borde bg-superficie"
-			>
-				{contenido.carpetas.map((carpeta) => (
 					<button
-						key={carpeta.id}
 						type="button"
-						draggable={editable}
-						onDragStart={arrastrar({ tipo: "carpeta", id: carpeta.id })}
-						onClick={() => onSeleccionar(carpeta.id)}
-						onContextMenu={abrirMenu(carpeta)}
-						{...soltable(carpeta.id)}
-						className={cn(fila, destino === carpeta.id && resaltada)}
-						style={carpeta.color ? { color: carpeta.color } : undefined}
+						onClick={() => onSeleccionar(undefined)}
+						onContextMenu={abrirMenu(null)}
+						aria-current={actual ? undefined : "page"}
+						{...soltable(null)}
+						className={cn(miga, destino === "raiz" && resaltada)}
 					>
-						<IconoCarpeta
-							icono={carpeta.icono}
-							className={carpeta.color ? "text-current" : undefined}
-						/>
-						<span className="truncate">{carpeta.nombre}</span>
+						Raíz
 					</button>
-				))}
-				{contenido.notas.map((nota) => (
-					<FilaNota
-						key={nota.id}
-						nota={nota}
-						search={searchNota}
-						arrastrable={editable}
-						onDuplicar={onDuplicarNota}
-						onFijar={onFijarNota}
-						onContextMenu={abrirMenuNota(nota)}
-					/>
-				))}
-				{contenido.carpetas.length + contenido.notas.length === 0 && (
-					<p className="p-4 text-sm text-tinta-tenue">
-						Carpeta vacía.
-						{editable && " Clic derecho o mantén pulsado para crear."}
-					</p>
+					{migas.map((carpeta) => (
+						<Fragment key={carpeta.id}>
+							<ChevronRight className="h-3.5 w-3.5 text-tinta-tenue" />
+							<button
+								type="button"
+								onClick={() => onSeleccionar(carpeta.id)}
+								onContextMenu={abrirMenu(carpeta)}
+								aria-current={carpeta === actual ? "page" : undefined}
+								{...soltable(carpeta.id)}
+								className={cn(miga, destino === carpeta.id && resaltada)}
+							>
+								{carpeta.nombre}
+							</button>
+						</Fragment>
+					))}
+				</nav>
+				{resumen && (
+					<span className="text-xs text-tinta-tenue tabular-nums">
+						{resumen}
+					</span>
 				)}
 			</div>
+
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: clic derecho en el hueco = menú de la carpeta abierta; con teclado está en su miga */}
+			<div onContextMenu={abrirMenu(actual)}>
+				{vacia ? (
+					<EmptyState
+						icono={FolderOpen}
+						titulo={actual ? "Carpeta vacía" : "Aún no tienes notas"}
+						descripcion={
+							editable
+								? actual
+									? "Crea una nota o subcarpeta aquí, o arrastra elementos desde otra carpeta."
+									: "Organiza tus ideas creando carpetas y notas en markdown."
+								: "No hay elementos en esta ubicación."
+						}
+						accion={
+							editable ? (
+								<div className="flex flex-wrap items-center justify-center gap-2">
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => onNueva(actual?.id ?? null)}
+									>
+										<FolderPlus className="h-4 w-4" />
+										Crear carpeta
+									</Button>
+									<Button
+										size="sm"
+										onClick={() => onNuevaNota(actual?.id ?? null)}
+									>
+										<FilePlus className="h-4 w-4" />
+										Nueva nota
+									</Button>
+								</div>
+							) : undefined
+						}
+					/>
+				) : vista === "lista" ? (
+					<VistaListaNotas {...propsVista} />
+				) : (
+					<VistaCarpetasNotas {...propsVista} />
+				)}
+			</div>
+
 			<MenuContextual menu={menu} onCerrar={cerrarMenu} />
 		</div>
 	);
