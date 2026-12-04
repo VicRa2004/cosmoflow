@@ -179,12 +179,16 @@ class InsigniaPill extends StatelessWidget {
             Icon(icono, size: 12, color: tono),
             const SizedBox(width: 4),
           ],
-          Text(
-            texto,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: tono,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
+          Flexible(
+            child: Text(
+              texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: tono,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+              ),
             ),
           ),
         ],

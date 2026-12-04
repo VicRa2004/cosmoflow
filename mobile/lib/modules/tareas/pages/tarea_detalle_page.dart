@@ -21,6 +21,7 @@ import '../api/comentarios_api.dart';
 import '../models/tarea_model.dart';
 import '../widgets/actividad_tarea_section.dart';
 import '../widgets/adjuntos_tarea_section.dart';
+import '../widgets/boton_accion_tarea.dart';
 import '../widgets/checklist_subtareas.dart';
 import '../widgets/comentarios_tarea_section.dart';
 import '../widgets/tarea_detalle_resumen.dart';
@@ -201,6 +202,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
         isFijada: tarea.isFijada,
         tagIds: tarea.tagIds,
         responsableIds: tarea.responsableIds,
+        revisorIds: tarea.revisorIds,
         subtareas: nuevas,
         organizacionId: tarea.organizacionId,
         equipoId: tarea.equipoId,
@@ -424,22 +426,16 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
         if (puedeMarcar)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-            child: FilledButton.icon(
-              style: completada
-                  ? FilledButton.styleFrom(
-                      backgroundColor: colores.superficie,
-                      foregroundColor: colores.tinta,
-                      side: BorderSide(color: colores.borde),
-                    )
-                  : null,
-              onPressed: () => _tras(
+            child: BotonAccionTarea(
+              tarea: tarea,
+              yoId: store.usuario?.id,
+              puedeActualizar: puedeActualizar,
+              onAlternarCompletada: () => _tras(
                 _accionesConContexto.alternarCompletada(context, tarea),
               ),
-              icon: Icon(
-                completada ? LucideIcons.rotateCcw : LucideIcons.check,
-                size: 18,
+              onCambiarEstado: (estado) => _tras(
+                _accionesConContexto.cambiarEstado(context, tarea, estado),
               ),
-              label: Text(completada ? 'Reabrir' : 'Marcar como completada'),
             ),
           ),
         if (tarea.bloqueada)

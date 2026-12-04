@@ -1,17 +1,15 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
 import '../models/tarea_model.dart';
-import 'check_animado_tarea.dart';
 
-/// Fila de lista de tarea: casilla circular animada (48 dp), título Inter con
-/// tachado suave, pills de metadatos, acción de fijar y colapso opcional al salir.
-class TareaFila extends StatefulWidget {
+/// Fila de lista de tarea: deslizar hacia la derecha completa, entrega o reabre
+/// de forma uniforme; con título Inter, pills de metadatos, fijado y revisión.
+class TareaFila extends StatelessWidget {
   const TareaFila({
     super.key,
     required this.tarea,
@@ -19,6 +17,9 @@ class TareaFila extends StatefulWidget {
     this.onLongPress,
     this.onAlternarCompletada,
     this.onAlternarFijada,
+    this.onAprobar,
+    this.onDevolver,
+    this.yoId,
     this.mostrarEstado = true,
     this.puedeActualizar = true,
     this.modoSeleccion = false,
@@ -32,106 +33,45 @@ class TareaFila extends StatefulWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onAlternarCompletada;
   final VoidCallback? onAlternarFijada;
+  final VoidCallback? onAprobar;
+  final VoidCallback? onDevolver;
+  final int? yoId;
   final bool mostrarEstado;
   final bool puedeActualizar;
   final bool modoSeleccion;
   final bool seleccionada;
 
-  /// Si es `true` (p. ej. en Pendientes), al completar muestra el check + tachado
-  /// en gris, espera un instante y colapsa la fila suavemente antes de notificar.
+  /// Si es `true` (p. ej. en Pendientes), deslizar retira la fila suavemente.
   final bool animarSalida;
   final UbicacionTarea? ubicacion;
-
-  @override
-  State<TareaFila> createState() => _TareaFilaState();
-}
-
-class _TareaFilaState extends State<TareaFila>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _salidaCtrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-    value: 1.0,
-  );
-  late final Animation<double> _salidaCurva = CurvedAnimation(
-    parent: _salidaCtrl,
-    curve: Curves.easeInOutCubic,
-  );
-
-  bool _completandoLocal = false;
-  Timer? _pausaSalida;
-
-  @override
-  void didUpdateWidget(covariant TareaFila oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.tarea.id != widget.tarea.id ||
-        oldWidget.tarea.estado != widget.tarea.estado) {
-      _pausaSalida?.cancel();
-      _completandoLocal = false;
-      _salidaCtrl.value = 1.0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _pausaSalida?.cancel();
-    _salidaCtrl.dispose();
-    super.dispose();
-  }
-
-  void _alPulsarCompletar() {
-    final callback = widget.onAlternarCompletada;
-    if (callback == null) return;
-
-    final yaCompletada = widget.tarea.estado == EstadoTarea.completada;
-    final sinAnimaciones = MediaQuery.disableAnimationsOf(context);
-
-    // Al reabrir, sin animación de salida, o si el sistema desactiva animaciones:
-    if (yaCompletada || !widget.animarSalida || sinAnimaciones) {
-      if (!yaCompletada && !sinAnimaciones) {
-        setState(() => _completandoLocal = true);
-      }
-      callback();
-      return;
-    }
-
-    // Secuencia en vistas donde la tarea sale (Pendientes / filtro abiertas):
-    // 1) Check esmeralda + tachado y atenuado gris inmediato
-    // 2) Breve pausa para percibir el logro (~520 ms)
-    // 3) Colapso suave en altura y opacidad (260 ms) → dispara callback
-    if (_completandoLocal) return;
-    setState(() => _completandoLocal = true);
-
-    _pausaSalida = Timer(const Duration(milliseconds: 520), () async {
-      if (!mounted) return;
-      await _salidaCtrl.reverse();
-      if (mounted) callback();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     final colores = context.colores;
     final textTheme = Theme.of(context).textTheme;
-    final tarea = widget.tarea;
-    final completada =
-        tarea.estado == EstadoTarea.completada || _completandoLocal;
+    final esEntrega = tarea.debeEntregarsePara(yoId);
+    final enRevision = tarea.estado == EstadoTarea.enRevision;
+    final completada = tarea.estado == EstadoTarea.completada;
     final puedeMarcar =
-        widget.puedeActualizar &&
+        puedeActualizar &&
         tarea.estado != EstadoTarea.cancelada &&
-        widget.onAlternarCompletada != null;
-    final puedeFijar =
-        widget.puedeActualizar && widget.onAlternarFijada != null;
+        !enRevision &&
+        onAlternarCompletada != null;
+    final puedeFijar = puedeActualizar && onAlternarFijada != null;
+    final puedeRevisar =
+        enRevision &&
+        puedeActualizar &&
+        (onDevolver != null || onAprobar != null);
+    final esDeslizable = !modoSeleccion && puedeMarcar;
+    final mostrarSlotIzquierdo = modoSeleccion || !puedeMarcar;
 
-    final colorFondo = widget.seleccionada
+    final colorFondo = seleccionada
         ? colores.indigoSuave.withValues(alpha: 0.6)
-        : _completandoLocal
-        ? colores.elevada.withValues(alpha: 0.8)
         : Colors.transparent;
 
     final fila = InkWell(
-      onTap: _completandoLocal ? null : widget.onTap,
-      onLongPress: _completandoLocal ? null : widget.onLongPress,
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 240),
         curve: Curves.easeOut,
@@ -140,104 +80,141 @@ class _TareaFilaState extends State<TareaFila>
           constraints: const BoxConstraints(minHeight: 62),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              6,
+              mostrarSlotIzquierdo ? 6 : 16,
               10,
-              (!widget.modoSeleccion && puedeFijar) ? 6 : 16,
+              (!modoSeleccion && puedeFijar) ? 6 : 16,
               10,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                SizedBox.square(
-                  dimension: 48,
-                  child: widget.modoSeleccion
-                      ? Checkbox(
-                          value: widget.seleccionada,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
+                if (mostrarSlotIzquierdo) ...<Widget>[
+                  SizedBox.square(
+                    dimension: 48,
+                    child: modoSeleccion
+                        ? Checkbox(
+                            value: seleccionada,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            onChanged: (_) => onTap(),
+                          )
+                        : Icon(
+                            enRevision
+                                ? LucideIcons.hourglass
+                                : tarea.estado == EstadoTarea.cancelada
+                                ? LucideIcons.ban
+                                : completada
+                                ? LucideIcons.circleCheck
+                                : LucideIcons.circle,
+                            size: 20,
+                            color: enRevision
+                                ? colores.amberAviso
+                                : completada
+                                ? colores.emeraldExito
+                                : colores.tintaTenue,
                           ),
-                          onChanged: (_) => widget.onTap(),
-                        )
-                      : puedeMarcar
-                      ? CheckAnimadoTarea(
-                          completada: completada,
-                          onTap: _alPulsarCompletar,
-                        )
-                      : Icon(
-                          tarea.estado == EstadoTarea.cancelada
-                              ? LucideIcons.ban
-                              : LucideIcons.circle,
-                          size: 20,
-                          color: colores.tintaTenue,
-                        ),
-                ),
-                const SizedBox(width: 2),
+                  ),
+                  const SizedBox(width: 2),
+                ],
                 Expanded(
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 240),
-                    opacity: _completandoLocal ? 0.52 : 1.0,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 220),
-                                style: textTheme.bodyLarge!.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                  decoration: completada
-                                      ? TextDecoration.lineThrough
-                                      : TextDecoration.none,
-                                  decorationColor: colores.tintaTenue,
-                                  color: completada
-                                      ? colores.tintaTenue
-                                      : colores.tinta,
-                                ),
-                                child: Text(
-                                  tarea.titulo,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 220),
+                              style: textTheme.bodyLarge!.copyWith(
+                                fontWeight: FontWeight.w500,
+                                decoration: completada
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                                decorationColor: colores.tintaTenue,
+                                color: completada
+                                    ? colores.tintaTenue
+                                    : colores.tinta,
+                              ),
+                              child: Text(
+                                tarea.titulo,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (tarea.bloqueada) ...<Widget>[
-                              const SizedBox(width: 6),
-                              Icon(
-                                LucideIcons.lock,
-                                size: 14,
-                                color: colores.amberAviso,
-                                semanticLabel: 'Bloqueada',
+                          ),
+                          if (tarea.bloqueada) ...<Widget>[
+                            const SizedBox(width: 6),
+                            Icon(
+                              LucideIcons.lock,
+                              size: 14,
+                              color: colores.amberAviso,
+                              semanticLabel: 'Bloqueada',
+                            ),
+                          ],
+                          if (tarea.recurrencia != null) ...<Widget>[
+                            const SizedBox(width: 6),
+                            Icon(
+                              LucideIcons.repeat,
+                              size: 14,
+                              color: colores.indigoMarca,
+                              semanticLabel:
+                                  'Se repite: ${tarea.recurrencia!.etiqueta}',
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      _Metadatos(
+                        tarea: tarea,
+                        mostrarEstado: mostrarEstado,
+                        ubicacion: ubicacion,
+                      ),
+                      if (puedeRevisar && !modoSeleccion) ...<Widget>[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            if (onDevolver != null)
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 36),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                ),
+                                onPressed: onDevolver,
+                                icon: const Icon(LucideIcons.undo2, size: 15),
+                                label: const Text('Devolver'),
                               ),
-                            ],
-                            if (tarea.recurrencia != null) ...<Widget>[
-                              const SizedBox(width: 6),
-                              Icon(
-                                LucideIcons.repeat,
-                                size: 14,
-                                color: colores.indigoMarca,
-                                semanticLabel:
-                                    'Se repite: ${tarea.recurrencia!.etiqueta}',
+                            if (onAprobar != null)
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 36),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                ),
+                                onPressed: onAprobar,
+                                icon: const Icon(
+                                  LucideIcons.circleCheck,
+                                  size: 15,
+                                ),
+                                label: const Text('Aprobar'),
                               ),
-                            ],
                           ],
                         ),
-                        const SizedBox(height: 5),
-                        _Metadatos(
-                          tarea: tarea,
-                          mostrarEstado: widget.mostrarEstado,
-                          ubicacion: widget.ubicacion,
-                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
-                if (!widget.modoSeleccion && puedeFijar)
+                if (!modoSeleccion && puedeFijar)
                   IconButton(
                     tooltip: tarea.isFijada ? 'Desfijar tarea' : 'Fijar tarea',
-                    onPressed: _completandoLocal
-                        ? null
-                        : widget.onAlternarFijada,
+                    onPressed: onAlternarFijada,
                     icon: Icon(
                       LucideIcons.pin,
                       size: 17,
@@ -246,7 +223,7 @@ class _TareaFilaState extends State<TareaFila>
                           : colores.tintaTenue.withValues(alpha: 0.65),
                     ),
                   )
-                else if (!widget.modoSeleccion && tarea.isFijada)
+                else if (!modoSeleccion && tarea.isFijada)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: Icon(
@@ -263,12 +240,62 @@ class _TareaFilaState extends State<TareaFila>
       ),
     );
 
-    if (!widget.animarSalida) return fila;
+    if (!esDeslizable) return fila;
 
-    return SizeTransition(
-      sizeFactor: _salidaCurva,
-      alignment: Alignment.topCenter,
-      child: FadeTransition(opacity: _salidaCurva, child: fila),
+    final bloqueada = tarea.bloqueada && !completada;
+    final (fondoSwipe, tintaSwipe, iconoSwipe, textoSwipe) = completada
+        ? (colores.elevada, colores.tinta, LucideIcons.rotateCcw, 'Reabrir')
+        : esEntrega
+        ? (
+            colores.indigoMarca,
+            colores.sobreAcento,
+            LucideIcons.send,
+            'Entregar',
+          )
+        : (
+            colores.emeraldExito,
+            colores.sobreAcento,
+            LucideIcons.check,
+            'Completar',
+          );
+
+    return Dismissible(
+      key: ValueKey<String>('accion-tarea-${tarea.id}'),
+      direction: bloqueada
+          ? DismissDirection.none
+          : DismissDirection.startToEnd,
+      dismissThresholds: const <DismissDirection, double>{
+        DismissDirection.startToEnd: 0.35,
+      },
+      background: Container(
+        color: fondoSwipe,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(iconoSwipe, size: 18, color: tintaSwipe),
+            const SizedBox(width: 8),
+            Text(
+              textoSwipe,
+              style: textTheme.labelLarge?.copyWith(
+                color: tintaSwipe,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+      confirmDismiss: (_) async {
+        HapticFeedback.selectionClick();
+        if (!animarSalida) {
+          onAlternarCompletada?.call();
+          return false;
+        }
+        return true;
+      },
+      onDismissed: (_) => onAlternarCompletada?.call(),
+      child: fila,
     );
   }
 }
