@@ -20,15 +20,40 @@ class TareasApi {
   final RecordatoriosService? recordatorios;
 
   /// Obtiene las tareas pendientes ordenadas por vencimiento (`GET /api/tareas/pendientes`).
+  /// Con `sinRevision = true`, excluye las «En revisión» (como la pestaña «Por hacer» web).
   Future<PaginaTareas> obtenerPendientes({
     int pagina = 1,
     int limite = 25,
+    bool sinRevision = false,
   }) async {
+    final query = <String, dynamic>{
+      'pagina': pagina,
+      'limite': limite,
+      if (sinRevision) 'sinRevision': true,
+    };
     final response = await apiClient.dio.get<Map<String, dynamic>>(
       '/tareas/pendientes',
-      queryParameters: <String, dynamic>{'pagina': pagina, 'limite': limite},
+      queryParameters: query,
     );
     return PaginaTareas.fromJson(response.data ?? const <String, dynamic>{});
+  }
+
+  /// Obtiene las tareas «En revisión» que le toca aprobar o devolver al usuario.
+  Future<PaginaTareas> obtenerPorRevisar({int pagina = 1, int limite = 20}) {
+    return obtenerTodos(pagina: pagina, limite: limite, porRevisar: true);
+  }
+
+  /// Obtiene las tareas asignadas al usuario que ya envió a revisión.
+  Future<PaginaTareas> obtenerEsperandoRevision({
+    int pagina = 1,
+    int limite = 20,
+  }) {
+    return obtenerTodos(
+      pagina: pagina,
+      limite: limite,
+      asignadas: true,
+      estado: EstadoTarea.enRevision,
+    );
   }
 
   /// Obtiene el listado de tareas con filtros (`GET /api/tareas`).
@@ -38,6 +63,7 @@ class TareasApi {
     String? busqueda,
     EstadoTarea? estado,
     bool asignadas = false,
+    bool porRevisar = false,
     bool? fijada,
     int? tagId,
     int? organizacionId,
@@ -53,6 +79,9 @@ class TareasApi {
     }
     if (asignadas) {
       query['asignadas'] = true;
+    }
+    if (porRevisar) {
+      query['porRevisar'] = true;
     }
     if (fijada == true) {
       query['fijada'] = 'true';

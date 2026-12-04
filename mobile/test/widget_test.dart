@@ -87,7 +87,7 @@ void main() {
     expect(tag.nombre, equals('Mobile'));
   });
 
-  testWidgets('TareaFila marca la tarea como completada desde la casilla', (
+  testWidgets('TareaFila marca la tarea como completada al deslizar', (
     WidgetTester tester,
   ) async {
     var alternado = false;
@@ -112,8 +112,9 @@ void main() {
       ),
     );
 
-    expect(find.bySemanticsLabel('Completar'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Completar'));
+    expect(find.byType(Dismissible), findsOneWidget);
+    await tester.drag(find.byType(TareaFila), const Offset(450, 0));
+    await tester.pumpAndSettle();
     expect(alternado, isTrue);
   });
 

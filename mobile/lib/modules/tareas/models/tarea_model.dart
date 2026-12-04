@@ -97,6 +97,7 @@ class TareaDto {
     this.isFijada = false,
     this.tagIds = const <int>[],
     this.responsableIds = const <int>[],
+    this.revisorIds = const <int>[],
     this.subtareas = const <SubtareaDto>[],
     this.organizacionId,
     this.equipoId,
@@ -117,6 +118,7 @@ class TareaDto {
   final bool isFijada;
   final List<int> tagIds;
   final List<int> responsableIds;
+  final List<int> revisorIds;
   final List<SubtareaDto> subtareas;
   final int? organizacionId;
   final int? equipoId;
@@ -126,6 +128,21 @@ class TareaDto {
   final RecurrenciaTarea? recurrencia;
 
   bool get isCompartida => organizacionId != null;
+
+  /// Solo las tareas de equipo o proyecto pasan por «En revisión» (igual que el backend/web).
+  bool get tieneRevision => equipoId != null || proyectoId != null;
+
+  /// Indica si `usuarioId` figura entre los revisores de esta tarea.
+  bool esRevisor(int? usuarioId) =>
+      usuarioId != null && revisorIds.contains(usuarioId);
+
+  /// En equipo/proyecto, completar sin ser revisor envía la tarea a revisión («Entregar»).
+  bool debeEntregarsePara(int? usuarioId) =>
+      estado != EstadoTarea.completada &&
+      estado != EstadoTarea.enRevision &&
+      estado != EstadoTarea.cancelada &&
+      tieneRevision &&
+      !esRevisor(usuarioId);
 
   factory TareaDto.fromJson(Map<String, dynamic> json) {
     List<int> parsearListaIds(dynamic valor) {
@@ -155,6 +172,7 @@ class TareaDto {
       isFijada: json['isFijada'] as bool? ?? false,
       tagIds: parsearListaIds(json['tagIds']),
       responsableIds: parsearListaIds(json['responsableIds']),
+      revisorIds: parsearListaIds(json['revisorIds']),
       subtareas: listaSubtareas,
       organizacionId: (json['organizacionId'] as num?)?.toInt(),
       equipoId: (json['equipoId'] as num?)?.toInt(),

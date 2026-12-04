@@ -324,6 +324,7 @@ class _TareasPageState extends State<TareasPage> {
     Widget fila(TareaDto tarea) => TareaFila(
       key: ValueKey<int>(tarea.id),
       tarea: tarea,
+      yoId: widget.sesionStore.usuario?.id,
       ubicacion: widget.organizacionId == null ? _ubicaciones[tarea.id] : null,
       puedeActualizar: puedeActualizar,
       modoSeleccion: _enModoSeleccion,
@@ -356,7 +357,7 @@ class _TareasPageState extends State<TareasPage> {
           titulo: fijadas.isNotEmpty ? 'Fijadas' : null,
           contador: fijadas.isNotEmpty ? fijadas.length : null,
           colorTitulo: fijadas.isNotEmpty ? context.colores.indigoMarca : null,
-          divisorIndent: 56,
+          divisorIndent: 16,
           children: <Widget>[for (final t in _tareas) fila(t)],
         ),
       ];
@@ -367,14 +368,14 @@ class _TareasPageState extends State<TareasPage> {
         titulo: 'Fijadas',
         contador: fijadas.length,
         colorTitulo: context.colores.indigoMarca,
-        divisorIndent: 56,
+        divisorIndent: 16,
         children: <Widget>[for (final t in fijadas) fila(t)],
       ),
       const SizedBox(height: 18),
       TarjetaSeccion(
         titulo: 'Tareas',
         contador: resto.length,
-        divisorIndent: 56,
+        divisorIndent: 16,
         children: <Widget>[for (final t in resto) fila(t)],
       ),
     ];
