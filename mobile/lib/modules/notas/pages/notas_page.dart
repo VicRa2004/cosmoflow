@@ -3,28 +3,33 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/offline/aviso_pendientes.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
+import '../../../core/theme/tema_app.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/confirmar.dart';
 import '../../../core/widgets/estados.dart';
+import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../tags/api/tags_api.dart';
 import '../../tags/models/tag_model.dart';
 import '../api/notas_api.dart';
 import '../models/carpeta_model.dart';
 import '../models/nota_model.dart';
+import '../widgets/arrastre_notas.dart';
 import '../widgets/carpeta_fila.dart';
 import '../widgets/carpeta_form_sheet.dart';
 import '../widgets/mover_a_carpeta_sheet.dart';
 import '../widgets/nota_fila.dart';
+import '../widgets/vista_carpetas_notas.dart';
 import 'nota_editor_page.dart';
 
-/// Vista `/notas` estilo árbol desplegable de Obsidian iOS: al pulsar una carpeta
-/// se expanden sus subcarpetas y notas justo debajo con sangría limpia, búsqueda
-/// en tiempo real y ordenación sincronizada.
+/// Vista `/notas` con dos estilos, como la web: «Carpetas» (cuadrícula, se entra
+/// en cada carpeta con migas) y «Lista» (árbol desplegable de Obsidian iOS).
+/// Notas y carpetas se mueven manteniéndolas pulsadas y soltándolas en otra.
 class NotasPage extends StatefulWidget {
   const NotasPage({
     super.key,
@@ -61,6 +66,10 @@ class _NotasPageState extends State<NotasPage> {
   OrdenNotas _orden = OrdenNotas.creada;
   bool _isCargando = false;
   String? _mensajeError;
+  static const _claveVista = 'notas:vista';
+  bool _enCuadricula = true;
+  int? _carpetaAbierta;
+  bool _arrastrando = false;
 
   bool get _enModoFiltro => _busqueda.text.trim().isNotEmpty || _tagId != null;
 
@@ -79,6 +88,7 @@ class _NotasPageState extends State<NotasPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_cargarVista());
     if (widget.cargarAlIniciar) {
       unawaited(_cargarOrden());
       _cargar();
@@ -97,6 +107,24 @@ class _NotasPageState extends State<NotasPage> {
     if (mounted && orden != _orden) {
       setState(() => _orden = orden);
     }
+  }
+
+  Future<void> _cargarVista() async {
+    final vista = (await SharedPreferences.getInstance()).getString(
+      _claveVista,
+    );
+    if (mounted && vista != null) {
+      setState(() => _enCuadricula = vista != 'lista');
+    }
+  }
+
+  void _alternarVista() {
+    setState(() => _enCuadricula = !_enCuadricula);
+    unawaited(
+      SharedPreferences.getInstance().then(
+        (p) => p.setString(_claveVista, _enCuadricula ? 'carpetas' : 'lista'),
+      ),
+    );
   }
 
   void _cambiarOrden(OrdenNotas nuevo) {
@@ -120,6 +148,9 @@ class _NotasPageState extends State<NotasPage> {
           _notas = (r[0] as PaginaNotas).datos;
           _tags = (r[1] as PaginaTags).datos;
           _carpetas = r[2] as List<CarpetaDto>;
+          if (!_carpetas.any((c) => c.id == _carpetaAbierta)) {
+            _carpetaAbierta = null;
+          }
         });
       }
     } catch (_) {
@@ -190,6 +221,9 @@ class _NotasPageState extends State<NotasPage> {
     }
   }
 
+  Future<void> _crearCarpetaAqui() =>
+      _crearCarpeta(padreId: _enCuadricula ? _carpetaAbierta : null);
+
   Future<void> _manejarAccionCarpeta(
     CarpetaDto carpeta,
     AccionCarpeta accion,
@@ -222,22 +256,9 @@ class _NotasPageState extends State<NotasPage> {
           carpetaActualId: carpeta.padreId,
           excluirIds: descendientesDeCarpeta(carpeta.id, _carpetas),
         );
-        if (destino == null ||
-            !mounted ||
-            destino.carpetaId == carpeta.padreId) {
-          return;
+        if (destino != null && mounted) {
+          await _moverCarpeta(carpeta, destino.carpetaId);
         }
-        final ok = await ejecutarConAviso(
-          context,
-          () => widget.notasApi.actualizarCarpeta(
-            carpeta.id,
-            padreId: destino.carpetaId,
-            actualizarPadre: true,
-          ),
-          error: 'No se pudo mover la carpeta.',
-          exito: 'Carpeta movida.',
-        );
-        if (ok) await _cargar();
       case AccionCarpeta.eliminar:
         final okConfirm = await confirmar(
           context,
@@ -274,18 +295,9 @@ class _NotasPageState extends State<NotasPage> {
           carpetas: _carpetas,
           carpetaActualId: nota.carpetaId,
         );
-        if (destino == null ||
-            !mounted ||
-            destino.carpetaId == nota.carpetaId) {
-          return;
+        if (destino != null && mounted) {
+          await _moverNota(nota, destino.carpetaId);
         }
-        final ok = await ejecutarConAviso(
-          context,
-          () => widget.notasApi.moverNota(nota.id, destino.carpetaId),
-          error: 'No se pudo mover la nota.',
-          exito: 'Nota movida.',
-        );
-        if (ok) await _cargar();
       case AccionNota.duplicar:
         final ok = await ejecutarConAviso(
           context,
@@ -310,6 +322,96 @@ class _NotasPageState extends State<NotasPage> {
         );
         if (ok) await _cargar();
     }
+  }
+
+  Future<void> _moverCarpeta(CarpetaDto carpeta, int? destino) async {
+    if (destino == carpeta.padreId) return;
+    final ok = await ejecutarConAviso(
+      context,
+      () => widget.notasApi.actualizarCarpeta(
+        carpeta.id,
+        padreId: destino,
+        actualizarPadre: true,
+      ),
+      error: 'No se pudo mover la carpeta.',
+      exito: 'Carpeta movida.',
+    );
+    if (ok) await _cargar();
+  }
+
+  Future<void> _moverNota(NotaDto nota, int? destino) async {
+    if (destino == nota.carpetaId) return;
+    final ok = await ejecutarConAviso(
+      context,
+      () => widget.notasApi.moverNota(nota.id, destino),
+      error: 'No se pudo mover la nota.',
+      exito: 'Nota movida.',
+    );
+    if (ok) await _cargar();
+  }
+
+  bool _aceptaSoltar(ElementoArrastrado e, int? destino) {
+    if (!e.esCarpeta) {
+      return _notas.any((n) => n.id == e.id && n.carpetaId != destino);
+    }
+    final carpeta = _carpetas.where((c) => c.id == e.id).firstOrNull;
+    return carpeta != null &&
+        carpeta.padreId != destino &&
+        (destino == null ||
+            !descendientesDeCarpeta(e.id, _carpetas).contains(destino));
+  }
+
+  void _soltar(ElementoArrastrado e, int? destino) {
+    if (e.esCarpeta) {
+      final carpeta = _carpetas.firstWhere((c) => c.id == e.id);
+      unawaited(_moverCarpeta(carpeta, destino));
+    } else {
+      final nota = _notas.firstWhere((n) => n.id == e.id);
+      unawaited(_moverNota(nota, destino));
+    }
+  }
+
+  bool get _puedeMover => widget.sesionStore.puede('notas:actualizar');
+
+  Widget _arrastrable(ElementoArrastrado e, Widget child) => _puedeMover
+      ? Arrastrable(
+          elemento: e,
+          onInicio: () => setState(() => _arrastrando = true),
+          onFin: () => setState(() => _arrastrando = false),
+          child: child,
+        )
+      : child;
+
+  /// Carpeta (o raíz) que acepta soltar y, si es una carpeta, se puede arrastrar.
+  Widget _envolverCarpeta(int? id, Widget child, {double radio = 0}) {
+    if (!_puedeMover) return child;
+    final destino = SoltarEnCarpeta(
+      carpetaId: id,
+      acepta: _aceptaSoltar,
+      onSoltar: _soltar,
+      radio: radio,
+      child: child,
+    );
+    if (id == null) return destino;
+    final nombre = _carpetas.firstWhere((c) => c.id == id).nombre;
+    return _arrastrable((esCarpeta: true, id: id, nombre: nombre), destino);
+  }
+
+  Widget _filaNota(NotaDto nota, {int nivel = 0}) {
+    final store = widget.sesionStore;
+    return _arrastrable(
+      (esCarpeta: false, id: nota.id, nombre: nota.titulo),
+      NotaFila(
+        nota: nota,
+        tags: _tags,
+        nivelIndentacion: nivel,
+        onTap: () => _abrirDetalle(nota),
+        puedeEditar: store.puede('notas:actualizar'),
+        puedeCrear: store.puede('notas:crear'),
+        puedeEliminar: store.puede('notas:eliminar'),
+        onAccion: (a) => _manejarAccionNota(nota, a),
+      ),
+    );
   }
 
   int _contarElementosCarpeta(int carpetaId) {
@@ -382,25 +484,17 @@ class _NotasPageState extends State<NotasPage> {
   }
 
   Widget _filtroTags() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(
-        spacing: 8,
-        children: <Widget>[
-          ChoiceChip(
-            label: const Text('Todos'),
-            selected: _tagId == null,
-            onSelected: (_) => setState(() => _tagId = null),
-          ),
-          for (final tag in _tags)
-            ChoiceChip(
-              label: Text('#${tag.nombre}'),
-              selected: _tagId == tag.id,
-              onSelected: (sel) => setState(() => _tagId = sel ? tag.id : null),
-            ),
-        ],
-      ),
+    return BarraFiltros(
+      children: <Widget>[
+        FiltroDesplegable<int>(
+          titulo: 'Tag',
+          textoTodos: 'Todos los tags',
+          icono: LucideIcons.tag,
+          opciones: {for (final t in _tags) t.id: '#${t.nombre}'},
+          valor: _tagId,
+          onChanged: (id) => setState(() => _tagId = id),
+        ),
+      ],
     );
   }
 
@@ -422,16 +516,19 @@ class _NotasPageState extends State<NotasPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        CarpetaFila(
-          carpeta: carpeta,
-          expandida: expandida,
-          nivelIndentacion: nivel,
-          cantidadElementos: _contarElementosCarpeta(carpeta.id),
-          onTap: () => _alternarCarpeta(carpeta.id),
-          puedeCrear: store.puede('notas:crear'),
-          puedeEditar: store.puede('notas:actualizar'),
-          puedeEliminar: store.puede('notas:eliminar'),
-          onAccion: (a) => _manejarAccionCarpeta(carpeta, a),
+        _envolverCarpeta(
+          carpeta.id,
+          CarpetaFila(
+            carpeta: carpeta,
+            expandida: expandida,
+            nivelIndentacion: nivel,
+            cantidadElementos: _contarElementosCarpeta(carpeta.id),
+            onTap: () => _alternarCarpeta(carpeta.id),
+            puedeCrear: store.puede('notas:crear'),
+            puedeEditar: store.puede('notas:actualizar'),
+            puedeEliminar: store.puede('notas:eliminar'),
+            onAccion: (a) => _manejarAccionCarpeta(carpeta, a),
+          ),
         ),
         AnimatedSize(
           duration: const Duration(milliseconds: 220),
@@ -475,16 +572,7 @@ class _NotasPageState extends State<NotasPage> {
                           indent: sangriaDivisor,
                           color: colores.borde,
                         ),
-                        NotaFila(
-                          nota: nota,
-                          tags: _tags,
-                          nivelIndentacion: nivel + 1,
-                          onTap: () => _abrirDetalle(nota),
-                          puedeEditar: store.puede('notas:actualizar'),
-                          puedeCrear: store.puede('notas:crear'),
-                          puedeEliminar: store.puede('notas:eliminar'),
-                          onAccion: (a) => _manejarAccionNota(nota, a),
-                        ),
+                        _filaNota(nota, nivel: nivel + 1),
                       ],
                     ],
                   ],
@@ -495,8 +583,81 @@ class _NotasPageState extends State<NotasPage> {
     );
   }
 
-  List<Widget> _construirArbolObsidian() {
+  /// Vista Carpetas: migas, subcarpetas en cuadrícula y notas de la carpeta abierta.
+  List<Widget> _construirVistaCarpetas() {
     final store = widget.sesionStore;
+    final abierta = _carpetaAbierta;
+    final subcarpetas = ordenarCarpetas(
+      _carpetas.where((c) => c.padreId == abierta).toList(),
+      _orden,
+    );
+    final notas = ordenarNotas(
+      _notas.where((n) => n.carpetaId == abierta).toList(),
+      _orden,
+    );
+    final tieneMenu =
+        store.puede('notas:crear') ||
+        store.puede('notas:actualizar') ||
+        store.puede('notas:eliminar');
+    return <Widget>[
+      if (abierta != null)
+        MigasCarpeta(
+          ruta: rutaDeCarpeta(abierta, _carpetas),
+          onIr: (id) => setState(() => _carpetaAbierta = id),
+          envolver: (id, child) => _puedeMover
+              ? SoltarEnCarpeta(
+                  carpetaId: id,
+                  acepta: _aceptaSoltar,
+                  onSoltar: _soltar,
+                  radio: TemaApp.radioPequeno,
+                  child: child,
+                )
+              : child,
+        ),
+      if (subcarpetas.isEmpty && notas.isEmpty)
+        EstadoVacio(
+          icono: abierta == null
+              ? LucideIcons.fileText
+              : LucideIcons.folderOpen,
+          titulo: abierta == null ? 'Sin notas' : 'Carpeta vacía',
+          mensaje: abierta == null
+              ? 'Crea una nota o carpeta para organizar tus apuntes.'
+              : 'Crea una nota aquí o arrastra notas a esta carpeta.',
+        ),
+      if (subcarpetas.isNotEmpty) ...<Widget>[
+        CuadriculaCarpetas(
+          carpetas: subcarpetas,
+          contar: _contarElementosCarpeta,
+          onAbrir: (c) => setState(() => _carpetaAbierta = c.id),
+          envolver: (id, child) =>
+              _envolverCarpeta(id, child, radio: TemaApp.radioControl),
+          menu: tieneMenu
+              ? (c) => MenuCarpeta(
+                  onAccion: (a) => _manejarAccionCarpeta(c, a),
+                  puedeCrear: store.puede('notas:crear'),
+                  puedeEditar: store.puede('notas:actualizar'),
+                  puedeEliminar: store.puede('notas:eliminar'),
+                )
+              : null,
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (notas.isNotEmpty)
+        TarjetaSeccion(
+          titulo: 'Notas',
+          contador: notas.length,
+          children: <Widget>[
+            for (final nota in <NotaDto>[
+              ...notas.where((n) => n.isFijada),
+              ...notas.where((n) => !n.isFijada),
+            ])
+              _filaNota(nota),
+          ],
+        ),
+    ];
+  }
+
+  List<Widget> _construirArbolObsidian() {
     final colores = context.colores;
     final carpetasRaiz = ordenarCarpetas(
       _carpetas.where((c) => c.padreId == null).toList(),
@@ -530,18 +691,7 @@ class _NotasPageState extends State<NotasPage> {
           contador: fijadasRaiz.length,
           colorTitulo: colores.amberAviso,
           divisorIndent: 16,
-          children: <Widget>[
-            for (final nota in fijadasRaiz)
-              NotaFila(
-                nota: nota,
-                tags: _tags,
-                onTap: () => _abrirDetalle(nota),
-                puedeEditar: store.puede('notas:actualizar'),
-                puedeCrear: store.puede('notas:crear'),
-                puedeEliminar: store.puede('notas:eliminar'),
-                onAccion: (a) => _manejarAccionNota(nota, a),
-              ),
-          ],
+          children: <Widget>[for (final nota in fijadasRaiz) _filaNota(nota)],
         ),
         const SizedBox(height: 16),
       ],
@@ -560,18 +710,7 @@ class _NotasPageState extends State<NotasPage> {
           titulo: carpetasRaiz.isNotEmpty ? 'Sin carpeta' : null,
           contador: carpetasRaiz.isNotEmpty ? normalesRaiz.length : null,
           divisorIndent: 16,
-          children: <Widget>[
-            for (final nota in normalesRaiz)
-              NotaFila(
-                nota: nota,
-                tags: _tags,
-                onTap: () => _abrirDetalle(nota),
-                puedeEditar: store.puede('notas:actualizar'),
-                puedeCrear: store.puede('notas:crear'),
-                puedeEliminar: store.puede('notas:eliminar'),
-                onAccion: (a) => _manejarAccionNota(nota, a),
-              ),
-          ],
+          children: <Widget>[for (final nota in normalesRaiz) _filaNota(nota)],
         ),
     ];
   }
@@ -591,7 +730,6 @@ class _NotasPageState extends State<NotasPage> {
         return na.toLowerCase().compareTo(nb.toLowerCase());
       });
 
-    final store = widget.sesionStore;
     return <Widget>[
       for (final cid in claves) ...<Widget>[
         TarjetaSeccion(
@@ -600,18 +738,7 @@ class _NotasPageState extends State<NotasPage> {
               : rutaDeCarpeta(cid, _carpetas).map((c) => c.nombre).join(' / '),
           contador: grupos[cid]!.length,
           divisorIndent: 16,
-          children: <Widget>[
-            for (final nota in grupos[cid]!)
-              NotaFila(
-                nota: nota,
-                tags: _tags,
-                onTap: () => _abrirDetalle(nota),
-                puedeEditar: store.puede('notas:actualizar'),
-                puedeCrear: store.puede('notas:crear'),
-                puedeEliminar: store.puede('notas:eliminar'),
-                onAccion: (a) => _manejarAccionNota(nota, a),
-              ),
-          ],
+          children: <Widget>[for (final nota in grupos[cid]!) _filaNota(nota)],
         ),
         const SizedBox(height: 16),
       ],
@@ -633,111 +760,103 @@ class _NotasPageState extends State<NotasPage> {
     final colores = context.colores;
     final puedeCrear = store.puede('notas:crear');
 
-    return Scaffold(
-      appBar: widget.mostrarAppBar
-          ? AppBar(
-              title: const Text('Notas'),
-              actions: <Widget>[
-                _botonCircular(
-                  icono: _mostrarBuscador ? LucideIcons.x : LucideIcons.search,
-                  tooltip: _mostrarBuscador ? 'Cerrar búsqueda' : 'Buscar',
-                  activo: _mostrarBuscador,
-                  onTap: () {
-                    setState(() {
-                      _mostrarBuscador = !_mostrarBuscador;
-                      if (_mostrarBuscador) {
-                        _focoBusqueda.requestFocus();
-                      } else {
-                        _focoBusqueda.unfocus();
-                        _busqueda.clear();
-                      }
-                    });
-                  },
-                ),
-                if (puedeCrear)
+    // En la vista Carpetas, «atrás» sube un nivel antes de salir de Notas.
+    return PopScope(
+      canPop: !_enCuadricula || _carpetaAbierta == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final actual = _carpetas.where((c) => c.id == _carpetaAbierta);
+        setState(() => _carpetaAbierta = actual.firstOrNull?.padreId);
+      },
+      child: Scaffold(
+        appBar: widget.mostrarAppBar
+            ? AppBar(
+                title: const Text('Notas'),
+                actions: <Widget>[
                   _botonCircular(
-                    icono: LucideIcons.folderPlus,
-                    tooltip: 'Crear carpeta',
-                    onTap: _crearCarpeta,
+                    icono: _mostrarBuscador
+                        ? LucideIcons.x
+                        : LucideIcons.search,
+                    tooltip: _mostrarBuscador ? 'Cerrar búsqueda' : 'Buscar',
+                    activo: _mostrarBuscador,
+                    onTap: () {
+                      setState(() {
+                        _mostrarBuscador = !_mostrarBuscador;
+                        if (_mostrarBuscador) {
+                          _focoBusqueda.requestFocus();
+                        } else {
+                          _focoBusqueda.unfocus();
+                          _busqueda.clear();
+                        }
+                      });
+                    },
                   ),
-                _botonOrden(),
-              ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(22),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      _resumenSubtitulo(),
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colores.tintaTenue),
+                  _botonCircular(
+                    icono: _enCuadricula
+                        ? LucideIcons.list
+                        : LucideIcons.layoutGrid,
+                    tooltip: _enCuadricula ? 'Ver en lista' : 'Ver en carpetas',
+                    onTap: _alternarVista,
+                  ),
+                  if (puedeCrear)
+                    _botonCircular(
+                      icono: LucideIcons.folderPlus,
+                      tooltip: 'Crear carpeta',
+                      onTap: _crearCarpetaAqui,
                     ),
-                  ),
-                ),
-              ),
-            )
-          : null,
-      floatingActionButton: puedeCrear
-          ? FloatingActionButton.extended(
-              heroTag: widget.proyectoId != null
-                  ? 'fab-notas-proy-${widget.proyectoId}'
-                  : 'fab-notas-personal',
-              onPressed: () => _abrirEditor('/notas/nueva'),
-              icon: const Icon(LucideIcons.squarePen, size: 19),
-              label: const Text('Nueva nota'),
-            )
-          : null,
-      body: RefreshIndicator(
-        onRefresh: _cargar,
-        child: ListView(
-          padding: const EdgeInsets.only(top: 6, bottom: 104),
-          children: <Widget>[
-            if (!widget.mostrarAppBar)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: SearchBar(
-                        controller: _busqueda,
-                        hintText: 'Buscar en notas',
-                        leading: Icon(
-                          LucideIcons.search,
-                          size: 18,
-                          color: colores.tintaTenue,
-                        ),
-                        trailing: _busqueda.text.isNotEmpty
-                            ? <Widget>[
-                                IconButton(
-                                  icon: const Icon(LucideIcons.x, size: 16),
-                                  onPressed: () =>
-                                      setState(() => _busqueda.clear()),
-                                ),
-                              ]
-                            : null,
-                        onChanged: (_) => setState(() {}),
+                  _botonOrden(),
+                ],
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(22),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _resumenSubtitulo(),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colores.tintaTenue),
                       ),
                     ),
-                    if (puedeCrear)
-                      IconButton(
-                        tooltip: 'Crear carpeta',
-                        icon: const Icon(LucideIcons.folderPlus),
-                        onPressed: _crearCarpeta,
-                      ),
-                  ],
+                  ),
                 ),
               )
-            else
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: _mostrarBuscador
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            : null,
+        floatingActionButton: _arrastrando
+            ? _envolverCarpeta(
+                null,
+                const Chip(
+                  avatar: Icon(LucideIcons.cornerLeftUp, size: 16),
+                  label: Text('Soltar aquí: sin carpeta'),
+                ),
+                radio: TemaApp.radioChip,
+              )
+            : puedeCrear
+            ? FloatingActionButton.extended(
+                heroTag: widget.proyectoId != null
+                    ? 'fab-notas-proy-${widget.proyectoId}'
+                    : 'fab-notas-personal',
+                onPressed: () => _abrirEditor(
+                  '/notas/nueva',
+                  carpetaInicial: _enCuadricula ? _carpetaAbierta : null,
+                ),
+                icon: const Icon(LucideIcons.squarePen, size: 19),
+                label: const Text('Nueva nota'),
+              )
+            : null,
+        body: RefreshIndicator(
+          onRefresh: _cargar,
+          child: ListView(
+            padding: const EdgeInsets.only(top: 6, bottom: 104),
+            children: <Widget>[
+              if (!widget.mostrarAppBar)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
                         child: SearchBar(
                           controller: _busqueda,
-                          focusNode: _focoBusqueda,
                           hintText: 'Buscar en notas',
                           leading: Icon(
                             LucideIcons.search,
@@ -747,42 +866,93 @@ class _NotasPageState extends State<NotasPage> {
                           trailing: _busqueda.text.isNotEmpty
                               ? <Widget>[
                                   IconButton(
-                                    tooltip: 'Limpiar',
                                     icon: const Icon(LucideIcons.x, size: 16),
                                     onPressed: () =>
                                         setState(() => _busqueda.clear()),
                                   ),
                                 ]
                               : null,
-                          textInputAction: TextInputAction.search,
                           onChanged: (_) => setState(() {}),
                         ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            if (_tags.isNotEmpty) _filtroTags(),
-            avisoPendientes(
-              cola: widget.notasApi.cola,
-              usuarioId: store.usuario?.id,
-              ruta: '/notas',
-              onSincronizado: _cargar,
-            ),
-            if (_isCargando)
-              const EstadoCargando()
-            else if (_mensajeError != null)
-              EstadoError(mensaje: _mensajeError!, onReintentar: _cargar)
-            else if (_enModoFiltro)
-              if (_notasFiltradas.isEmpty)
-                const EstadoVacio(
-                  icono: LucideIcons.search,
-                  titulo: 'Sin resultados',
-                  mensaje: 'No hay notas que coincidan con tu búsqueda.',
+                      ),
+                      IconButton(
+                        tooltip: _enCuadricula
+                            ? 'Ver en lista'
+                            : 'Ver en carpetas',
+                        icon: Icon(
+                          _enCuadricula
+                              ? LucideIcons.list
+                              : LucideIcons.layoutGrid,
+                        ),
+                        onPressed: _alternarVista,
+                      ),
+                      if (puedeCrear)
+                        IconButton(
+                          tooltip: 'Crear carpeta',
+                          icon: const Icon(LucideIcons.folderPlus),
+                          onPressed: _crearCarpetaAqui,
+                        ),
+                    ],
+                  ),
                 )
               else
-                ..._construirResultadosAgrupados()
-            else
-              ..._construirArbolObsidian(),
-          ],
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: _mostrarBuscador
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: SearchBar(
+                            controller: _busqueda,
+                            focusNode: _focoBusqueda,
+                            hintText: 'Buscar en notas',
+                            leading: Icon(
+                              LucideIcons.search,
+                              size: 18,
+                              color: colores.tintaTenue,
+                            ),
+                            trailing: _busqueda.text.isNotEmpty
+                                ? <Widget>[
+                                    IconButton(
+                                      tooltip: 'Limpiar',
+                                      icon: const Icon(LucideIcons.x, size: 16),
+                                      onPressed: () =>
+                                          setState(() => _busqueda.clear()),
+                                    ),
+                                  ]
+                                : null,
+                            textInputAction: TextInputAction.search,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              if (_tags.isNotEmpty) _filtroTags(),
+              avisoPendientes(
+                cola: widget.notasApi.cola,
+                usuarioId: store.usuario?.id,
+                ruta: '/notas',
+                onSincronizado: _cargar,
+              ),
+              if (_isCargando)
+                const EstadoCargando()
+              else if (_mensajeError != null)
+                EstadoError(mensaje: _mensajeError!, onReintentar: _cargar)
+              else if (_enModoFiltro)
+                if (_notasFiltradas.isEmpty)
+                  const EstadoVacio(
+                    icono: LucideIcons.search,
+                    titulo: 'Sin resultados',
+                    mensaje: 'No hay notas que coincidan con tu búsqueda.',
+                  )
+                else
+                  ..._construirResultadosAgrupados()
+              else if (_enCuadricula)
+                ..._construirVistaCarpetas()
+              else
+                ..._construirArbolObsidian(),
+            ],
+          ),
         ),
       ),
     );

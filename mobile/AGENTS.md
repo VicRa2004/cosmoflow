@@ -36,13 +36,13 @@ mobile/lib/
 │   ├── offline/                    # ColaSinConexion (altas de notas y tareas sin red, en SharedPreferences) y AvisoPendientes
 │   ├── router/                     # Configuración de GoRouter y guardián de rutas autenticadas
 │   ├── theme/                      # Sistema de diseño «Noche índigo» (ThemeData claro/oscuro, tokens de color y tipografía)
-│   └── widgets/                    # EstadoCargando/Error/Vacio, confirmar(), ejecutarConAviso(), PaginaEditor, CampoFecha, EditorMarkdown (Crepe de la web en WebView: `assets/editor/`, se regenera con `pnpm build:editor-movil` desde la raíz)
+│   └── widgets/                    # EstadoCargando/Error/Vacio, confirmar(), ejecutarConAviso(), PaginaEditor, CampoFecha, BarraFiltros + FiltroDesplegable (filtros tipo `<Select>` de la web, no chips en fila), EditorMarkdown (Crepe de la web en WebView: `assets/editor/`, se regenera con `pnpm build:editor-movil` desde la raíz)
 │
 ├── modules/                        # Lógica de dominio modular (en español)
 │   ├── auth/                       # Login, Registro, Recuperar contraseña
 │   ├── organizaciones/             # Organizaciones, equipos, proyectos, miembros, invitaciones, roles, estadísticas y ajustes
 │   ├── tareas/                     # Pendientes y Tareas (personales y compartidas, con responsables y tags)
-│   ├── notas/                      # Notas personales y de proyecto: carpetas, lectura/edición markdown
+│   ├── notas/                      # Notas personales y de proyecto: vistas Carpetas (cuadrícula + migas) y Lista (árbol), mover arrastrando (mantener pulsado), editor Crepe
 │   ├── tags/                       # Etiquetas personales y de organización
 │   └── perfil/                     # Perfil de usuario, seguridad y preferencias
 │

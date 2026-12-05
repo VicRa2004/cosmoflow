@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/estados.dart';
+import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../api/notificaciones_api.dart';
 import '../models/bandeja_notificacion_models.dart';
@@ -162,34 +163,20 @@ class _NotificacionesPageState extends State<NotificacionesPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              BarraFiltros(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Row(
-                  spacing: 8,
-                  children: <Widget>[
-                    ChoiceChip(
-                      label: const Text('Todas'),
-                      selected: !_soloNoLeidas,
-                      onSelected: (sel) {
-                        if (!sel || !_soloNoLeidas) return;
-                        setState(() => _soloNoLeidas = false);
-                        _cargar();
-                      },
+                children: <Widget>[
+                  FilterChip(
+                    label: Text(
+                      _noLeidas > 0 ? 'Sin leer ($_noLeidas)' : 'Sin leer',
                     ),
-                    ChoiceChip(
-                      label: Text(
-                        _noLeidas > 0 ? 'Sin leer ($_noLeidas)' : 'Sin leer',
-                      ),
-                      selected: _soloNoLeidas,
-                      onSelected: (sel) {
-                        if (!sel || _soloNoLeidas) return;
-                        setState(() => _soloNoLeidas = true);
-                        _cargar();
-                      },
-                    ),
-                  ],
-                ),
+                    selected: _soloNoLeidas,
+                    onSelected: (v) {
+                      setState(() => _soloNoLeidas = v);
+                      _cargar();
+                    },
+                  ),
+                ],
               ),
               Expanded(child: _lista(yoId)),
             ],
