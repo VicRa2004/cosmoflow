@@ -43,6 +43,7 @@ mobile/lib/
 │   ├── organizaciones/             # Organizaciones, equipos, proyectos, miembros, invitaciones, roles, estadísticas y ajustes
 │   ├── tareas/                     # Pendientes y Tareas (personales y compartidas, con responsables y tags)
 │   ├── notas/                      # Notas personales y de proyecto: vistas Carpetas (cuadrícula + migas) y Lista (árbol), mover arrastrando (mantener pulsado), editor Crepe
+│   ├── recordatorios/              # Recordatorios independientes (`/recordatorios`, desde Perfil): personales o de organización, repetición, pausar/activar; los borrados van a la Papelera
 │   ├── tags/                       # Etiquetas personales y de organización
 │   └── perfil/                     # Perfil de usuario, seguridad y preferencias
 │
