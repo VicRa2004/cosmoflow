@@ -37,7 +37,7 @@ const List<GrupoNavegacion> gruposNavegacion = <GrupoNavegacion>[
     items: <ItemNavegacion>[
       ItemNavegacion(
         ruta: '/dashboard',
-        etiqueta: 'Pendientes',
+        etiqueta: 'Inicio',
         icono: LucideIcons.inbox,
         permiso: 'tareas:leer',
         enBarraInferior: true,

@@ -80,6 +80,8 @@ class NotaFila extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
+            Icon(LucideIcons.fileText, size: 18, color: colores.tintaTenue),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

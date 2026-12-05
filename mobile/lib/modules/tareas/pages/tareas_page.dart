@@ -8,6 +8,7 @@ import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/confirmar.dart';
 import '../../../core/widgets/estados.dart';
+import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
@@ -67,7 +68,8 @@ class _TareasPageState extends State<TareasPage> {
   List<TareaDto> _tareas = const <TareaDto>[];
   Map<int, UbicacionTarea> _ubicaciones = const <int, UbicacionTarea>{};
   int _totalElementos = 0;
-  EstadoTarea? _filtroEstado;
+  // Como en la web: por defecto, solo las pendientes.
+  EstadoTarea? _filtroEstado = EstadoTarea.pendiente;
   bool _soloAsignadas = false;
   bool _soloFijadas = false;
   bool _enTablero = false;
@@ -234,51 +236,48 @@ class _TareasPageState extends State<TareasPage> {
   }
 
   Widget _filtros() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return BarraFiltros(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        spacing: 8,
-        children: <Widget>[
-          if (!widget.mostrarAppBar)
-            FilterChip(
-              avatar: Icon(
-                _enTablero ? LucideIcons.list : LucideIcons.columns3,
-                size: 15,
-              ),
-              label: Text(_enTablero ? 'Lista' : 'Tablero'),
-              selected: _enTablero,
-              onSelected: (_) => _alternarVista(),
+      children: <Widget>[
+        if (!_enTablero)
+          FiltroDesplegable<EstadoTarea>(
+            titulo: 'Estado',
+            textoTodos: 'Todos los estados',
+            opciones: {for (final e in EstadoTarea.values) e: e.etiqueta},
+            valor: _filtroEstado,
+            onChanged: (estado) {
+              setState(() => _filtroEstado = estado);
+              _cargar();
+            },
+          ),
+        if (!widget.mostrarAppBar)
+          FilterChip(
+            avatar: Icon(
+              _enTablero ? LucideIcons.list : LucideIcons.columns3,
+              size: 15,
             ),
-          FilterChip(
-            avatar: const Icon(LucideIcons.pin, size: 15),
-            label: const Text('Fijadas'),
-            selected: _soloFijadas,
-            onSelected: (v) {
-              setState(() => _soloFijadas = v);
-              _cargar();
-            },
+            label: Text(_enTablero ? 'Lista' : 'Tablero'),
+            selected: _enTablero,
+            onSelected: (_) => _alternarVista(),
           ),
-          FilterChip(
-            label: const Text('Asignadas a mí'),
-            selected: _soloAsignadas,
-            onSelected: (v) {
-              setState(() => _soloAsignadas = v);
-              _cargar();
-            },
-          ),
-          if (!_enTablero)
-            for (final estado in EstadoTarea.values)
-              ChoiceChip(
-                label: Text(estado.etiqueta),
-                selected: _filtroEstado == estado,
-                onSelected: (sel) {
-                  setState(() => _filtroEstado = sel ? estado : null);
-                  _cargar();
-                },
-              ),
-        ],
-      ),
+        FilterChip(
+          avatar: const Icon(LucideIcons.pin, size: 15),
+          label: const Text('Fijadas'),
+          selected: _soloFijadas,
+          onSelected: (v) {
+            setState(() => _soloFijadas = v);
+            _cargar();
+          },
+        ),
+        FilterChip(
+          label: const Text('Asignadas a mí'),
+          selected: _soloAsignadas,
+          onSelected: (v) {
+            setState(() => _soloAsignadas = v);
+            _cargar();
+          },
+        ),
+      ],
     );
   }
 
