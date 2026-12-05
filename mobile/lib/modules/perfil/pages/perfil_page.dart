@@ -350,6 +350,14 @@ class _PerfilPageState extends State<PerfilPage> {
                   titulo: 'Tags',
                   onTap: () => context.push('/tags'),
                 ),
+              if (store.puede('recordatorios:leer'))
+                _FilaPerfil(
+                  icono: LucideIcons.alarmClock,
+                  colorIcono: colores.indigoMarca,
+                  fondoIcono: colores.indigoSuave,
+                  titulo: 'Recordatorios',
+                  onTap: () => context.push('/recordatorios'),
+                ),
               if (store.puede('tareas:leer'))
                 _FilaPerfil(
                   icono: LucideIcons.layoutTemplate,
@@ -358,7 +366,9 @@ class _PerfilPageState extends State<PerfilPage> {
                   titulo: 'Plantillas',
                   onTap: () => context.push('/plantillas'),
                 ),
-              if (store.puede('tareas:leer') || store.puede('notas:leer'))
+              if (store.puede('tareas:leer') ||
+                  store.puede('notas:leer') ||
+                  store.puede('recordatorios:leer'))
                 _FilaPerfil(
                   icono: LucideIcons.trash2,
                   colorIcono: colores.rosePeligro,

@@ -37,6 +37,10 @@ import '../../modules/perfil/pages/sesiones_activas_page.dart';
 import '../../modules/plantillas/api/plantillas_api.dart';
 import '../../modules/plantillas/pages/plantilla_editor_page.dart';
 import '../../modules/plantillas/pages/plantillas_page.dart';
+import '../../modules/recordatorios/api/recordatorios_api.dart';
+import '../../modules/recordatorios/models/recordatorio_model.dart';
+import '../../modules/recordatorios/pages/recordatorio_editor_page.dart';
+import '../../modules/recordatorios/pages/recordatorios_page.dart';
 import '../../modules/tags/api/tags_api.dart';
 import '../../modules/tags/pages/tags_page.dart';
 import '../../modules/tareas/api/tareas_api.dart';
@@ -79,6 +83,7 @@ GoRouter crearAppRouter({
   final papelera = papeleraApi ?? PapeleraApi(apiClient: authApi.apiClient);
   final busqueda = busquedaApi ?? BusquedaApi(apiClient: authApi.apiClient);
   final perfilApi = PerfilApi(apiClient: authApi.apiClient);
+  final recordatoriosApi = RecordatoriosApi(apiClient: authApi.apiClient);
   void resincronizarRecordatorios() {
     if (recordatorios != null) {
       unawaited(recordatorios.sincronizar(forzar: true));
@@ -288,6 +293,32 @@ GoRouter crearAppRouter({
           sesionStore: sesionStore,
           tagsApi: tagsApi,
           cargarAlIniciar: cargarDatosIniciales,
+        ),
+      ),
+      GoRoute(
+        path: '/recordatorios',
+        builder: (context, state) => RecordatoriosPage(
+          sesionStore: sesionStore,
+          recordatoriosApi: recordatoriosApi,
+          cargarAlIniciar: cargarDatosIniciales,
+        ),
+      ),
+      GoRoute(
+        path: '/recordatorios/nuevo',
+        builder: (context, state) => RecordatorioEditorPage(
+          recordatoriosApi: recordatoriosApi,
+          organizacionesApi: organizacionesApi,
+        ),
+      ),
+      GoRoute(
+        path: '/recordatorios/:id/editar',
+        builder: (context, state) => RecordatorioEditorPage(
+          recordatoriosApi: recordatoriosApi,
+          organizacionesApi: organizacionesApi,
+          id: int.parse(state.pathParameters['id']!),
+          recordatorio: state.extra is RecordatorioDto
+              ? state.extra! as RecordatorioDto
+              : null,
         ),
       ),
       GoRoute(
