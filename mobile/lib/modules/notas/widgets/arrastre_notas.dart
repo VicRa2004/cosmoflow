@@ -7,8 +7,9 @@ import '../../../core/theme/tema_app.dart';
 /// Nota o carpeta que se arrastra (mantener pulsado) hacia otra carpeta.
 typedef ElementoArrastrado = ({bool esCarpeta, int id, String nombre});
 
-/// Envuelve una fila o tarjeta para poder arrastrarla manteniéndola pulsada.
-class Arrastrable extends StatelessWidget {
+/// Envuelve una fila o tarjeta para poder arrastrarla manteniéndola pulsada;
+/// la lista se desplaza sola al acercarse a sus bordes.
+class Arrastrable extends StatefulWidget {
   const Arrastrable({
     super.key,
     required this.elemento,
@@ -23,12 +24,45 @@ class Arrastrable extends StatelessWidget {
   final VoidCallback? onFin;
 
   @override
+  State<Arrastrable> createState() => _ArrastrableState();
+}
+
+class _ArrastrableState extends State<Arrastrable> {
+  EdgeDraggingAutoScroller? _autoScroll;
+
+  void _iniciar() {
+    final scrollable = Scrollable.maybeOf(context);
+    if (scrollable != null) {
+      // Misma velocidad que ReorderableList.
+      _autoScroll = EdgeDraggingAutoScroller(scrollable, velocityScalar: 50);
+    }
+    widget.onInicio?.call();
+  }
+
+  void _terminar() {
+    _autoScroll?.stopAutoScroll();
+    _autoScroll = null;
+    widget.onFin?.call();
+  }
+
+  @override
+  void dispose() {
+    _autoScroll?.stopAutoScroll();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final elemento = widget.elemento;
+    final child = widget.child;
     final colores = context.colores;
     return LongPressDraggable<ElementoArrastrado>(
       data: elemento,
-      onDragStarted: onInicio,
-      onDragEnd: (_) => onFin?.call(),
+      onDragStarted: _iniciar,
+      onDragUpdate: (d) => _autoScroll?.startAutoScrollIfNecessary(
+        Rect.fromCenter(center: d.globalPosition, width: 48, height: 48),
+      ),
+      onDragEnd: (_) => _terminar(),
       childWhenDragging: Opacity(opacity: 0.4, child: child),
       feedback: Material(
         color: colores.elevada,
