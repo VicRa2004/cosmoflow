@@ -569,6 +569,7 @@ describe("Conector MCP (e2e)", () => {
 				"eliminar_recordatorio",
 				"eliminar_tag",
 				"eliminar_tarea",
+				"enlace_para_adjuntar",
 				"listar_adjuntos",
 				"listar_carpetas",
 				"listar_comentarios",
@@ -755,6 +756,23 @@ describe("Conector MCP (e2e)", () => {
 				pdf.id,
 				sql.id,
 			]);
+		});
+
+		it("debería dar el enlace web para que el usuario adjunte un archivo grande", async () => {
+			const tarea = await datos(token, "crear_tarea", { titulo: "Vídeo" });
+
+			const enlace = await datos(token, "enlace_para_adjuntar", {
+				tareaId: tarea.id,
+			});
+			const ajena = await herramienta(token, "enlace_para_adjuntar", {
+				tareaId: 999_999,
+			});
+
+			expect(enlace).toMatchObject({
+				url: `${env.APP_URL}/tareas/${tarea.id}`,
+				maxMb: env.ADJUNTO_MAX_MB,
+			});
+			expect(ajena.isError).toBe(true);
 		});
 
 		it("debería crear y buscar notas", async () => {

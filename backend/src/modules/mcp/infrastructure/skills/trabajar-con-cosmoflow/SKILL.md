@@ -29,6 +29,11 @@ Para razonar sobre los datos sin enseñarlos, usa `listar_pendientes`, `obtener_
 - Borrar manda a la papelera (`restaurar_tarea`, `restaurar_nota`).
 - `mover_tarea` no tiene vuelta atrás: confírmalo con el usuario antes.
 
+## Adjuntar archivos
+
+- `subir_adjunto` lleva el contenido dentro de la llamada (`texto` o `contenidoBase64`): úsalo solo con archivos pequeños (unos cientos de KB) cuyo contenido tengas.
+- Si el archivo es grande o el usuario lo adjuntó en el chat (el cliente no te pasa sus bytes), no lo reescribas: usa `enlace_para_adjuntar`, dale el enlace para que lo suba desde la web y compruébalo luego con `listar_adjuntos`.
+
 ## Errores
 
 Las respuestas son JSON de la API. Un error explica qué corregir (permiso, campo inválido, tarea bloqueada por otra): léelo y corrige en lugar de reintentar igual.
