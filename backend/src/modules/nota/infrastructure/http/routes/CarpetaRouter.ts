@@ -1,4 +1,5 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
+import { idempotencia } from "@/core/shared/infrastructure/http/idempotencia";
 import {
 	errorResponse,
 	jsonResponse,
@@ -50,7 +51,12 @@ export class CarpetaRouter {
 				...protectedErrorResponses(`${recurso}:crear`),
 			},
 		});
-		this.router.post("/", guard.handle(recurso, "crear"), controller.crear);
+		this.router.post(
+			"/",
+			guard.handle(recurso, "crear"),
+			idempotencia,
+			controller.crear,
+		);
 
 		docs.registerPath({
 			method: "get",
