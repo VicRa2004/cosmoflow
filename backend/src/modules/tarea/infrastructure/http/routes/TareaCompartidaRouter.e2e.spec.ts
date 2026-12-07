@@ -142,6 +142,30 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		);
 	});
 
+	it("pendientes incluye lo de sus equipos sin ser responsable, y nada ajeno", async () => {
+		const ids = async (token: string) =>
+			(await (await api("/api/tareas/pendientes", { token })).json()).datos.map(
+				(d: { id: number }) => d.id,
+			);
+		expect(await ids(t.ana)).toContain(tareaEquipo);
+		expect(await ids(t.zoe)).not.toContain(tareaEquipo);
+	});
+
+	it("el feed ICS solo lleva las personales y asignadas, no las del equipo", async () => {
+		await put(`/api/tareas/${tareaEquipo}`, t.beto, {
+			fechaVencimiento: "2099-01-01",
+		});
+		const ics = async (token: string) => {
+			const { url } = await (
+				await api("/api/calendario/suscripcion", { method: "POST", token })
+			).json();
+			const { pathname, search } = new URL(url);
+			return (await api(pathname + search)).text();
+		};
+		expect(await ics(t.caro)).toContain("SUMMARY:Desplegar");
+		expect(await ics(t.ana)).not.toContain("Desplegar");
+	});
+
 	it("estadísticas del equipo: solo para sus miembros", async () => {
 		const res = await api(`/api/tareas/estadisticas?equipoId=${equipo}`, {
 			token: t.caro,

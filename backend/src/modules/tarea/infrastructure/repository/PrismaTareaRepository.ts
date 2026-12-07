@@ -211,14 +211,24 @@ export class PrismaTareaRepository implements TareaRepository {
 			pagina,
 			limite,
 			sinRevision,
-		}: { pagina: number; limite: number; sinRevision?: boolean },
+			soloMias,
+		}: {
+			pagina: number;
+			limite: number;
+			sinRevision?: boolean;
+			soloMias?: boolean;
+		},
 	): Promise<Paginacion<Tarea>> {
 		return this.paginar(
 			{
-				OR: [
-					{ usuarioId, organizacionId: null },
-					{ responsables: { some: { usuarioId } } },
-				],
+				...(soloMias
+					? {
+							OR: [
+								{ usuarioId, organizacionId: null },
+								{ responsables: { some: { usuarioId } } },
+							],
+						}
+					: visiblePara(usuarioId)),
 				deletedAt: null,
 				estado: sinRevision ? { in: ["pendiente", "en_progreso"] } : ABIERTAS,
 			},
