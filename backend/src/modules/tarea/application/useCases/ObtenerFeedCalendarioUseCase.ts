@@ -26,7 +26,6 @@ export class ObtenerFeedCalendarioUseCase {
 		const { datos } = await this.tareaRepository.buscarPendientes(usuarioId, {
 			pagina: 1,
 			limite: LIMITE,
-			soloMias: true,
 		});
 		return datos.map(TareaMapper.toDto);
 	}

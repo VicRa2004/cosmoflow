@@ -142,13 +142,14 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		);
 	});
 
-	it("pendientes incluye lo de sus equipos sin ser responsable, y nada ajeno", async () => {
-		const ids = async (token: string) =>
-			(await (await api("/api/tareas/pendientes", { token })).json()).datos.map(
-				(d: { id: number }) => d.id,
-			);
-		expect(await ids(t.ana)).toContain(tareaEquipo);
-		expect(await ids(t.zoe)).not.toContain(tareaEquipo);
+	it("pendientes: solo lo suyo; con todas=true, lo de sus equipos y nada ajeno", async () => {
+		const ids = async (token: string, consulta = "") =>
+			(
+				await (await api(`/api/tareas/pendientes${consulta}`, { token })).json()
+			).datos.map((d: { id: number }) => d.id);
+		expect(await ids(t.ana)).not.toContain(tareaEquipo);
+		expect(await ids(t.ana, "?todas=true")).toContain(tareaEquipo);
+		expect(await ids(t.zoe, "?todas=true")).not.toContain(tareaEquipo);
 	});
 
 	it("el feed ICS solo lleva las personales y asignadas, no las del equipo", async () => {

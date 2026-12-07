@@ -37,6 +37,7 @@ import { Route as LoginGoogleRouteImport } from './routes/login_.google'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedDashboardEsperandoRevisionRouteImport } from './routes/_authenticated/dashboard/esperando-revision'
 import { Route as AuthenticatedDashboardPorRevisarRouteImport } from './routes/_authenticated/dashboard/por-revisar'
+import { Route as AuthenticatedDashboardTodasRouteImport } from './routes/_authenticated/dashboard/todas'
 import { Route as AuthenticatedNotasIndexRouteImport } from './routes/_authenticated/notas/index'
 import { Route as AuthenticatedNotasIdRouteImport } from './routes/_authenticated/notas/$id'
 import { Route as AuthenticatedNotasEnlaceRouteImport } from './routes/_authenticated/notas/enlace'
@@ -207,6 +208,12 @@ const AuthenticatedDashboardPorRevisarRoute =
   AuthenticatedDashboardPorRevisarRouteImport.update({
     id: '/por-revisar',
     path: '/por-revisar',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardTodasRoute =
+  AuthenticatedDashboardTodasRouteImport.update({
+    id: '/todas',
+    path: '/todas',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedNotasIndexRoute = AuthenticatedNotasIndexRouteImport.update({
@@ -389,6 +396,7 @@ export interface FileRoutesByFullPath {
   '/login/google': typeof LoginGoogleRoute
   '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
   '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
+  '/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
   '/notas/enlace': typeof AuthenticatedNotasEnlaceRoute
   '/notas/nueva': typeof AuthenticatedNotasNuevaRoute
@@ -441,6 +449,7 @@ export interface FileRoutesByTo {
   '/login/google': typeof LoginGoogleRoute
   '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
   '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
+  '/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
   '/notas/enlace': typeof AuthenticatedNotasEnlaceRoute
   '/notas/nueva': typeof AuthenticatedNotasNuevaRoute
@@ -497,6 +506,7 @@ export interface FileRoutesById {
   '/login_/google': typeof LoginGoogleRoute
   '/_authenticated/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
   '/_authenticated/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
+  '/_authenticated/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/_authenticated/notas/$id': typeof AuthenticatedNotasIdRoute
   '/_authenticated/notas/enlace': typeof AuthenticatedNotasEnlaceRoute
   '/_authenticated/notas/nueva': typeof AuthenticatedNotasNuevaRoute
@@ -554,6 +564,7 @@ export interface FileRouteTypes {
     | '/login/google'
     | '/dashboard/esperando-revision'
     | '/dashboard/por-revisar'
+    | '/dashboard/todas'
     | '/notas/$id'
     | '/notas/enlace'
     | '/notas/nueva'
@@ -606,6 +617,7 @@ export interface FileRouteTypes {
     | '/login/google'
     | '/dashboard/esperando-revision'
     | '/dashboard/por-revisar'
+    | '/dashboard/todas'
     | '/notas/$id'
     | '/notas/enlace'
     | '/notas/nueva'
@@ -661,6 +673,7 @@ export interface FileRouteTypes {
     | '/login_/google'
     | '/_authenticated/dashboard/esperando-revision'
     | '/_authenticated/dashboard/por-revisar'
+    | '/_authenticated/dashboard/todas'
     | '/_authenticated/notas/$id'
     | '/_authenticated/notas/enlace'
     | '/_authenticated/notas/nueva'
@@ -902,6 +915,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardPorRevisarRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/todas': {
+      id: '/_authenticated/dashboard/todas'
+      path: '/todas'
+      fullPath: '/dashboard/todas'
+      preLoaderRoute: typeof AuthenticatedDashboardTodasRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/notas/': {
       id: '/_authenticated/notas/'
       path: '/'
@@ -1112,6 +1132,7 @@ const AuthenticatedNotasRouteRouteWithChildren =
 interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardEsperandoRevisionRoute: typeof AuthenticatedDashboardEsperandoRevisionRoute
   AuthenticatedDashboardPorRevisarRoute: typeof AuthenticatedDashboardPorRevisarRoute
+  AuthenticatedDashboardTodasRoute: typeof AuthenticatedDashboardTodasRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
 }
 
@@ -1121,6 +1142,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
       AuthenticatedDashboardEsperandoRevisionRoute,
     AuthenticatedDashboardPorRevisarRoute:
       AuthenticatedDashboardPorRevisarRoute,
+    AuthenticatedDashboardTodasRoute: AuthenticatedDashboardTodasRoute,
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   }
 

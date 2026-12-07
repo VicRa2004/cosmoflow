@@ -16,7 +16,7 @@ import {
 const conTotal = (etiqueta: string, total?: number) =>
 	total ? `${etiqueta} (${total})` : etiqueta;
 
-/** Portada: cabecera y pestañas (por hacer, por revisar, esperando revisión). */
+/** Portada: cabecera y pestañas (por hacer, por revisar, esperando revisión, todas). */
 export function PendientesLayout() {
 	const nombre = useAuthStore((state) => state.usuario?.nombre);
 	const { data: preferencias } = usePreferenciasQuery();
@@ -34,6 +34,7 @@ export function PendientesLayout() {
 			to: "/dashboard/esperando-revision",
 			etiqueta: conTotal("Esperando revisión", esperando),
 		},
+		{ to: "/dashboard/todas", etiqueta: "Todas" },
 	] as const;
 
 	return (

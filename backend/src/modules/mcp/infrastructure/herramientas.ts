@@ -159,12 +159,23 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		"listar_pendientes",
 		{
 			description:
-				"Tareas pendientes y en progreso de todo lo que ve el usuario (personales, de sus organizaciones, equipos y proyectos, y las asignadas), por vencimiento más próximo.",
-			inputSchema: paginacion,
+				"Tareas pendientes y en progreso del usuario (personales y en las que es responsable), por vencimiento más próximo. Con todas=true, todo lo que ve (también lo de sus organizaciones, equipos y proyectos).",
+			inputSchema: {
+				...paginacion,
+				todas: z
+					.boolean()
+					.optional()
+					.describe("Incluir las de organizaciones, equipos y proyectos"),
+			},
 			annotations: { readOnlyHint: true },
 		},
-		(args) =>
-			resultado(() => api("GET", `/api/tareas/pendientes?${consulta(args)}`)),
+		({ todas, ...args }) =>
+			resultado(() =>
+				api(
+					"GET",
+					`/api/tareas/pendientes?${consulta({ ...args, todas: todas ? "true" : undefined })}`,
+				),
+			),
 	);
 
 	servidor.registerTool(
