@@ -12880,7 +12880,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        PermisoOrganizacion: "organizacion:editar" | "miembros:invitar" | "miembros:expulsar" | "roles:gestionar" | "equipos:crear" | "equipos:editar" | "equipos:eliminar" | "proyectos:crear" | "proyectos:editar" | "proyectos:eliminar" | "tags:gestionar" | "plantillas:gestionar";
+        PermisoOrganizacion: "organizacion:editar" | "miembros:invitar" | "miembros:expulsar" | "roles:gestionar" | "equipos:crear" | "equipos:editar" | "equipos:eliminar" | "proyectos:crear" | "proyectos:editar" | "proyectos:eliminar" | "tags:gestionar" | "plantillas:gestionar" | "tareas:asignar";
         RolOrganizacionDto: {
             /** @example 1 */
             id: number;

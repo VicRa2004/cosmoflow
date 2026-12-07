@@ -5,7 +5,7 @@ import type { TareaRepository } from "../../domain/repository/TareaRepository";
 import type { ActualizarTareaDto } from "../dtos/ActualizarTareaDto";
 import type { TareaDto } from "../dtos/TareaDto";
 import { TareaMapper } from "../mappers/TareaMapper";
-import type { ContextosTarea } from "../services/ContextosTarea";
+import { type ContextosTarea, puedeAsignar } from "../services/ContextosTarea";
 import { buscarTareaVisible } from "./buscarTareaVisible";
 import { validarTarea } from "./validarTarea";
 
@@ -53,7 +53,9 @@ export class ActualizarTareaUseCase {
 			...campos
 		} = dto;
 		if (responsableIds !== undefined) {
-			if (contexto && !contexto.puedeCrear) throw new SinPermisoTareasError();
+			if (contexto && !puedeAsignar(contexto)) {
+				throw new SinPermisoTareasError();
+			}
 			tarea.asignar(responsableIds, usuarioId);
 		}
 		// Elegir quién valida es como asignar (RN-22).
@@ -61,7 +63,7 @@ export class ActualizarTareaUseCase {
 			dto.revisorId !== undefined &&
 			dto.revisorId !== antes.revisorId &&
 			contexto &&
-			!contexto.puedeCrear
+			!puedeAsignar(contexto)
 		) {
 			throw new SinPermisoTareasError();
 		}

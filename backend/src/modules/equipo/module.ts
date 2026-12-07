@@ -27,7 +27,11 @@ export const equipoModule: AppModule = {
 		);
 		container.set(
 			EQUIPO_TOKENS.TareasEquipo,
-			() => new TareasEquipoService(new PrismaEquipoRepository()),
+			() =>
+				new TareasEquipoService(
+					new PrismaEquipoRepository(),
+					container.get(ORGANIZACION_TOKENS.AccesoOrganizacion),
+				),
 		);
 		container.set(EQUIPO_TOKENS.BajaEquipo, () => ({
 			comprobar: async () => {},

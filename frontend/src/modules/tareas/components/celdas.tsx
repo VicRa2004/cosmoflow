@@ -169,8 +169,8 @@ export function AccionAsignar({
 	tarea: TareaCompartida;
 	onAsignar: (tarea: TareaCompartida) => void;
 }) {
-	const { puedeCrearEn } = useDestinosTareas(tarea.organizacionId);
-	if (!puedeCrearEn(tarea)) return null;
+	const { puedeAsignarEn } = useDestinosTareas(tarea.organizacionId);
+	if (!puedeAsignarEn(tarea)) return null;
 	return (
 		<Button
 			variant="ghost"

@@ -1,4 +1,9 @@
+import { PermisoNoRepartibleError } from "../../domain/error/PermisoNoRepartibleError";
 import { RolDuplicadoError } from "../../domain/error/RolDuplicadoError";
+import {
+	permisosEfectivos,
+	puedeRepartir,
+} from "../../domain/permisosOrganizacion";
 import type { OrganizacionRepository } from "../../domain/repository/OrganizacionRepository";
 import type { RolOrganizacionRepository } from "../../domain/repository/RolOrganizacionRepository";
 import { RolOrganizacion } from "../../domain/RolOrganizacion";
@@ -21,12 +26,15 @@ export class CrearRolUseCase {
 		organizacionId: number,
 		dto: GuardarRolDto,
 	): Promise<RolOrganizacionDto> {
-		await buscarConPermiso(
+		const gestor = await buscarConPermiso(
 			this.organizacionRepository,
 			usuarioId,
 			organizacionId,
 			"roles:gestionar",
 		);
+		if (!puedeRepartir(permisosEfectivos(gestor), dto.permisos)) {
+			throw new PermisoNoRepartibleError();
+		}
 		if (await this.rolRepository.buscarPorNombre(organizacionId, dto.nombre)) {
 			throw new RolDuplicadoError();
 		}
