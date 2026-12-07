@@ -142,6 +142,15 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		);
 	});
 
+	it("pendientes incluye lo de sus equipos sin ser responsable, y nada ajeno", async () => {
+		const ids = async (token: string) =>
+			(await (await api("/api/tareas/pendientes", { token })).json()).datos.map(
+				(d: { id: number }) => d.id,
+			);
+		expect(await ids(t.ana)).toContain(tareaEquipo);
+		expect(await ids(t.zoe)).not.toContain(tareaEquipo);
+	});
+
 	it("estadísticas del equipo: solo para sus miembros", async () => {
 		const res = await api(`/api/tareas/estadisticas?equipoId=${equipo}`, {
 			token: t.caro,

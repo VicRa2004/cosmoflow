@@ -215,10 +215,7 @@ export class PrismaTareaRepository implements TareaRepository {
 	): Promise<Paginacion<Tarea>> {
 		return this.paginar(
 			{
-				OR: [
-					{ usuarioId, organizacionId: null },
-					{ responsables: { some: { usuarioId } } },
-				],
+				...visiblePara(usuarioId),
 				deletedAt: null,
 				estado: sinRevision ? { in: ["pendiente", "en_progreso"] } : ABIERTAS,
 			},
