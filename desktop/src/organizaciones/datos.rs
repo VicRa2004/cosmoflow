@@ -8,7 +8,7 @@ pub const COLORES_ACENTO: [&str; 8] = [
 ];
 
 /// Permisos por defecto en caso de que el catálogo llegue vacío (RN-17).
-pub const PERMISOS_POR_DEFECTO: [&str; 12] = [
+pub const PERMISOS_POR_DEFECTO: [&str; 13] = [
     "organizacion:editar",
     "miembros:invitar",
     "miembros:expulsar",
@@ -21,6 +21,7 @@ pub const PERMISOS_POR_DEFECTO: [&str; 12] = [
     "proyectos:eliminar",
     "tags:gestionar",
     "plantillas:gestionar",
+    "tareas:asignar",
 ];
 
 /// Convierte un color hexadecimal `#RRGGBB` en `Rgba` para acentos de datos.
@@ -62,6 +63,7 @@ pub fn etiqueta_permiso(permiso: &str) -> &str {
         "proyectos:eliminar" => "Eliminar proyectos",
         "tags:gestionar" => "Gestionar los tags de la organización",
         "plantillas:gestionar" => "Gestionar las plantillas de tareas de la organización",
+        "tareas:asignar" => "Reasignar cualquier tarea de la organización, equipos incluidos",
         _ => permiso,
     }
 }

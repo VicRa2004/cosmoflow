@@ -32,6 +32,17 @@ export class AccesoOrganizacionService implements AccesoOrganizacion {
 		return permisosEfectivos(miembro);
 	}
 
+	async permisosDe(
+		usuarioId: number,
+		organizacionId: number,
+	): Promise<PermisoOrganizacion[] | null> {
+		const miembro = await this.organizacionRepository.buscarPorId(
+			usuarioId,
+			organizacionId,
+		);
+		return miembro ? permisosEfectivos(miembro) : null;
+	}
+
 	async esAdmin(usuarioId: number, organizacionId: number): Promise<boolean> {
 		const miembro = await this.organizacionRepository.buscarPorId(
 			usuarioId,

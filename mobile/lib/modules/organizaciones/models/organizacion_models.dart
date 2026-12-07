@@ -239,6 +239,8 @@ const Map<String, String> etiquetasPermisoOrganizacion = <String, String>{
   'tags:gestionar': 'Gestionar los tags de la organización',
   'plantillas:gestionar':
       'Gestionar las plantillas de tareas de la organización',
+  'tareas:asignar':
+      'Reasignar cualquier tarea de la organización, equipos incluidos',
 };
 
 /// Integrante de un equipo con su flag de delegación (`puedeCrearTareas`).

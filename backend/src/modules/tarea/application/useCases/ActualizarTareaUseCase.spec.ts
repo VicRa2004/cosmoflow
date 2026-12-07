@@ -25,7 +25,12 @@ const deEquipo = () =>
 
 const preparar = (
 	tarea: Tarea | null,
-	{ tagsValidos = true, puedeCrear = true, esMiembro = true } = {},
+	{
+		tagsValidos = true,
+		puedeCrear = true,
+		puedeAsignar = false,
+		esMiembro = true,
+	} = {},
 ) => {
 	const repo = {
 		buscarPorId: mock(async () => tarea),
@@ -47,7 +52,12 @@ const preparar = (
 	const equipos = {
 		contexto: mock(async () =>
 			esMiembro
-				? { organizacionId: 10, miembroIds: [USUARIO, OTRO], puedeCrear }
+				? {
+						organizacionId: 10,
+						miembroIds: [USUARIO, OTRO],
+						puedeCrear,
+						puedeAsignar,
+					}
 				: null,
 		),
 	};
@@ -141,6 +151,15 @@ describe("ActualizarTareaUseCase", () => {
 		await expect(
 			useCase.ejecutar(USUARIO, 1, { responsableIds: [USUARIO] }),
 		).rejects.toThrow(SinPermisoTareasError);
+	});
+
+	it("con `tareas:asignar` reasigna aunque no pueda crear", async () => {
+		const { useCase } = preparar(deEquipo(), {
+			puedeCrear: false,
+			puedeAsignar: true,
+		});
+		const dto = await useCase.ejecutar(USUARIO, 1, { responsableIds: [OTRO] });
+		expect(dto.responsableIds).toEqual([OTRO]);
 	});
 
 	it("quien ya no es miembro del equipo no la ve", async () => {

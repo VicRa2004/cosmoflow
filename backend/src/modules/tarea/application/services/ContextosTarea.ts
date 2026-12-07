@@ -11,7 +11,12 @@ export interface ContextoTarea {
 	miembroIds: number[];
 	/** Crea, asigna y elimina tareas (RN-22). */
 	puedeCrear: boolean;
+	/** Solo cambia responsables y revisor (`tareas:asignar`); quien crea ya asigna. */
+	puedeAsignar?: boolean;
 }
+
+export const puedeAsignar = (contexto: ContextoTarea): boolean =>
+	contexto.puedeCrear || contexto.puedeAsignar === true;
 
 /** Organización, equipo o proyecto de una tarea compartida, visto por quien pide. */
 export class ContextosTarea {
