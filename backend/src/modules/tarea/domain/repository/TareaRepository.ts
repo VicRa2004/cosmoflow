@@ -56,9 +56,8 @@ export interface TareaRepository {
 	) => Promise<Paginacion<Tarea>>;
 	/**
 	 * Pendientes, en progreso y en revisión (RN-43; `sinRevision`, sin las en revisión)
-	 * de todo lo que el usuario ve (personales, de sus organizaciones, equipos y
-	 * proyectos, y las asignadas; con `soloMias`, solo las personales y en las que
-	 * es responsable): vencimiento más próximo
+	 * personales del usuario y en las que es responsable (con `todas`, todo lo que
+	 * ve: también lo de sus organizaciones, equipos y proyectos): vencimiento más próximo
 	 * primero, sin fecha al final; a igual fecha, más prioridad primero.
 	 */
 	buscarPendientes: (
@@ -67,7 +66,7 @@ export interface TareaRepository {
 			pagina: number;
 			limite: number;
 			sinRevision?: boolean;
-			soloMias?: boolean;
+			todas?: boolean;
 		},
 	) => Promise<Paginacion<Tarea>>;
 	/**

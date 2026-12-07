@@ -4389,6 +4389,7 @@ export interface paths {
                     pagina?: string;
                     limite?: string;
                     sinRevision?: "true";
+                    todas?: "true";
                 };
                 header?: never;
                 path?: never;
