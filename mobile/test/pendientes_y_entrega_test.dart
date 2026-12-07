@@ -289,7 +289,7 @@ void main() {
     expect(deOrgSinEquipoNiProyecto.debeEntregarsePara(7), isFalse);
   });
 
-  test('TareasApi envía los filtros exactos de Por hacer, Por revisar y Esperando revisión', () async {
+  test('TareasApi envía los filtros exactos de Por hacer, Por revisar, Esperando revisión y Todas', () async {
     final adapter = _FakeTareasPendientesAdapter();
     final apiClient = _crearApiClient(_crearSesion(), adapter);
     final api = TareasApi(apiClient: apiClient);
@@ -297,6 +297,7 @@ void main() {
     final porHacer = await api.obtenerPendientes(sinRevision: true, limite: 20);
     final porRevisar = await api.obtenerPorRevisar();
     final esperando = await api.obtenerEsperandoRevision();
+    await api.obtenerPendientes(sinRevision: true, limite: 20, todas: true);
 
     expect(
       porHacer.datos.any((t) => t.estado == EstadoTarea.enRevision),
@@ -313,6 +314,9 @@ void main() {
     expect(adapter.peticiones[2].path, '/tareas');
     expect(adapter.peticiones[2].query['asignadas'], isTrue);
     expect(adapter.peticiones[2].query['estado'], 'en_revision');
+    expect(adapter.peticiones[0].query.containsKey('todas'), isFalse);
+    expect(adapter.peticiones[3].path, '/tareas/pendientes');
+    expect(adapter.peticiones[3].query['todas'], isTrue);
   });
 
   testWidgets(
