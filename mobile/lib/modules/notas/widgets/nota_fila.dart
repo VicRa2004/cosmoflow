@@ -23,6 +23,7 @@ class NotaFila extends StatelessWidget {
     this.puedeEditar = false,
     this.puedeCrear = false,
     this.puedeEliminar = false,
+    this.pendienteSync = false,
   });
 
   final NotaDto nota;
@@ -34,6 +35,7 @@ class NotaFila extends StatelessWidget {
   final bool puedeEditar;
   final bool puedeCrear;
   final bool puedeEliminar;
+  final bool pendienteSync;
 
   String? _fechaCreacion(DateTime? fecha) {
     if (fecha == null) return null;
@@ -106,6 +108,15 @@ class NotaFila extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (pendienteSync || nota.esLocal) ...<Widget>[
+                        const SizedBox(width: 6),
+                        Icon(
+                          LucideIcons.cloudOff,
+                          size: 13,
+                          color: colores.amberAviso,
+                          semanticLabel: 'Pendiente de sincronizar',
+                        ),
+                      ],
                     ],
                   ),
                   if (fechaTexto != null || extracto.isNotEmpty) ...<Widget>[

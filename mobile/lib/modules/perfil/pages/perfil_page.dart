@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/auth/sesion_store.dart';
+import '../../../core/offline/cola_sin_conexion.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/avatar_usuario.dart';
 import '../../../core/widgets/avisos.dart';
@@ -25,11 +26,13 @@ class PerfilPage extends StatefulWidget {
     required this.sesionStore,
     required this.authApi,
     this.perfilApi,
+    this.cola,
   });
 
   final SesionStore sesionStore;
   final AuthApi authApi;
   final PerfilApi? perfilApi;
+  final ColaSinConexion? cola;
 
   @override
   State<PerfilPage> createState() => _PerfilPageState();
@@ -178,11 +181,32 @@ class _PerfilPageState extends State<PerfilPage> {
     );
   }
 
+  bool _hayPendientes() {
+    final uid = widget.sesionStore.usuario?.id;
+    return uid != null && (widget.cola?.tienePendientes(uid) ?? false);
+  }
+
+  Future<void> _cerrarSesion() async {
+    if (_hayPendientes()) {
+      final ok = await confirmar(
+        context,
+        titulo: '¿Cerrar sesión?',
+        mensaje: 'Tienes cambios locales sin sincronizar que se perderán si cierras sesión.',
+        accion: 'Cerrar sesión',
+      );
+      if (!ok) return;
+    }
+    await widget.authApi.logout();
+  }
+
   Future<void> _cerrarTodas() async {
+    final conPendientes = _hayPendientes();
     final ok = await confirmar(
       context,
       titulo: '¿Cerrar todas las sesiones?',
-      mensaje: 'Tendrás que volver a iniciar sesión en todos tus dispositivos.',
+      mensaje: conPendientes
+          ? 'Tienes cambios locales sin sincronizar que se perderán. Tendrás que volver a iniciar sesión en todos tus dispositivos.'
+          : 'Tendrás que volver a iniciar sesión en todos tus dispositivos.',
       accion: 'Cerrar todas',
     );
     if (ok) await widget.authApi.cerrarTodasLasSesiones();
@@ -404,7 +428,7 @@ class _PerfilPageState extends State<PerfilPage> {
                 icono: LucideIcons.logOut,
                 titulo: 'Cerrar sesión',
                 mostrarChevron: false,
-                onTap: widget.authApi.logout,
+                onTap: _cerrarSesion,
               ),
               _FilaPerfil(
                 icono: LucideIcons.logOut,

@@ -7,6 +7,8 @@ import '../../../core/api/auth_interceptor.dart';
 import '../../../core/auth/permisos_service.dart';
 import '../../../core/auth/usuario_sesion.dart';
 import '../../../core/notificaciones/recordatorios_service.dart';
+import '../../../core/offline/almacen_local.dart';
+import '../../../core/offline/cola_sin_conexion.dart';
 import '../../../core/push/push_service.dart';
 
 /// Excepción controlada durante el flujo de OAuth con Google.
@@ -37,6 +39,8 @@ class AuthApi {
     PermisosService? permisosService,
     this.push,
     this.recordatorios,
+    this.almacen,
+    this.cola,
   }) : _permisosService =
            permisosService ?? PermisosService(apiClient: apiClient);
 
@@ -44,6 +48,8 @@ class AuthApi {
   final PermisosService _permisosService;
   final PushService? push;
   final RecordatoriosService? recordatorios;
+  final AlmacenLocal? almacen;
+  final ColaSinConexion? cola;
 
   /// Inicia sesión con email y contraseña (`POST /api/auth/login`).
   ///
@@ -221,6 +227,7 @@ class AuthApi {
 
   /// Cierra todas las sesiones activas de la cuenta (`POST /api/auth/logout-todas`).
   Future<void> cerrarTodasLasSesiones() async {
+    final uid = apiClient.sesionStore.usuario?.id;
     await push?.darDeBaja();
     await recordatorios?.cancelarTodos();
     try {
@@ -229,6 +236,10 @@ class AuthApi {
       // Aunque falle la red, limpiamos la sesión local.
     } finally {
       await apiClient.sesionStore.limpiarSesion();
+      if (uid != null) {
+        await almacen?.limpiarUsuario(uid);
+        cola?.limpiarEnMemoria(uid);
+      }
     }
   }
 
@@ -252,6 +263,7 @@ class AuthApi {
 
   /// Cierra la sesión actual (`POST /api/auth/logout`) y limpia el almacenamiento seguro.
   Future<void> logout() async {
+    final uid = apiClient.sesionStore.usuario?.id;
     await push?.darDeBaja();
     await recordatorios?.cancelarTodos();
     try {
@@ -260,6 +272,10 @@ class AuthApi {
       // Incluso si la red falla, limpiamos el estado local.
     } finally {
       await apiClient.sesionStore.limpiarSesion();
+      if (uid != null) {
+        await almacen?.limpiarUsuario(uid);
+        cola?.limpiarEnMemoria(uid);
+      }
     }
   }
 

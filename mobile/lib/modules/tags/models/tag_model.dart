@@ -6,6 +6,12 @@ class TagDto {
   final String nombre;
   final String? color;
 
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'nombre': nombre,
+    'color': color,
+  };
+
   factory TagDto.fromJson(Map<String, dynamic> json) {
     return TagDto(
       id: (json['id'] as num).toInt(),

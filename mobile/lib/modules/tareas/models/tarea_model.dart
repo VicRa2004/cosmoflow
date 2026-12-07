@@ -83,6 +83,8 @@ enum RecurrenciaTarea {
   }
 }
 
+const Object _sinCambioTarea = Object();
+
 /// DTO de Tarea (`TareaDto` en `schema.gen.ts`).
 class TareaDto {
   const TareaDto({
@@ -127,7 +129,89 @@ class TareaDto {
   final bool bloqueada;
   final RecurrenciaTarea? recurrencia;
 
+  bool get esLocal => id < 0;
+
   bool get isCompartida => organizacionId != null;
+
+  TareaDto copyWith({
+    int? id,
+    String? titulo,
+    String? contenido,
+    EstadoTarea? estado,
+    PrioridadTarea? prioridad,
+    Object? fechaInicio = _sinCambioTarea,
+    Object? fechaVencimiento = _sinCambioTarea,
+    Object? color = _sinCambioTarea,
+    bool? isFijada,
+    List<int>? tagIds,
+    List<int>? responsableIds,
+    List<int>? revisorIds,
+    List<SubtareaDto>? subtareas,
+    Object? organizacionId = _sinCambioTarea,
+    Object? equipoId = _sinCambioTarea,
+    Object? proyectoId = _sinCambioTarea,
+    Object? dependeDeId = _sinCambioTarea,
+    bool? bloqueada,
+    Object? recurrencia = _sinCambioTarea,
+  }) {
+    return TareaDto(
+      id: id ?? this.id,
+      titulo: titulo ?? this.titulo,
+      contenido: contenido ?? this.contenido,
+      estado: estado ?? this.estado,
+      prioridad: prioridad ?? this.prioridad,
+      fechaInicio: identical(fechaInicio, _sinCambioTarea)
+          ? this.fechaInicio
+          : fechaInicio as String?,
+      fechaVencimiento: identical(fechaVencimiento, _sinCambioTarea)
+          ? this.fechaVencimiento
+          : fechaVencimiento as String?,
+      color: identical(color, _sinCambioTarea) ? this.color : color as String?,
+      isFijada: isFijada ?? this.isFijada,
+      tagIds: tagIds ?? this.tagIds,
+      responsableIds: responsableIds ?? this.responsableIds,
+      revisorIds: revisorIds ?? this.revisorIds,
+      subtareas: subtareas ?? this.subtareas,
+      organizacionId: identical(organizacionId, _sinCambioTarea)
+          ? this.organizacionId
+          : organizacionId as int?,
+      equipoId: identical(equipoId, _sinCambioTarea)
+          ? this.equipoId
+          : equipoId as int?,
+      proyectoId: identical(proyectoId, _sinCambioTarea)
+          ? this.proyectoId
+          : proyectoId as int?,
+      dependeDeId: identical(dependeDeId, _sinCambioTarea)
+          ? this.dependeDeId
+          : dependeDeId as int?,
+      bloqueada: bloqueada ?? this.bloqueada,
+      recurrencia: identical(recurrencia, _sinCambioTarea)
+          ? this.recurrencia
+          : recurrencia as RecurrenciaTarea?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'titulo': titulo,
+    'contenido': contenido,
+    'estado': estado.valorApi,
+    'prioridad': prioridad.valorApi,
+    'fechaInicio': fechaInicio,
+    'fechaVencimiento': fechaVencimiento,
+    'color': color,
+    'isFijada': isFijada,
+    'tagIds': tagIds,
+    'responsableIds': responsableIds,
+    'revisorIds': revisorIds,
+    'subtareas': subtareas.map((s) => s.toJson()).toList(growable: false),
+    'organizacionId': organizacionId,
+    'equipoId': equipoId,
+    'proyectoId': proyectoId,
+    'dependeDeId': dependeDeId,
+    'bloqueada': bloqueada,
+    'recurrencia': recurrencia?.valorApi,
+  };
 
   /// Solo las tareas de equipo o proyecto pasan por «En revisión» (igual que el backend/web).
   bool get tieneRevision => equipoId != null || proyectoId != null;
