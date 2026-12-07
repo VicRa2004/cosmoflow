@@ -8,7 +8,10 @@ import { hashTokenCalendario } from "./tokenCalendario";
 // shortcut: tope de 500 pendientes en el feed, paginar si alguien llega a tener más
 const LIMITE = 500;
 
-/** Pendientes del dueño del token (mismo criterio que la vista Pendientes). */
+/**
+ * Pendientes personales del dueño del token y en las que es responsable: el feed
+ * sale hacia calendarios de terceros, así que no lleva las demás tareas que ve.
+ */
 export class ObtenerFeedCalendarioUseCase {
 	constructor(
 		private readonly suscripciones: SuscripcionCalendarioRepository,
@@ -23,6 +26,7 @@ export class ObtenerFeedCalendarioUseCase {
 		const { datos } = await this.tareaRepository.buscarPendientes(usuarioId, {
 			pagina: 1,
 			limite: LIMITE,
+			soloMias: true,
 		});
 		return datos.map(TareaMapper.toDto);
 	}

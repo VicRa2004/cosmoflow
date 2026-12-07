@@ -159,7 +159,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		"listar_pendientes",
 		{
 			description:
-				"Tareas pendientes y en progreso del usuario (personales y en las que es responsable), por vencimiento más próximo.",
+				"Tareas pendientes y en progreso de todo lo que ve el usuario (personales, de sus organizaciones, equipos y proyectos, y las asignadas), por vencimiento más próximo.",
 			inputSchema: paginacion,
 			annotations: { readOnlyHint: true },
 		},

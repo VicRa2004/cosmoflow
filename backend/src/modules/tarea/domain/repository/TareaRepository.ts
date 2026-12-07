@@ -57,12 +57,18 @@ export interface TareaRepository {
 	/**
 	 * Pendientes, en progreso y en revisión (RN-43; `sinRevision`, sin las en revisión)
 	 * de todo lo que el usuario ve (personales, de sus organizaciones, equipos y
-	 * proyectos, y las asignadas): vencimiento más próximo
+	 * proyectos, y las asignadas; con `soloMias`, solo las personales y en las que
+	 * es responsable): vencimiento más próximo
 	 * primero, sin fecha al final; a igual fecha, más prioridad primero.
 	 */
 	buscarPendientes: (
 		usuarioId: number,
-		filtros: { pagina: number; limite: number; sinRevision?: boolean },
+		filtros: {
+			pagina: number;
+			limite: number;
+			sinRevision?: boolean;
+			soloMias?: boolean;
+		},
 	) => Promise<Paginacion<Tarea>>;
 	/**
 	 * Todo lo que el usuario ve (personales, de sus organizaciones, equipos y
