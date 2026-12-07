@@ -44,10 +44,13 @@ class TareasApi {
   );
 
   /// Obtiene las tareas pendientes ordenadas por vencimiento (`GET /api/tareas/pendientes`).
+  /// Con [todas], también las de sus organizaciones, equipos y proyectos (sin red,
+  /// solo hay copia local de las personales).
   Future<PaginaTareas> obtenerPendientes({
     int pagina = 1,
     int limite = 25,
     bool sinRevision = false,
+    bool todas = false,
   }) async {
     final uid = _uid;
     final usarLocal = local != null && uid != null;
@@ -65,6 +68,7 @@ class TareasApi {
       'pagina': pagina,
       'limite': limite,
       if (sinRevision) 'sinRevision': true,
+      if (todas) 'todas': true,
     };
     try {
       final response = await apiClient.dio.get<Map<String, dynamic>>(

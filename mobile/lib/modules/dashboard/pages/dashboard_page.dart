@@ -14,8 +14,8 @@ import '../../tareas/models/tarea_model.dart';
 import '../../tareas/widgets/selector_destino_tarea_sheet.dart';
 import '../widgets/pendientes_lista.dart';
 
-/// Portada `/dashboard` («Pendientes»): separada en Por hacer, Por revisar y
-/// Esperando revisión (paridad con la web).
+/// Portada `/dashboard` («Pendientes»): separada en Por hacer, Por revisar,
+/// Esperando revisión y Todas (paridad con la web).
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
@@ -50,10 +50,12 @@ class _DashboardPageState extends State<DashboardPage> {
   List<TareaDto> _porHacer = const <TareaDto>[];
   List<TareaDto> _porRevisar = const <TareaDto>[];
   List<TareaDto> _esperando = const <TareaDto>[];
+  List<TareaDto> _todas = const <TareaDto>[];
   Map<int, UbicacionTarea> _ubicaciones = const <int, UbicacionTarea>{};
   int _totalPorHacer = 0;
   int _totalPorRevisar = 0;
   int _totalEsperando = 0;
+  int _totalTodas = 0;
   bool _isCargando = false;
   String? _mensajeError;
   bool _estabaSincronizando = false;
@@ -82,7 +84,10 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _cargar() async {
     final primeraCarga =
-        _porHacer.isEmpty && _porRevisar.isEmpty && _esperando.isEmpty;
+        _porHacer.isEmpty &&
+        _porRevisar.isEmpty &&
+        _esperando.isEmpty &&
+        _todas.isEmpty;
     setState(() {
       _isCargando = primeraCarga;
       _mensajeError = null;
@@ -96,6 +101,12 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         widget.tareasApi.obtenerPorRevisar(pagina: 1, limite: 20),
         widget.tareasApi.obtenerEsperandoRevision(pagina: 1, limite: 20),
+        widget.tareasApi.obtenerPendientes(
+          pagina: 1,
+          limite: 20,
+          sinRevision: true,
+          todas: true,
+        ),
       ]);
       if (mounted) {
         setState(() {
@@ -105,6 +116,8 @@ class _DashboardPageState extends State<DashboardPage> {
           _totalPorRevisar = resultados[1].totalElementos;
           _esperando = resultados[2].datos;
           _totalEsperando = resultados[2].totalElementos;
+          _todas = resultados[3].datos;
+          _totalTodas = resultados[3].totalElementos;
         });
       }
       final cache = _contextoCache;
@@ -113,6 +126,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ...resultados[0].datos,
           ...resultados[1].datos,
           ...resultados[2].datos,
+          ...resultados[3].datos,
         ];
         final mapa = await cache.resolverParaTareas(todas);
         if (mounted) setState(() => _ubicaciones = mapa);
@@ -216,6 +230,12 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  /// Desde «Todas»: mismo flujo con deshacer, y recarga para quitarla de esta lista.
+  Future<void> _completarDesdeTodas(TareaDto tarea) async {
+    await _completarConDeshacer(tarea);
+    if (mounted) await _cargar();
+  }
+
   Future<void> _revisarTarea(TareaDto tarea, EstadoTarea nuevoEstado) async {
     try {
       await widget.tareasApi.cambiarEstado(tarea.id, nuevoEstado);
@@ -270,7 +290,7 @@ class _DashboardPageState extends State<DashboardPage> {
     }
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Pendientes'),
@@ -294,6 +314,7 @@ class _DashboardPageState extends State<DashboardPage> {
               Tab(text: _conTotal('Por hacer', _totalPorHacer)),
               Tab(text: _conTotal('Por revisar', _totalPorRevisar)),
               Tab(text: _conTotal('Esperando revisión', _totalEsperando)),
+              const Tab(text: 'Todas'),
             ],
           ),
         ),
@@ -352,6 +373,25 @@ class _DashboardPageState extends State<DashboardPage> {
               onRecargar: _cargar,
               onAbrir: abrirTarea,
               onAlternarFijada: alternarFijada,
+            ),
+            ListaPorHacer(
+              saludo: 'Todas',
+              total: _totalTodas,
+              tareas: _todas,
+              ubicaciones: _ubicaciones,
+              cargando: _isCargando,
+              mensajeError: _mensajeError,
+              puedeActualizar: puedeActualizar,
+              yoId: yoId,
+              cola: widget.tareasApi.cola,
+              conectividad: widget.tareasApi.conectividad,
+              sincronizador: widget.sincronizador,
+              onRecargar: _cargar,
+              onAbrir: abrirTarea,
+              onAlternarCompletada: _completarDesdeTodas,
+              onAlternarFijada: alternarFijada,
+              tituloVacio: 'Nada abierto',
+              mensajeVacio: 'Aquí aparecen las tareas abiertas de tus organizaciones, equipos y proyectos.',
             ),
           ],
         ),

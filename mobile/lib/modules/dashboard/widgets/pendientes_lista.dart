@@ -13,7 +13,7 @@ import '../../organizaciones/services/contexto_organizacion_cache.dart';
 import '../../tareas/models/tarea_model.dart';
 import '../../tareas/widgets/tarea_fila.dart';
 
-/// Contenido de la pestaña «Por hacer»: tareas abiertas agrupadas por vencimiento.
+/// Contenido de las pestañas «Por hacer» y «Todas»: tareas abiertas agrupadas por vencimiento.
 class ListaPorHacer extends StatelessWidget {
   const ListaPorHacer({
     super.key,
@@ -32,9 +32,14 @@ class ListaPorHacer extends StatelessWidget {
     required this.onAbrir,
     required this.onAlternarCompletada,
     required this.onAlternarFijada,
+    this.tituloVacio = 'Nada pendiente',
+    this.mensajeVacio =
+        'Crea una tarea y aparecerá aquí, ordenada por vencimiento.',
   });
 
   final String saludo;
+  final String tituloVacio;
+  final String mensajeVacio;
   final int total;
   final List<TareaDto> tareas;
   final Map<int, UbicacionTarea> ubicaciones;
@@ -137,11 +142,10 @@ class ListaPorHacer extends StatelessWidget {
           else if (mensajeError != null)
             EstadoError(mensaje: mensajeError!, onReintentar: onRecargar)
           else if (tareas.isEmpty)
-            const EstadoVacio(
+            EstadoVacio(
               icono: LucideIcons.listTodo,
-              titulo: 'Nada pendiente',
-              mensaje:
-                  'Crea una tarea y aparecerá aquí, ordenada por vencimiento.',
+              titulo: tituloVacio,
+              mensaje: mensajeVacio,
             )
           else
             for (final grupo in grupos) ...<Widget>[
