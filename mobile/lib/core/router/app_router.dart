@@ -52,6 +52,8 @@ import '../../modules/tareas/pages/tareas_page.dart';
 import '../auth/sesion_store.dart';
 import '../layout/main_shell.dart';
 import '../notificaciones/recordatorios_service.dart';
+import '../offline/cola_sin_conexion.dart';
+import '../offline/sincronizador_offline.dart';
 import '../push/push_service.dart';
 
 const Set<String> _rutasPublicas = <String>{
@@ -74,6 +76,8 @@ GoRouter crearAppRouter({
   BusquedaApi? busquedaApi,
   PushService? push,
   RecordatoriosService? recordatorios,
+  ColaSinConexion? cola,
+  SincronizadorOffline? sincronizador,
   bool cargarDatosIniciales = true,
 }) {
   final plantillas =
@@ -446,6 +450,7 @@ GoRouter crearAppRouter({
               tareasApi: tareasApi,
               organizacionesApi: organizacionesApi,
               notificacionesApi: notifApi,
+              sincronizador: sincronizador,
               cargarAlIniciar: cargarDatosIniciales,
             ),
           ),
@@ -455,6 +460,7 @@ GoRouter crearAppRouter({
               sesionStore: sesionStore,
               tareasApi: tareasApi,
               organizacionesApi: organizacionesApi,
+              sincronizador: sincronizador,
               cargarAlIniciar: cargarDatosIniciales,
             ),
           ),
@@ -464,6 +470,7 @@ GoRouter crearAppRouter({
               sesionStore: sesionStore,
               notasApi: notasApi,
               tagsApi: tagsApi,
+              sincronizador: sincronizador,
               cargarAlIniciar: cargarDatosIniciales,
             ),
           ),
@@ -476,8 +483,11 @@ GoRouter crearAppRouter({
           ),
           GoRoute(
             path: '/perfil',
-            builder: (context, state) =>
-                PerfilPage(sesionStore: sesionStore, authApi: authApi),
+            builder: (context, state) => PerfilPage(
+              sesionStore: sesionStore,
+              authApi: authApi,
+              cola: cola ?? notasApi.cola ?? tareasApi.cola,
+            ),
           ),
         ],
       ),

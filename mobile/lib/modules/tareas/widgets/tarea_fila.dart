@@ -26,6 +26,7 @@ class TareaFila extends StatelessWidget {
     this.seleccionada = false,
     this.animarSalida = false,
     this.ubicacion,
+    this.pendienteSync = false,
   });
 
   final TareaDto tarea;
@@ -44,6 +45,7 @@ class TareaFila extends StatelessWidget {
   /// Si es `true` (p. ej. en Pendientes), deslizar retira la fila suavemente.
   final bool animarSalida;
   final UbicacionTarea? ubicacion;
+  final bool pendienteSync;
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +162,15 @@ class TareaFila extends StatelessWidget {
                               color: colores.indigoMarca,
                               semanticLabel:
                                   'Se repite: ${tarea.recurrencia!.etiqueta}',
+                            ),
+                          ],
+                          if (pendienteSync || tarea.esLocal) ...<Widget>[
+                            const SizedBox(width: 6),
+                            Icon(
+                              LucideIcons.cloudOff,
+                              size: 14,
+                              color: colores.amberAviso,
+                              semanticLabel: 'Pendiente de sincronizar',
                             ),
                           ],
                         ],

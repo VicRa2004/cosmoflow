@@ -4,6 +4,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/offline/aviso_pendientes.dart';
+import '../../../core/offline/operacion_pendiente.dart';
+import '../../../core/offline/sincronizador_offline.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/confirmar.dart';
@@ -29,6 +31,7 @@ class TareasPage extends StatefulWidget {
     required this.sesionStore,
     required this.tareasApi,
     this.organizacionesApi,
+    this.sincronizador,
     this.organizacionId,
     this.equipoId,
     this.proyectoId,
@@ -43,6 +46,7 @@ class TareasPage extends StatefulWidget {
   final SesionStore sesionStore;
   final TareasApi tareasApi;
   final OrganizacionesApi? organizacionesApi;
+  final SincronizadorOffline? sincronizador;
   final int? organizacionId;
   final int? equipoId;
   final int? proyectoId;
@@ -77,6 +81,7 @@ class _TareasPageState extends State<TareasPage> {
   bool _aplicandoLote = false;
   final Set<int> _seleccionadas = <int>{};
   String? _mensajeError;
+  bool _estabaSincronizando = false;
 
   bool get _enModoSeleccion => _seleccionadas.isNotEmpty;
 
@@ -93,11 +98,22 @@ class _TareasPageState extends State<TareasPage> {
   @override
   void initState() {
     super.initState();
+    _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
+    widget.sincronizador?.addListener(_alCambiarSincronizador);
     if (widget.cargarAlIniciar) _cargar();
+  }
+
+  void _alCambiarSincronizador() {
+    final ahora = widget.sincronizador?.sincronizando ?? false;
+    if (_estabaSincronizando && !ahora && mounted) {
+      _cargar();
+    }
+    _estabaSincronizando = ahora;
   }
 
   @override
   void dispose() {
+    widget.sincronizador?.removeListener(_alCambiarSincronizador);
     _busqueda.dispose();
     super.dispose();
   }
@@ -305,7 +321,11 @@ class _TareasPageState extends State<TareasPage> {
         avisoPendientes(
           cola: widget.tareasApi.cola,
           usuarioId: widget.sesionStore.usuario?.id,
-          ruta: '/tareas',
+          entidad: widget.organizacionId == null
+              ? TipoEntidadOffline.tarea
+              : null,
+          conectividad: widget.tareasApi.conectividad,
+          sincronizador: widget.sincronizador,
           onSincronizado: _cargar,
         ),
       ],
@@ -320,15 +340,24 @@ class _TareasPageState extends State<TareasPage> {
         _filtroEstado == EstadoTarea.pendiente ||
         _filtroEstado == EstadoTarea.enProgreso;
 
+    final uid = widget.sesionStore.usuario?.id;
     Widget fila(TareaDto tarea) => TareaFila(
       key: ValueKey<int>(tarea.id),
       tarea: tarea,
-      yoId: widget.sesionStore.usuario?.id,
+      yoId: uid,
       ubicacion: widget.organizacionId == null ? _ubicaciones[tarea.id] : null,
       puedeActualizar: puedeActualizar,
       modoSeleccion: _enModoSeleccion,
       seleccionada: _seleccionadas.contains(tarea.id),
       animarSalida: saleAlCompletar,
+      pendienteSync:
+          uid != null &&
+          (widget.tareasApi.cola?.esPendiente(
+                uid,
+                TipoEntidadOffline.tarea,
+                tarea.id,
+              ) ??
+              false),
       onLongPress:
           (puedeActualizar || widget.sesionStore.puede('tareas:eliminar'))
           ? () => _alternarSeleccion(tarea.id)

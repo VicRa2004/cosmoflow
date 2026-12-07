@@ -3,6 +3,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/offline/aviso_pendientes.dart';
 import '../../../core/offline/cola_sin_conexion.dart';
+import '../../../core/offline/conectividad_service.dart';
+import '../../../core/offline/operacion_pendiente.dart';
+import '../../../core/offline/sincronizador_offline.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
@@ -23,6 +26,8 @@ class ListaPorHacer extends StatelessWidget {
     required this.puedeActualizar,
     required this.yoId,
     required this.cola,
+    this.conectividad,
+    this.sincronizador,
     required this.onRecargar,
     required this.onAbrir,
     required this.onAlternarCompletada,
@@ -38,6 +43,8 @@ class ListaPorHacer extends StatelessWidget {
   final bool puedeActualizar;
   final int? yoId;
   final ColaSinConexion? cola;
+  final ConectividadService? conectividad;
+  final SincronizadorOffline? sincronizador;
   final Future<void> Function() onRecargar;
   final ValueChanged<TareaDto> onAbrir;
   final ValueChanged<TareaDto> onAlternarCompletada;
@@ -120,7 +127,9 @@ class ListaPorHacer extends StatelessWidget {
           avisoPendientes(
             cola: cola,
             usuarioId: yoId,
-            ruta: '/tareas',
+            entidad: TipoEntidadOffline.tarea,
+            conectividad: conectividad,
+            sincronizador: sincronizador,
             onSincronizado: onRecargar,
           ),
           if (cargando)
@@ -151,6 +160,14 @@ class ListaPorHacer extends StatelessWidget {
                       mostrarEstado: false,
                       puedeActualizar: puedeActualizar,
                       animarSalida: true,
+                      pendienteSync:
+                          yoId != null &&
+                          (cola?.esPendiente(
+                                yoId!,
+                                TipoEntidadOffline.tarea,
+                                tarea.id,
+                              ) ??
+                              false),
                       onTap: () => onAbrir(tarea),
                       onAlternarCompletada: () => onAlternarCompletada(tarea),
                       onAlternarFijada: () => onAlternarFijada(tarea),

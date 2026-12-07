@@ -309,7 +309,10 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
     final tarea = _tarea;
     final store = widget.acciones.sesionStore;
     final colores = context.colores;
-    final puedePlantilla = store.puede('tareas:crear');
+    final puedePlantilla =
+        store.puede('tareas:crear') &&
+        !(tarea?.esLocal ?? false) &&
+        (widget.acciones.tareasApi.conectividad?.tieneRed ?? true);
     final puedeEliminar = store.puede('tareas:eliminar');
     return Scaffold(
       appBar: AppBar(
@@ -481,63 +484,67 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        TarjetaSeccion(
-          mostrarDivisores: false,
-          paddingInterno: const EdgeInsets.all(16),
-          children: <Widget>[
-            AdjuntosTareaSection(
-              contenido: tarea.contenido,
-              adjuntosApi: _adjuntosApi,
-              organizacionId: tarea.organizacionId,
-              equipoId: tarea.equipoId,
-              proyectoId: tarea.proyectoId,
-              puedeEditar: puedeActualizar && store.puede('adjuntos:crear'),
-              onAdjuntoSubido: (adjunto, alt) =>
-                  _alSubirAdjunto(tarea, adjunto, alt),
-              onEliminarAdjunto: (adjunto) =>
-                  _alEliminarAdjunto(tarea, adjunto),
-              selectorArchivo: widget.selectorArchivo,
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        TarjetaSeccion(
-          mostrarDivisores: false,
-          paddingInterno: const EdgeInsets.all(16),
-          children: <Widget>[
-            ArchivosAdjuntos(
-              recurso: 'tareas',
-              id: tarea.id,
-              adjuntosApi: _adjuntosApi,
-              puedeEditar: puedeActualizar,
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        TarjetaSeccion(
-          mostrarDivisores: false,
-          paddingInterno: const EdgeInsets.symmetric(vertical: 8),
-          children: <Widget>[
-            ComentariosTareaSection(
-              tarea: tarea,
-              comentariosApi: _comentariosApi,
-              yoId: widget.acciones.sesionStore.usuario?.id,
-              miembros: _mencionables,
-              cargarAlIniciar: widget.cargarComentarios,
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        TarjetaSeccion(
-          mostrarDivisores: false,
-          children: <Widget>[
-            ActividadTareaSection(
-              tareaId: tarea.id,
-              tareasApi: widget.acciones.tareasApi,
-            ),
-          ],
-        ),
+        if (!tarea.esLocal &&
+            (widget.acciones.tareasApi.conectividad?.tieneRed ??
+                true)) ...<Widget>[
+          const SizedBox(height: 14),
+          TarjetaSeccion(
+            mostrarDivisores: false,
+            paddingInterno: const EdgeInsets.all(16),
+            children: <Widget>[
+              AdjuntosTareaSection(
+                contenido: tarea.contenido,
+                adjuntosApi: _adjuntosApi,
+                organizacionId: tarea.organizacionId,
+                equipoId: tarea.equipoId,
+                proyectoId: tarea.proyectoId,
+                puedeEditar: puedeActualizar && store.puede('adjuntos:crear'),
+                onAdjuntoSubido: (adjunto, alt) =>
+                    _alSubirAdjunto(tarea, adjunto, alt),
+                onEliminarAdjunto: (adjunto) =>
+                    _alEliminarAdjunto(tarea, adjunto),
+                selectorArchivo: widget.selectorArchivo,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TarjetaSeccion(
+            mostrarDivisores: false,
+            paddingInterno: const EdgeInsets.all(16),
+            children: <Widget>[
+              ArchivosAdjuntos(
+                recurso: 'tareas',
+                id: tarea.id,
+                adjuntosApi: _adjuntosApi,
+                puedeEditar: puedeActualizar,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TarjetaSeccion(
+            mostrarDivisores: false,
+            paddingInterno: const EdgeInsets.symmetric(vertical: 8),
+            children: <Widget>[
+              ComentariosTareaSection(
+                tarea: tarea,
+                comentariosApi: _comentariosApi,
+                yoId: widget.acciones.sesionStore.usuario?.id,
+                miembros: _mencionables,
+                cargarAlIniciar: widget.cargarComentarios,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TarjetaSeccion(
+            mostrarDivisores: false,
+            children: <Widget>[
+              ActividadTareaSection(
+                tareaId: tarea.id,
+                tareasApi: widget.acciones.tareasApi,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

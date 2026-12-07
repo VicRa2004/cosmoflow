@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/auth/sesion_store.dart';
+import '../../../core/offline/sincronizador_offline.dart';
 import '../../notificaciones/api/notificaciones_api.dart';
 import '../../notificaciones/widgets/boton_notificaciones.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
@@ -22,6 +23,7 @@ class DashboardPage extends StatefulWidget {
     required this.tareasApi,
     this.organizacionesApi,
     this.notificacionesApi,
+    this.sincronizador,
     this.cargarAlIniciar = true,
   });
 
@@ -29,6 +31,7 @@ class DashboardPage extends StatefulWidget {
   final TareasApi tareasApi;
   final OrganizacionesApi? organizacionesApi;
   final NotificacionesApi? notificacionesApi;
+  final SincronizadorOffline? sincronizador;
   final bool cargarAlIniciar;
 
   @override
@@ -53,11 +56,28 @@ class _DashboardPageState extends State<DashboardPage> {
   int _totalEsperando = 0;
   bool _isCargando = false;
   String? _mensajeError;
+  bool _estabaSincronizando = false;
 
   @override
   void initState() {
     super.initState();
+    _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
+    widget.sincronizador?.addListener(_alCambiarSincronizador);
     if (widget.cargarAlIniciar) _cargar();
+  }
+
+  void _alCambiarSincronizador() {
+    final ahora = widget.sincronizador?.sincronizando ?? false;
+    if (_estabaSincronizando && !ahora && mounted) {
+      _cargar();
+    }
+    _estabaSincronizando = ahora;
+  }
+
+  @override
+  void dispose() {
+    widget.sincronizador?.removeListener(_alCambiarSincronizador);
+    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -296,6 +316,8 @@ class _DashboardPageState extends State<DashboardPage> {
               puedeActualizar: puedeActualizar,
               yoId: yoId,
               cola: widget.tareasApi.cola,
+              conectividad: widget.tareasApi.conectividad,
+              sincronizador: widget.sincronizador,
               onRecargar: _cargar,
               onAbrir: abrirTarea,
               onAlternarCompletada: _completarConDeshacer,

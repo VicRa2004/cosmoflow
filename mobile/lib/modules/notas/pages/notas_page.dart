@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/offline/aviso_pendientes.dart';
+import '../../../core/offline/operacion_pendiente.dart';
+import '../../../core/offline/sincronizador_offline.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/theme/tema_app.dart';
 import '../../../core/widgets/avisos.dart';
@@ -36,6 +38,7 @@ class NotasPage extends StatefulWidget {
     required this.sesionStore,
     required this.notasApi,
     required this.tagsApi,
+    this.sincronizador,
     this.proyectoId,
     this.organizacionId,
     this.mostrarAppBar = true,
@@ -45,6 +48,7 @@ class NotasPage extends StatefulWidget {
   final SesionStore sesionStore;
   final NotasApi notasApi;
   final TagsApi tagsApi;
+  final SincronizadorOffline? sincronizador;
   final int? proyectoId;
   final int? organizacionId;
   final bool mostrarAppBar;
@@ -70,6 +74,7 @@ class _NotasPageState extends State<NotasPage> {
   bool _enCuadricula = true;
   int? _carpetaAbierta;
   bool _arrastrando = false;
+  bool _estabaSincronizando = false;
 
   bool get _enModoFiltro => _busqueda.text.trim().isNotEmpty || _tagId != null;
 
@@ -88,6 +93,8 @@ class _NotasPageState extends State<NotasPage> {
   @override
   void initState() {
     super.initState();
+    _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
+    widget.sincronizador?.addListener(_alCambiarSincronizador);
     unawaited(_cargarVista());
     if (widget.cargarAlIniciar) {
       unawaited(_cargarOrden());
@@ -95,8 +102,17 @@ class _NotasPageState extends State<NotasPage> {
     }
   }
 
+  void _alCambiarSincronizador() {
+    final ahora = widget.sincronizador?.sincronizando ?? false;
+    if (_estabaSincronizando && !ahora && mounted) {
+      unawaited(_cargar());
+    }
+    _estabaSincronizando = ahora;
+  }
+
   @override
   void dispose() {
+    widget.sincronizador?.removeListener(_alCambiarSincronizador);
     _busqueda.dispose();
     _focoBusqueda.dispose();
     super.dispose();
@@ -399,6 +415,15 @@ class _NotasPageState extends State<NotasPage> {
 
   Widget _filaNota(NotaDto nota, {int nivel = 0}) {
     final store = widget.sesionStore;
+    final uid = store.usuario?.id;
+    final pendiente =
+        uid != null &&
+        (widget.notasApi.cola?.esPendiente(
+              uid,
+              TipoEntidadOffline.nota,
+              nota.id,
+            ) ??
+            false);
     return _arrastrable(
       (esCarpeta: false, id: nota.id, nombre: nota.titulo),
       NotaFila(
@@ -409,6 +434,7 @@ class _NotasPageState extends State<NotasPage> {
         puedeEditar: store.puede('notas:actualizar'),
         puedeCrear: store.puede('notas:crear'),
         puedeEliminar: store.puede('notas:eliminar'),
+        pendienteSync: pendiente,
         onAccion: (a) => _manejarAccionNota(nota, a),
       ),
     );
@@ -931,7 +957,11 @@ class _NotasPageState extends State<NotasPage> {
               avisoPendientes(
                 cola: widget.notasApi.cola,
                 usuarioId: store.usuario?.id,
-                ruta: '/notas',
+                entidad: widget.proyectoId == null
+                    ? TipoEntidadOffline.nota
+                    : null,
+                conectividad: widget.notasApi.conectividad,
+                sincronizador: widget.sincronizador,
                 onSincronizado: _cargar,
               ),
               if (_isCargando)

@@ -300,6 +300,7 @@ class RecordatoriosService {
   /// Reprograma o cancela los recordatorios locales de una tarea puntual
   /// cuando se crea, edita o cambia de estado.
   Future<void> actualizarTarea(TareaDto tarea) async {
+    if (tarea.id < 0) return;
     try {
       await cancelarTarea(tarea.id);
       if (!tarea.estado.isAbierta) return;
@@ -318,6 +319,7 @@ class RecordatoriosService {
 
   /// Cancela todos los recordatorios locales asociados a una tarea eliminada.
   Future<void> cancelarTarea(int tareaId) async {
+    if (tareaId < 0) return;
     try {
       for (final id in idsDeTarea(tareaId)) {
         await _cancelarId(id);
