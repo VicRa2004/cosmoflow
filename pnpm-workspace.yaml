@@ -8,3 +8,22 @@ allowBuilds:
   bcrypt: true
   esbuild: false
   prisma: true
+overrides:
+  'micromark-extension-math>katex': '>=0.19.1'
+  dompurify: '>=3.5.1'
+  'glob>minimatch': '>=11.0.10'
+minimumReleaseAgeExclude:
+  - '@sentry/bun@11.24.0'
+  - '@sentry/bundler-plugins@11.24.0'
+  - '@sentry/core@11.24.0'
+  - '@sentry/node@11.24.0'
+  - '@sentry/opentelemetry@11.24.0'
+  - '@sentry/server-runtime-injection@11.24.0'
+  - '@sentry/server-utils@11.24.0'
+  - hono@4.13.24
+  - '@sentry/browser-utils@11.24.0'
+  - '@sentry/browser@11.24.0'
+  - '@sentry/feedback@11.24.0'
+  - '@sentry/react@11.24.0'
+  - '@sentry/replay-canvas@11.24.0'
+  - '@sentry/replay@11.24.0'
