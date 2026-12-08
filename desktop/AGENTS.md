@@ -31,13 +31,15 @@ desktop/
 ├── .agents/skills/     # gpui-kit y gpui-kit-design-guides (oficiales de longbridge/gpui-kit)
 └── src/
     ├── main.rs         # arranque, ventana, ApiGlobal
-    ├── api.rs          # cliente HTTP + sesión
+    ├── api.rs          # cliente HTTP + sesión (y entrada al modo sin conexión)
+    ├── offline.rs      # copia local de lecturas + cola de cambios sin conexión
     ├── modelos.rs      # DTOs del backend (solo los campos usados)
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos
     ├── espacio.rs      # sidebar, atajos y paleta de comandos (Ctrl/Cmd+K)
     ├── tarea_rapida.rs # ventanita «Tarea rápida» (solo título) que abre el atajo global
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
+    ├── conversacion_tarea.rs # comentarios (con respuestas) y actividad bajo el detalle de tarea (Pendientes y Tareas)
     ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles) en <config del SO>/cosmoflow/preferencias.json
     ├── sistema/        # integración con el SO: avisos nativos con botones (Completar, Posponer un día), enlaces `cosmoflow://` e insignia
     │   └── linux.rs    # D-Bus: instancia única, `.desktop` propio, búsqueda de GNOME, insignia del dock
@@ -59,6 +61,16 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 - El sidebar de la app se ve siempre. Perfil y Configuración son pestañas (Cuenta, Seguridad, Apariencia, Notificaciones, Acerca de) de `PerfilView`, no una pantalla aparte.
 - «Atrás» recorre el historial de secciones de `Espacio`; si la sección tiene un detalle abierto (proyecto o equipo en Organizaciones), lo cierra primero.
 - Textos de UI y código en español (ver `../AGENTS.md`).
+
+## Sin conexión (`src/offline.rs`)
+
+Equivalente a `mobile/lib/core/offline`, pero dentro de `Api`, transparente para las vistas:
+
+- **Lecturas:** cada `GET` correcto se guarda (hasta 300 rutas; las búsquedas no). Sin red se sirve lo guardado; una búsqueda sin red filtra el listado guardado. Al entrar y al recuperar la red, `Api::precargar` descarga las rutas por defecto de cada sección.
+- **Escrituras:** sin red, `POST /tareas|/notas|/carpetas` y `PUT`/`DELETE` de `/<entidad>/{id}` **personales** se encolan (compactadas como en móvil) y se pintan encima de las lecturas. Lo creado sin red tiene id negativo hasta sincronizar. Lo de organización, equipo o proyecto sigue necesitando red.
+- **Sincronización:** `Api::sincronizar` envía la cola en orden (con `Idempotency-Key`), traduce ids locales (`carpetaId`, `padreId`, `dependeDeId`) y se detiene ante red/401/409/5xx; otros 4xx descartan el cambio; un `PUT` con 404 vuelve a crear el elemento. `Espacio` lo intenta cada 10 s, al hacer otro cambio con red y desde el indicador de la barra superior o la paleta («Sincronizar cambios sin conexión»).
+- **Sesión:** si al arrancar el refresh no llega al servidor, entra con el último usuario guardado; el token se renueva en la primera petición con red.
+- Archivo: `<datos del SO>/cosmoflow/offline.json` (permisos 0600). Cerrar sesión borra las lecturas pero conserva la cola de ese usuario; entrar con otro usuario la descarta.
 
 ## Operación
 

@@ -1,8 +1,8 @@
 //! DTOs del backend (ver `frontend/src/core/api/schema.gen.ts`). Solo los campos que usa la app.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Usuario {
     pub id: i64,

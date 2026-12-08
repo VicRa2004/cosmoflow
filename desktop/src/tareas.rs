@@ -17,6 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::conversacion_tarea::ConversacionTarea;
 use crate::editor_tarea::{self, Ambito, color_hex};
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tag, Tarea};
 
@@ -42,6 +43,7 @@ pub struct TareasView {
     error: Option<SharedString>,
     /// Descarta respuestas de una carga anterior si el filtro cambió entretanto.
     revision: u64,
+    conversacion: Option<Entity<ConversacionTarea>>,
     _suscripciones: Vec<Subscription>,
 }
 
@@ -64,6 +66,7 @@ impl TareasView {
             cargando: false,
             error: None,
             revision: 0,
+            conversacion: None,
             _suscripciones: vec![sub],
         };
         vista.cargar(window, cx);
@@ -464,8 +467,14 @@ impl TareasView {
             .children(tags)
     }
 
-    fn detalle(&self, t: &Tarea, cx: &mut Context<Self>) -> impl IntoElement {
+    fn detalle(
+        &mut self,
+        t: &Tarea,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let id = t.id;
+        let conversacion = ConversacionTarea::para(&mut self.conversacion, id, window, cx);
         let hechas = t.subtareas.iter().filter(|s| s.completada).count();
         v_flex()
             .id("detalle-tarea")
@@ -559,11 +568,12 @@ impl TareasView {
                         .selectable(true),
                 )
             })
+            .child(conversacion)
     }
 }
 
 impl Render for TareasView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let seleccionada = self
             .seleccion
             .and_then(|id| self.tareas.iter().find(|t| t.id == id))
@@ -655,6 +665,7 @@ impl Render for TareasView {
                     .child(format!("{} tareas", self.total)),
             );
 
+        let detalle = seleccionada.map(|t| self.detalle(&t, window, cx).into_any_element());
         h_resizable("tareas-paneles")
             .on_resize(crate::preferencias::guardar_ancho_panel(
                 "tareas-paneles",
@@ -667,8 +678,8 @@ impl Render for TareasView {
                     .child(lista),
             )
             .child(resizable_panel().child(div().size_full().map(|d| {
-                match seleccionada {
-                    Some(t) => d.child(self.detalle(&t, cx)),
+                match detalle {
+                    Some(detalle) => d.child(detalle),
                     None => d
                         .flex()
                         .items_center()
