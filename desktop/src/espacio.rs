@@ -1,6 +1,7 @@
 //! Espacio de trabajo: sidebar persistente + sección activa, atajos y paleta de comandos.
 
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
@@ -11,6 +12,7 @@ use gpui_kit::component::{
     command::{Command, CommandGroup, CommandItem, CommandState},
     kbd::Kbd,
     menu::{DropdownMenu as _, PopupMenuItem},
+    notification::Notification,
     sidebar::{Sidebar, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuItem},
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -103,6 +105,8 @@ enum Seccion {
 
 /// Pasos que recuerda «Atrás»; más allá se descartan los más viejos.
 const MAX_HISTORIAL: usize = 50;
+/// Cada cuánto se comprueba la conexión y se envían los cambios hechos sin ella.
+const INTERVALO_SINCRONIZACION: Duration = Duration::from_secs(10);
 
 pub enum EventoEspacio {
     SesionCerrada,
@@ -129,8 +133,13 @@ pub struct Espacio {
     papelera: Option<Entity<PapeleraView>>,
     perfil: Option<Entity<PerfilView>>,
     no_leidas: usize,
+    /// Estado del modo sin conexión que pinta la barra superior.
+    sin_conexion: bool,
+    pendientes: usize,
+    sincronizando: bool,
     foco: FocusHandle,
     _suscripciones: Vec<Subscription>,
+    _sincronizacion: Task<()>,
 }
 
 impl Espacio {
@@ -154,6 +163,32 @@ impl Espacio {
         cx.defer_in(window, |this, window, cx| {
             this.abrir_enlace_pendiente(window, cx)
         });
+        let api = crate::api(cx);
+        let _sincronizacion = cx.spawn_in(window, async move |this, cx| {
+            // Al entrar: lo pendiente de otra sesión y la copia para trabajar sin red.
+            let api_inicio = api.clone();
+            cx.background_spawn(async move {
+                let _ = api_inicio.sincronizar();
+                api_inicio.precargar();
+            })
+            .await;
+            loop {
+                if this.update(cx, |e, cx| e.refrescar_conexion(cx)).is_err() {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(INTERVALO_SINCRONIZACION)
+                    .await;
+                if api.sin_conexion() || api.pendientes() > 0 {
+                    let viva = this
+                        .update_in(cx, |e, window, cx| e.sincronizar(false, window, cx))
+                        .is_ok();
+                    if !viva {
+                        break;
+                    }
+                }
+            }
+        });
         Self {
             usuario,
             seccion: Seccion::Inicio,
@@ -170,9 +205,81 @@ impl Espacio {
             papelera: None,
             perfil: None,
             no_leidas,
+            sin_conexion: false,
+            pendientes: 0,
+            sincronizando: false,
             foco,
             _suscripciones: vec![sub_notifs],
+            _sincronizacion,
         }
+    }
+
+    fn refrescar_conexion(&mut self, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        let (sin_conexion, pendientes) = (api.sin_conexion(), api.pendientes());
+        if (sin_conexion, pendientes) != (self.sin_conexion, self.pendientes) {
+            self.sin_conexion = sin_conexion;
+            self.pendientes = pendientes;
+            cx.notify();
+        }
+    }
+
+    /// Envía lo hecho sin conexión y, si vuelve la red, recarga la sección y la copia local.
+    /// `avisar`: lo pidió la persona (botón o paleta), así que se informa del resultado.
+    fn sincronizar(&mut self, avisar: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sincronizando {
+            return;
+        }
+        self.sincronizando = true;
+        cx.notify();
+        let api = crate::api(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let (estaba_sin_red, r) = cx
+                .background_spawn(async move {
+                    let estaba_sin_red = api.sin_conexion();
+                    if estaba_sin_red {
+                        // Sondea la red: si responde, ya queda la copia al día.
+                        api.precargar();
+                    }
+                    let r = if api.sin_conexion() {
+                        Err(None)
+                    } else {
+                        api.sincronizar().map_err(|e| Some(e.mensaje))
+                    };
+                    if !api.sin_conexion() && matches!(r, Ok(n) if n > 0) {
+                        api.precargar();
+                    }
+                    (estaba_sin_red, r)
+                })
+                .await;
+            this.update_in(cx, |e, window, cx| {
+                e.sincronizando = false;
+                e.refrescar_conexion(cx);
+                let enviados = *r.as_ref().unwrap_or(&0);
+                if (estaba_sin_red && !e.sin_conexion) || enviados > 0 {
+                    e.recargar(window, cx);
+                }
+                let aviso = match r {
+                    Ok(n) if n > 0 => Some(Notification::success(format!(
+                        "Se sincronizaron {n} cambios hechos sin conexión."
+                    ))),
+                    Ok(_) if avisar => Some(Notification::success("Todo está sincronizado.")),
+                    Err(None) if avisar => Some(Notification::warning(
+                        "Sigues sin conexión. Los cambios se enviarán cuando vuelva.",
+                    )),
+                    Err(Some(m)) if avisar => {
+                        Some(Notification::error(format!("No se pudo sincronizar: {m}")))
+                    }
+                    _ => None,
+                };
+                if let Some(aviso) = aviso {
+                    window.push_notification(aviso, cx);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Devuelve la vista de la ranura y la crea (y carga) la primera vez que se pide.
@@ -476,6 +583,11 @@ impl Espacio {
                 Rc::new(|e, w, cx| e.recargar(w, cx)),
             ),
             (
+                "Sincronizar cambios sin conexión",
+                IconName::CloudUpload,
+                Rc::new(|e, w, cx| e.sincronizar(true, w, cx)),
+            ),
+            (
                 "Abrir en la web",
                 IconName::Globe,
                 Rc::new(|_, _, cx| {
@@ -729,6 +841,41 @@ impl Espacio {
             })
     }
 
+    /// «Sin conexión» o cambios por enviar; al pulsar, intenta sincronizar.
+    fn indicador_conexion(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let pendientes = match self.pendientes {
+            0 => String::new(),
+            1 => " · 1 cambio pendiente".into(),
+            n => format!(" · {n} cambios pendientes"),
+        };
+        let (icono, texto, ayuda) = if self.sin_conexion {
+            (
+                IconName::CloudOff,
+                format!("Sin conexión{pendientes}"),
+                "Trabajas con la copia local. Las tareas, notas y carpetas personales se \
+                 guardan y se enviarán al volver la conexión.",
+            )
+        } else if self.pendientes > 0 {
+            (
+                IconName::CloudUpload,
+                format!("Sincronizar{pendientes}"),
+                "Enviar ahora los cambios hechos sin conexión",
+            )
+        } else {
+            return None;
+        };
+        Some(
+            button::Button::new("estado-conexion")
+                .ghost()
+                .small()
+                .icon(icono)
+                .label(texto)
+                .loading(self.sincronizando)
+                .tooltip(ayuda)
+                .on_click(cx.listener(|e, _, w, cx| e.sincronizar(true, w, cx))),
+        )
+    }
+
     /// Equivale al `Navbar` de la web: búsqueda (paleta) y campana, alineadas a la derecha.
     fn barra_superior(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let no_leidas = self.no_leidas;
@@ -748,6 +895,7 @@ impl Espacio {
                     .justify_end()
                     .gap_1()
                     .pr_2()
+                    .children(self.indicador_conexion(cx))
                     .child(
                         button::Button::new("abrir-paleta")
                             .ghost()

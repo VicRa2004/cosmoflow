@@ -140,6 +140,7 @@ pub struct InicioView {
     cargando: bool,
     error: Option<SharedString>,
     revision: u64,
+    conversacion: Option<Entity<crate::conversacion_tarea::ConversacionTarea>>,
 }
 
 impl InicioView {
@@ -153,6 +154,7 @@ impl InicioView {
             cargando: false,
             error: None,
             revision: 0,
+            conversacion: None,
         };
         vista.cargar(window, cx);
         vista
@@ -588,7 +590,12 @@ impl InicioView {
             })
     }
 
-    fn render_detalle(&self, hoy: FechaCivil, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_detalle(
+        &mut self,
+        hoy: FechaCivil,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let seleccionada = self
             .seleccion
             .and_then(|id| self.lista().iter().find(|t| t.id == id))
@@ -608,6 +615,12 @@ impl InicioView {
                         .child(self.botones_accion(&t, "detalle", cx)),
                 )
                 .child(detalle_tarea_solo_lectura(&t, hoy, cx))
+                .child(crate::conversacion_tarea::ConversacionTarea::para(
+                    &mut self.conversacion,
+                    t.id,
+                    window,
+                    cx,
+                ))
                 .into_any_element(),
             None => v_flex()
                 .size_full()
@@ -629,7 +642,7 @@ impl InicioView {
 }
 
 impl Render for InicioView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let hoy = FechaCivil::hoy_utc();
         v_flex().size_full().child(self.render_cabecera(cx)).child(
             div().flex_1().min_h_0().child(
@@ -643,7 +656,7 @@ impl Render for InicioView {
                         resizable_panel()
                             .size(crate::preferencias::ancho_panel("inicio-paneles", 360., cx))
                             .size_range(px(260.)..px(720.))
-                            .child(self.render_detalle(hoy, cx)),
+                            .child(self.render_detalle(hoy, window, cx)),
                     ),
             ),
         )

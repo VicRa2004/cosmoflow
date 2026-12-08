@@ -5,7 +5,8 @@
 //! refresh token en el cuerpo; se guarda en el llavero del sistema y el access token
 //! vive solo en memoria.
 
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -14,6 +15,7 @@ use serde_json::Value;
 use ureq::Agent;
 
 use crate::modelos::Usuario;
+use crate::offline::{self, Tipo};
 
 const URL_POR_DEFECTO: &str = "https://cosmoflow.saasil.mx/api";
 
@@ -51,6 +53,11 @@ pub struct Api {
     usuario: Mutex<Option<Usuario>>,
     /// Serializa las renovaciones: con varios 401 a la vez solo uno llama a `/auth/refresh`.
     renovando: Mutex<()>,
+    /// Copia local y cola de cambios sin conexión (`offline.rs`).
+    offline: Mutex<offline::Estado>,
+    /// El último intento no llegó al servidor.
+    sin_conexion: AtomicBool,
+    sincronizando: Mutex<()>,
 }
 
 impl Api {
@@ -67,6 +74,9 @@ impl Api {
             access_token: Mutex::new(None),
             usuario: Mutex::new(None),
             renovando: Mutex::new(()),
+            offline: Mutex::new(offline::Estado::cargar()),
+            sin_conexion: AtomicBool::new(false),
+            sincronizando: Mutex::new(()),
         })
     }
 
@@ -90,27 +100,191 @@ impl Api {
     }
 
     pub fn get<T: DeserializeOwned>(&self, ruta: &str) -> Resultado<T> {
-        decodificar(self.pedir("GET", ruta, None)?)
+        decodificar(self.leer(ruta)?)
     }
 
     pub fn post<T: DeserializeOwned>(&self, ruta: &str, cuerpo: Value) -> Resultado<T> {
-        decodificar(self.pedir("POST", ruta, Some(cuerpo))?)
+        decodificar(self.mutar("POST", ruta, Some(cuerpo))?)
     }
 
     pub fn put<T: DeserializeOwned>(&self, ruta: &str, cuerpo: Value) -> Resultado<T> {
-        decodificar(self.pedir("PUT", ruta, Some(cuerpo))?)
+        decodificar(self.mutar("PUT", ruta, Some(cuerpo))?)
     }
 
     pub fn delete(&self, ruta: &str) -> Resultado<()> {
-        self.pedir("DELETE", ruta, None).map(|_| ())
+        self.mutar("DELETE", ruta, None).map(|_| ())
     }
 
     pub fn post_vacio(&self, ruta: &str) -> Resultado<()> {
-        self.pedir("POST", ruta, None).map(|_| ())
+        self.mutar("POST", ruta, None).map(|_| ())
     }
 
     pub fn put_vacio(&self, ruta: &str) -> Resultado<()> {
-        self.pedir("PUT", ruta, None).map(|_| ())
+        self.mutar("PUT", ruta, None).map(|_| ())
+    }
+
+    fn estado(&self) -> MutexGuard<'_, offline::Estado> {
+        self.offline.lock().unwrap()
+    }
+
+    /// `true` si la última petición no llegó al servidor.
+    pub fn sin_conexion(&self) -> bool {
+        self.sin_conexion.load(Ordering::Relaxed)
+    }
+
+    /// Cambios hechos sin conexión que faltan por enviar.
+    pub fn pendientes(&self) -> usize {
+        self.estado().cola.len()
+    }
+
+    /// `GET` con red guarda la respuesta; sin red sirve la guardada. Con cambios en cola,
+    /// se pintan encima en ambos casos.
+    fn leer(&self, ruta: &str) -> Resultado<Value> {
+        match self.pedir("GET", ruta, None) {
+            Ok(v) => {
+                let mut estado = self.estado();
+                if estado.guardar_respuesta(ruta, &v) {
+                    estado.guardar();
+                }
+                Ok(if estado.cola.is_empty() {
+                    v
+                } else {
+                    estado.aplicar_cola(ruta, v)
+                })
+            }
+            Err(e) if e.estado.is_none() => self.estado().leer(ruta).ok_or(e),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Escrituras: sin red, las de tareas, notas y carpetas personales van a la cola.
+    fn mutar(&self, metodo: &str, ruta: &str, cuerpo: Option<Value>) -> Resultado<Value> {
+        let entidad = offline::ruta_entidad(ruta);
+        // Lo encolado va antes que esto: si no, se aplicaría después y lo pisaría.
+        if entidad.is_some() && !self.sin_conexion() && self.pendientes() > 0 {
+            let _ = self.sincronizar();
+        }
+        let ruta = self.estado().resolver_ruta(ruta);
+        let local_sin_enviar =
+            matches!(offline::ruta_entidad(&ruta), Some((_, Some(id))) if id < 0);
+        let resultado = if local_sin_enviar {
+            Err(ErrorApi {
+                estado: None,
+                mensaje: "Pendiente de sincronizar".into(),
+            })
+        } else {
+            let cuerpo = cuerpo
+                .as_ref()
+                .map(|c| self.estado().resolver_referencias(c));
+            self.pedir(metodo, &ruta, cuerpo)
+        };
+        match resultado {
+            Err(e) if e.estado.is_none() => {
+                let mut estado = self.estado();
+                let r = estado.encolar(metodo, &ruta, cuerpo.as_ref(), offline::nueva_clave());
+                if r.is_some() {
+                    estado.guardar();
+                }
+                r.ok_or(e)
+            }
+            r => r,
+        }
+    }
+
+    /// Envía en orden los cambios hechos sin conexión. Se para al primer fallo de red, 401,
+    /// 409 o 5xx (se reintenta luego); otros errores descartan ese cambio, como en móvil.
+    pub fn sincronizar(&self) -> Resultado<usize> {
+        let _turno = self.sincronizando.lock().unwrap();
+        let mut enviadas = 0;
+        loop {
+            let Some(op) = self.estado().cola.first().cloned() else {
+                break;
+            };
+            let (id, datos, base) = {
+                let e = self.estado();
+                (
+                    e.id_real(&op.entidad, op.id),
+                    e.resolver_referencias(&op.datos),
+                    format!("/{}", op.entidad),
+                )
+            };
+            let ruta = format!("{base}/{id}");
+            let r = match op.tipo {
+                Tipo::Crear => self.pedir_con_clave("POST", &base, Some(datos), Some(&op.clave)),
+                // Su creación se descartó: no hay a qué aplicarlo.
+                _ if id < 0 => Ok(Value::Null),
+                Tipo::Actualizar => match self.pedir("PUT", &ruta, Some(datos)) {
+                    // Alguien lo borró mientras: se vuelve a crear con la versión local.
+                    Err(e) if e.estado == Some(404) => {
+                        // Aparte: el candado no puede seguir tomado durante la petición.
+                        let cuerpo = self.estado().cuerpo_recreacion(&op);
+                        match cuerpo {
+                            Some(c) => {
+                                self.pedir_con_clave("POST", &base, Some(c), Some(&op.clave))
+                            }
+                            None => Err(e),
+                        }
+                    }
+                    r => r,
+                },
+                Tipo::Eliminar => match self.pedir("DELETE", &ruta, None) {
+                    Err(e) if e.estado == Some(404) => Ok(Value::Null),
+                    r => r,
+                },
+            };
+            let mut estado = self.estado();
+            match r {
+                Ok(v) => {
+                    if let Some(real) = v.get("id").and_then(Value::as_i64)
+                        && op.id < 0
+                    {
+                        estado.registrar_id(&op.entidad, op.id, real);
+                    }
+                    enviadas += 1;
+                }
+                Err(e) if e.estado.is_none_or(|s| s == 401 || s == 409 || s >= 500) => {
+                    return Err(e);
+                }
+                Err(e) => eprintln!(
+                    "Cambio sin conexión descartado ({} {}): {e}",
+                    op.entidad, op.id
+                ),
+            }
+            // Si mientras se enviaba se le sumó otro cambio, se conserva como edición.
+            if let Some(primera) = estado.cola.first_mut()
+                && primera.clave == op.clave
+            {
+                if primera.datos == op.datos {
+                    estado.cola.remove(0);
+                } else if primera.tipo == Tipo::Crear {
+                    primera.tipo = Tipo::Actualizar;
+                    primera.clave = offline::nueva_clave();
+                }
+            }
+            estado.guardar();
+        }
+        Ok(enviadas)
+    }
+
+    /// Descarga lo que se abre al entrar en cada sección para tenerlo sin conexión.
+    pub fn precargar(&self) {
+        for ruta in [
+            "/tareas/pendientes?limite=100&sinRevision=true",
+            "/tareas/pendientes?limite=100&sinRevision=true&todas=true",
+            "/tareas?porRevisar=true&limite=100",
+            "/tareas?asignadas=true&estado=en_revision&limite=100",
+            "/tareas?limite=100",
+            "/notas?limite=100",
+            "/carpetas",
+            "/tags?limite=100",
+            "/plantillas",
+            "/recordatorios?limite=100",
+            "/organizaciones?limite=50",
+        ] {
+            if self.leer(ruta).is_err() && self.sin_conexion() {
+                return;
+            }
+        }
     }
 
     pub fn login(&self, email: &str, password: &str) -> Resultado<Login> {
@@ -145,9 +319,22 @@ impl Api {
         self.renovar()
     }
 
-    /// Recupera la sesión guardada en el llavero al arrancar la app.
+    /// Recupera la sesión guardada en el llavero al arrancar la app. Sin red entra con el
+    /// último usuario (modo sin conexión); el token se renueva en la primera petición con red.
     pub fn restaurar(&self) -> Resultado<Usuario> {
-        self.renovar()
+        match self.renovar() {
+            Err(e) if e.estado.is_none() => {
+                let usuario = self
+                    .estado()
+                    .usuario
+                    .clone()
+                    .and_then(|u| serde_json::from_value::<Usuario>(u).ok())
+                    .ok_or(e)?;
+                *self.usuario.lock().unwrap() = Some(usuario.clone());
+                Ok(usuario)
+            }
+            r => r,
+        }
     }
 
     pub fn logout(&self) {
@@ -157,6 +344,7 @@ impl Api {
         llavero::borrar();
         *self.access_token.lock().unwrap() = None;
         *self.usuario.lock().unwrap() = None;
+        self.estado().cerrar_sesion();
     }
 
     /// Cambia la contraseña actual (`PUT /api/auth/password`); revoca el resto de sesiones.
@@ -188,6 +376,7 @@ impl Api {
         llavero::borrar();
         *self.access_token.lock().unwrap() = None;
         *self.usuario.lock().unwrap() = None;
+        self.estado().cerrar_sesion();
         r.map(|_| ())
     }
 
@@ -207,6 +396,9 @@ impl Api {
         }
         *self.access_token.lock().unwrap() = Some(sesion.access_token);
         *self.usuario.lock().unwrap() = Some(sesion.usuario.clone());
+        if let Ok(u) = serde_json::to_value(&sesion.usuario) {
+            self.estado().fijar_usuario(u);
+        }
         Ok(sesion.usuario)
     }
 
@@ -231,14 +423,24 @@ impl Api {
     }
 
     fn pedir(&self, metodo: &str, ruta: &str, cuerpo: Option<Value>) -> Resultado<Value> {
+        self.pedir_con_clave(metodo, ruta, cuerpo, None)
+    }
+
+    fn pedir_con_clave(
+        &self,
+        metodo: &str,
+        ruta: &str,
+        cuerpo: Option<Value>,
+        clave: Option<&str>,
+    ) -> Resultado<Value> {
         let token_usado = self.access_token.lock().unwrap().clone();
-        match self.enviar(metodo, ruta, cuerpo.clone(), None) {
+        match self.enviar_con_clave(metodo, ruta, cuerpo.clone(), None, clave) {
             Err(e) if e.estado == Some(401) => {
                 // Otro hilo pudo renovar mientras tanto: solo renovamos si el token no cambió.
                 if *self.access_token.lock().unwrap() == token_usado {
                     self.renovar()?;
                 }
-                self.enviar(metodo, ruta, cuerpo, None)
+                self.enviar_con_clave(metodo, ruta, cuerpo, None, clave)
             }
             r => r,
         }
@@ -250,6 +452,17 @@ impl Api {
         ruta: &str,
         cuerpo: Option<Value>,
         refresh: Option<&str>,
+    ) -> Resultado<Value> {
+        self.enviar_con_clave(metodo, ruta, cuerpo, refresh, None)
+    }
+
+    fn enviar_con_clave(
+        &self,
+        metodo: &str,
+        ruta: &str,
+        cuerpo: Option<Value>,
+        refresh: Option<&str>,
+        clave: Option<&str>,
     ) -> Resultado<Value> {
         let url = format!("{}{}", self.base, ruta);
         let token = self.access_token.lock().unwrap().clone();
@@ -265,6 +478,9 @@ impl Api {
                 if let Some(r) = refresh {
                     b = b.header("X-Refresh-Token", r);
                 }
+                if let Some(c) = clave {
+                    b = b.header("Idempotency-Key", c);
+                }
                 b
             }};
         }
@@ -276,10 +492,14 @@ impl Api {
             (_, Some(c)) => cabeceras!(self.agente.post(&url)).send_json(&c),
             (_, None) => cabeceras!(self.agente.post(&url)).send_empty(),
         };
-        let mut respuesta = respuesta.map_err(|e| ErrorApi {
-            estado: None,
-            mensaje: format!("Sin conexión con el servidor ({e})"),
+        let mut respuesta = respuesta.map_err(|e| {
+            self.sin_conexion.store(true, Ordering::Relaxed);
+            ErrorApi {
+                estado: None,
+                mensaje: format!("Sin conexión con el servidor ({e})"),
+            }
         })?;
+        self.sin_conexion.store(false, Ordering::Relaxed);
         let estado = respuesta.status().as_u16();
         let texto = respuesta.body_mut().read_to_string().unwrap_or_default();
         let json: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);

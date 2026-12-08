@@ -1,6 +1,7 @@
 //! Notas: lista ordenada con fijadas arriba, filtros por carpeta y tags,
 //! menú contextual y detalle/editor completo en Markdown.
 
+mod carpetas;
 mod datos;
 
 use gpui_kit::assets::IconName;
@@ -968,14 +969,29 @@ impl Render for NotasView {
                             })),
                     ),
             )
-            .when(!self.carpetas.is_empty(), |col| {
-                col.child(
-                    Select::new(&self.filtro_carpeta_select)
-                        .small()
-                        .icon(IconName::Folder)
-                        .placeholder("Todas las carpetas"),
-                )
-            })
+            .child(
+                h_flex()
+                    .gap_2()
+                    .when(!self.carpetas.is_empty(), |fila| {
+                        fila.child(
+                            Select::new(&self.filtro_carpeta_select)
+                                .small()
+                                .icon(IconName::Folder)
+                                .placeholder("Todas las carpetas")
+                                .flex_1(),
+                        )
+                    })
+                    .when(self.carpetas.is_empty(), |fila| {
+                        fila.child(
+                            div()
+                                .flex_1()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child("Sin carpetas"),
+                        )
+                    })
+                    .child(self.menu_carpetas(cx)),
+            )
             .when(!self.tags.is_empty(), |col| {
                 col.child(
                     h_flex()
