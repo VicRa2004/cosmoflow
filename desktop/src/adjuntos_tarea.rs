@@ -21,6 +21,7 @@ pub struct AdjuntosTarea {
     archivos: Vec<ArchivoAdjunto>,
     cargando: bool,
     subiendo: bool,
+    eliminando: Option<i64>,
     error: Option<SharedString>,
 }
 
@@ -31,6 +32,7 @@ impl AdjuntosTarea {
             archivos: vec![],
             cargando: tarea_id >= 0,
             subiendo: false,
+            eliminando: None,
             error: None,
         };
         vista.cargar(cx);
@@ -87,45 +89,57 @@ impl AdjuntosTarea {
             multiple: true,
             prompt: Some("Selecciona archivos para adjuntar".into()),
         });
-        self.subiendo = true;
-        self.error = None;
         let id = self.tarea_id;
         let api = crate::api(cx);
-        cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let seleccion = seleccion.await;
-            let (paths, error_seleccion) = match seleccion {
-                Ok(Ok(Some(paths))) => (paths, None),
-                Ok(Ok(None)) => (vec![], None),
-                Ok(Err(error)) => (vec![], Some(error.to_string())),
-                Err(error) => (vec![], Some(error.to_string())),
+            let paths = match seleccion {
+                Ok(Ok(Some(paths))) if !paths.is_empty() => paths,
+                Ok(Ok(_)) => return,
+                Ok(Err(error)) => {
+                    this.update_in(cx, |_, window, cx| {
+                        window.push_notification(Notification::error(error.to_string()), cx)
+                    })
+                    .ok();
+                    return;
+                }
+                Err(error) => {
+                    this.update_in(cx, |_, window, cx| {
+                        window.push_notification(Notification::error(error.to_string()), cx)
+                    })
+                    .ok();
+                    return;
+                }
             };
-            let subida = if let Some(error) = error_seleccion {
-                Err(crate::api::ErrorApi {
-                    estado: None,
-                    mensaje: format!("No se pudo abrir el selector de archivos: {error}"),
-                })
-            } else {
-                cx.background_spawn(async move {
+            this.update(cx, |this, cx| {
+                this.subiendo = true;
+                this.error = None;
+                cx.notify();
+            })
+            .ok();
+            let fallos = cx
+                .background_spawn(async move {
+                    let mut fallos = Vec::new();
                     for path in paths {
-                        api.subir_archivo::<ArchivoAdjunto>(
+                        if let Err(error) = api.subir_archivo::<ArchivoAdjunto>(
                             &format!("/tareas/{id}/archivos"),
                             &path,
-                        )?;
+                        ) {
+                            let nombre = path
+                                .file_name()
+                                .and_then(|nombre| nombre.to_str())
+                                .unwrap_or("Archivo");
+                            fallos.push((nombre.to_string(), error.mensaje));
+                        }
                     }
-                    Ok::<(), crate::api::ErrorApi>(())
+                    fallos
                 })
-                .await
-            };
+                .await;
             this.update_in(cx, |this, window, cx| {
                 this.subiendo = false;
-                if let Err(error) = subida {
-                    window.push_notification(
-                        Notification::error(format!("No se pudo subir el archivo: {}", error)),
-                        cx,
-                    );
+                for (nombre, error) in fallos {
+                    window.push_notification(Notification::error(format!("{nombre}: {error}")), cx);
                 }
-                // Refresca también si una selección se canceló o una subida falló.
                 this.cargar(cx);
             })
             .ok();
@@ -134,7 +148,7 @@ impl AdjuntosTarea {
     }
 
     fn descargar(&self, archivo: &ArchivoAdjunto, window: &mut Window, cx: &mut Context<Self>) {
-        let ruta = archivo.url.trim_start_matches("/api").to_string();
+        let ruta = ruta_archivo(&archivo.url);
         let nombre = archivo.nombre.clone();
         let destino = cx.prompt_for_new_path(Path::new("."), Some(&nombre));
         let api = crate::api(cx);
@@ -172,21 +186,89 @@ impl AdjuntosTarea {
                     let bytes = api.descargar_archivo(&ruta)?;
                     std::fs::write(&path, bytes).map_err(|error| crate::api::ErrorApi {
                         estado: None,
-                        mensaje: format!("No se pudo guardar el archivo: {error}"),
+                        mensaje: error.to_string(),
                     })
                 })
                 .await;
-            if let Err(error) = resultado {
-                this.update_in(cx, |_, window, cx| {
-                    window.push_notification(
-                        Notification::error(format!("No se pudo descargar {nombre}: {error}")),
-                        cx,
-                    )
-                })
-                .ok();
-            }
+            this.update_in(cx, |_, window, cx| match resultado {
+                Ok(()) => window
+                    .push_notification(Notification::success(format!("{nombre} guardado.")), cx),
+                Err(error) => {
+                    window.push_notification(Notification::error(format!("{nombre}: {error}")), cx)
+                }
+            })
+            .ok();
         })
         .detach();
+    }
+
+    fn eliminar(
+        &mut self,
+        archivo_id: i64,
+        nombre: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.eliminando.is_some() {
+            return;
+        }
+        self.eliminando = Some(archivo_id);
+        cx.notify();
+        let api = crate::api(cx);
+        let tarea_id = self.tarea_id;
+        cx.spawn_in(window, async move |this, cx| {
+            let resultado = cx
+                .background_spawn(async move {
+                    api.delete(&format!("/tareas/{tarea_id}/archivos/{archivo_id}"))
+                })
+                .await;
+            this.update_in(cx, |this, window, cx| match resultado {
+                Ok(()) => {
+                    this.eliminando = None;
+                    this.cargar(cx);
+                }
+                Err(error) => {
+                    this.eliminando = None;
+                    window.push_notification(Notification::error(format!("{nombre}: {error}")), cx)
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn confirmar_eliminar(
+        &mut self,
+        archivo: &ArchivoAdjunto,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let archivo_id = archivo.id;
+        let nombre = archivo.nombre.clone();
+        let vista = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            let vista = vista.clone();
+            let nombre_confirmacion = nombre.clone();
+            let nombre_accion = nombre.clone();
+            dialog
+                .title(format!("¿Quitar «{nombre_confirmacion}»?"))
+                .child("Se eliminará este archivo adjunto de la tarea.")
+                .button_props(
+                    dialog::DialogButtonProps::default()
+                        .ok_text("Quitar")
+                        .ok_variant(button::ButtonVariant::Danger)
+                        .show_cancel(true)
+                        .cancel_text("Cancelar"),
+                )
+                .on_ok(move |_, window, cx| {
+                    vista
+                        .update(cx, |vista, cx| {
+                            vista.eliminar(archivo_id, nombre_accion.clone(), window, cx)
+                        })
+                        .ok();
+                    true
+                })
+        });
     }
 }
 
@@ -274,23 +356,46 @@ impl Render for AdjuntosTarea {
                                         "{} · {} · {}",
                                         tamano(archivo.bytes),
                                         archivo.autor.nombre,
-                                        archivo.created_at
+                                        crate::conversacion_tarea::fecha_local(&archivo.created_at)
                                     )),
                             ),
                     )
                     .child(
-                        Button::new(("descargar-adjunto", archivo.id as u64))
-                            .icon(IconName::Download)
-                            .ghost()
-                            .small()
-                            .tooltip(format!("Descargar {}", archivo.nombre))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.descargar(&archivo, window, cx)
-                            })),
+                        h_flex()
+                            .gap_1()
+                            .child(
+                                Button::new(("descargar-adjunto", archivo.id as u64))
+                                    .icon(IconName::Download)
+                                    .ghost()
+                                    .small()
+                                    .tooltip(format!("Descargar {}", archivo.nombre))
+                                    .on_click(cx.listener({
+                                        let archivo = archivo.clone();
+                                        move |this, _, window, cx| {
+                                            this.descargar(&archivo, window, cx)
+                                        }
+                                    })),
+                            )
+                            .child(
+                                Button::new(("eliminar-adjunto", archivo.id as u64))
+                                    .icon(IconName::Trash)
+                                    .ghost()
+                                    .small()
+                                    .disabled(self.eliminando.is_some())
+                                    .loading(self.eliminando == Some(archivo.id))
+                                    .tooltip(format!("Quitar {}", archivo.nombre))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.confirmar_eliminar(&archivo, window, cx)
+                                    })),
+                            ),
                     )
             }))
             .into_any_element()
     }
+}
+
+fn ruta_archivo(url: &str) -> String {
+    url.strip_prefix("/api").unwrap_or(url).to_string()
 }
 
 fn tamano(bytes: usize) -> String {
@@ -305,7 +410,19 @@ fn tamano(bytes: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::tamano;
+    use super::{ruta_archivo, tamano};
+
+    #[test]
+    fn convierte_url_api_a_ruta_relativa() {
+        assert_eq!(
+            ruta_archivo("/api/tareas/42/archivos/31"),
+            "/tareas/42/archivos/31"
+        );
+        assert_eq!(
+            ruta_archivo("/tareas/42/archivos/31"),
+            "/tareas/42/archivos/31"
+        );
+    }
 
     #[test]
     fn muestra_tamanos_en_unidades_legibles() {

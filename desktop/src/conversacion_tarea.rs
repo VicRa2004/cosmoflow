@@ -447,7 +447,7 @@ fn describir(a: &Actividad, nombres: &HashMap<String, String>) -> String {
 }
 
 /// Instante ISO en la zona del sistema: «03/12/2026 09:00».
-fn fecha_local(iso: &str) -> String {
+pub(crate) fn fecha_local(iso: &str) -> String {
     iso.parse::<jiff::Timestamp>()
         .map(|t| {
             t.to_zoned_datetime(jiff::tz::TimeZone::system())
