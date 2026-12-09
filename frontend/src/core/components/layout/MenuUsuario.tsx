@@ -1,8 +1,16 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Download, LogOut, Settings, UserRound } from "lucide-react";
+import {
+	Download,
+	LogOut,
+	ScrollText,
+	Settings,
+	Trash2,
+	UserRound,
+} from "lucide-react";
 import { useRef } from "react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/core/auth/store";
+import { usePermisos } from "@/core/auth/usePermisos";
 import { Avatar } from "@/core/components/ui/Avatar";
 import { authApi } from "@/modules/auth/api/authApi";
 
@@ -14,6 +22,7 @@ const opcion =
 export function MenuUsuario() {
 	const navigate = useNavigate();
 	const { usuario, logout } = useAuthStore();
+	const { puede } = usePermisos();
 	const menu = useRef<HTMLDivElement>(null);
 	const cerrar = () => menu.current?.hidePopover();
 
@@ -68,6 +77,18 @@ export function MenuUsuario() {
 					<Settings aria-hidden className="size-4 text-tinta-tenue" />
 					Configuración
 				</Link>
+				{puede("tareas:leer") && (
+					<Link to="/papelera" onClick={cerrar} className={opcion}>
+						<Trash2 aria-hidden className="size-4 text-tinta-tenue" />
+						Papelera
+					</Link>
+				)}
+				{puede("auditoria:leer") && (
+					<Link to="/auditoria" onClick={cerrar} className={opcion}>
+						<ScrollText aria-hidden className="size-4 text-tinta-tenue" />
+						Auditoría
+					</Link>
+				)}
 				<Link to="/descargar" onClick={cerrar} className={opcion}>
 					<Download aria-hidden className="size-4 text-tinta-tenue" />
 					Descargar apps

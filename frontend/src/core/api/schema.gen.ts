@@ -11844,6 +11844,9 @@ export interface paths {
                         pendientesOrganizaciones?: number | null;
                         /** @enum {string} */
                         ordenNotas?: "nombre" | "creada" | "modificada";
+                        proyectosFijados?: {
+                            [key: string]: number[];
+                        };
                     };
                 };
             };
@@ -13156,6 +13159,9 @@ export interface components {
             pendientesOrganizaciones: number | null;
             /** @enum {string} */
             ordenNotas: "nombre" | "creada" | "modificada";
+            proyectosFijados: {
+                [key: string]: number[];
+            };
         };
         DestinoConexion: {
             /** @example Claude */

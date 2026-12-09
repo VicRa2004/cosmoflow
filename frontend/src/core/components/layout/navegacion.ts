@@ -7,11 +7,9 @@ import {
 	LayoutTemplate,
 	ListTodo,
 	type LucideIcon,
-	ScrollText,
 	ShieldCheck,
 	StickyNote,
 	Tag,
-	Trash2,
 	Users,
 } from "lucide-react";
 
@@ -72,12 +70,6 @@ export const NAVEGACION: GrupoNavegacion[] = [
 				icono: LayoutTemplate,
 				permiso: "tareas:leer",
 			},
-			{
-				to: "/papelera",
-				etiqueta: "Papelera",
-				icono: Trash2,
-				permiso: "tareas:leer",
-			},
 		],
 	},
 	{
@@ -95,12 +87,6 @@ export const NAVEGACION: GrupoNavegacion[] = [
 				etiqueta: "Roles",
 				icono: ShieldCheck,
 				permiso: "roles:leer",
-			},
-			{
-				to: "/auditoria",
-				etiqueta: "Auditoría",
-				icono: ScrollText,
-				permiso: "auditoria:leer",
 			},
 		],
 	},
