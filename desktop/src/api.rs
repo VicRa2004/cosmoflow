@@ -13,11 +13,14 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use ureq::Agent;
+use ureq::unversioned::multipart::{Form, Part};
 
 use crate::modelos::Usuario;
 use crate::offline::{self, Tipo};
 
 const URL_POR_DEFECTO: &str = "https://cosmoflow.saasil.mx/api";
+// Tope defensivo holgado; los archivos de tareas usan ADJUNTO_MAX_MB configurable en backend.
+const TOPE_ARCHIVO_BYTES: u64 = 100 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct ErrorApi {
@@ -49,6 +52,7 @@ struct RespuestaSesion {
 pub struct Api {
     base: String,
     agente: Agent,
+    agente_archivos: Agent,
     access_token: Mutex<Option<String>>,
     usuario: Mutex<Option<Usuario>>,
     /// Serializa las renovaciones: con varios 401 a la vez solo uno llama a `/auth/refresh`.
@@ -68,9 +72,16 @@ impl Api {
             .timeout_global(Some(Duration::from_secs(15)))
             .build()
             .into();
+        let agente_archivos = Agent::config_builder()
+            .http_status_as_error(false)
+            .timeout_global(Some(Duration::from_secs(5 * 60)))
+            .timeout_connect(Some(Duration::from_secs(15)))
+            .build()
+            .into();
         Arc::new(Self {
             base: base.trim_end_matches('/').into(),
             agente,
+            agente_archivos,
             access_token: Mutex::new(None),
             usuario: Mutex::new(None),
             renovando: Mutex::new(()),
@@ -117,6 +128,38 @@ impl Api {
 
     pub fn post_vacio(&self, ruta: &str) -> Resultado<()> {
         self.mutar("POST", ruta, None).map(|_| ())
+    }
+
+    /// Sube un archivo como multipart; el backend valida nombre, tipo y tamaño por contenido.
+    pub fn subir_archivo<T: DeserializeOwned>(
+        &self,
+        ruta: &str,
+        archivo: &std::path::Path,
+    ) -> Resultado<T> {
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match self.enviar_archivo(ruta, archivo) {
+            Err(e) if e.estado == Some(401) => {
+                if *self.access_token.lock().unwrap() == token_usado {
+                    self.renovar()?;
+                }
+                decodificar(self.enviar_archivo(ruta, archivo)?)
+            }
+            r => decodificar(r?),
+        }
+    }
+
+    /// Descarga un archivo privado de una tarea, enviando Bearer y renovándolo ante 401.
+    pub fn descargar_archivo(&self, ruta: &str) -> Resultado<Vec<u8>> {
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match self.enviar_bytes(ruta) {
+            Err(e) if e.estado == Some(401) => {
+                if *self.access_token.lock().unwrap() == token_usado {
+                    self.renovar()?;
+                }
+                self.enviar_bytes(ruta)
+            }
+            r => r,
+        }
     }
 
     pub fn put_vacio(&self, ruta: &str) -> Resultado<()> {
@@ -492,28 +535,92 @@ impl Api {
             (_, Some(c)) => cabeceras!(self.agente.post(&url)).send_json(&c),
             (_, None) => cabeceras!(self.agente.post(&url)).send_empty(),
         };
-        let mut respuesta = respuesta.map_err(|e| {
+        let respuesta = respuesta.map_err(|e| {
             self.sin_conexion.store(true, Ordering::Relaxed);
-            ErrorApi {
-                estado: None,
-                mensaje: format!("Sin conexión con el servidor ({e})"),
-            }
+            error_transporte(e)
         })?;
         self.sin_conexion.store(false, Ordering::Relaxed);
-        let estado = respuesta.status().as_u16();
-        let texto = respuesta.body_mut().read_to_string().unwrap_or_default();
-        let json: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
-        if estado >= 400 {
-            let mensaje = json["error"]
-                .as_str()
-                .unwrap_or("Error inesperado del servidor");
-            return Err(ErrorApi {
-                estado: Some(estado),
-                mensaje: mensaje.into(),
-            });
-        }
-        Ok(json)
+        respuesta_json(respuesta)
     }
+
+    fn enviar_archivo(&self, ruta: &str, archivo: &std::path::Path) -> Resultado<Value> {
+        let url = format!("{}{}", self.base, ruta);
+        let token = self.access_token.lock().unwrap().clone();
+        let formulario = Form::new().part(
+            "archivo",
+            Part::file(archivo).map_err(|e| ErrorApi {
+                estado: None,
+                mensaje: format!("No se pudo leer el archivo: {e}"),
+            })?,
+        );
+        let mut solicitud = self
+            .agente_archivos
+            .post(&url)
+            .header("X-Client-Platform", "mobile")
+            .header("Accept", "application/json");
+        if let Some(token) = token {
+            solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+        }
+        let respuesta = solicitud.send(formulario).map_err(error_transporte)?;
+        respuesta_json(respuesta)
+    }
+
+    fn enviar_bytes(&self, ruta: &str) -> Resultado<Vec<u8>> {
+        let url = format!("{}{}", self.base, ruta);
+        let token = self.access_token.lock().unwrap().clone();
+        let mut solicitud = self
+            .agente_archivos
+            .get(&url)
+            .header("X-Client-Platform", "mobile")
+            .header("Accept", "application/octet-stream");
+        if let Some(token) = token {
+            solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+        }
+        let mut respuesta = solicitud.call().map_err(error_transporte)?;
+        let estado = respuesta.status().as_u16();
+        if estado >= 400 {
+            return Err(error_respuesta(respuesta));
+        }
+        respuesta
+            .body_mut()
+            .with_config()
+            .limit(TOPE_ARCHIVO_BYTES)
+            .read_to_vec()
+            .map_err(|e| ErrorApi {
+                estado: None,
+                mensaje: format!("No se pudo descargar el archivo: {e}"),
+            })
+    }
+}
+
+fn error_transporte(error: ureq::Error) -> ErrorApi {
+    ErrorApi {
+        estado: None,
+        mensaje: format!("Sin conexión con el servidor ({error})"),
+    }
+}
+
+fn error_respuesta(mut respuesta: ureq::http::Response<ureq::Body>) -> ErrorApi {
+    let estado = respuesta.status().as_u16();
+    let texto = respuesta.body_mut().read_to_string().unwrap_or_default();
+    let json: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
+    ErrorApi {
+        estado: Some(estado),
+        mensaje: json["error"]
+            .as_str()
+            .unwrap_or("Error inesperado del servidor")
+            .into(),
+    }
+}
+
+fn respuesta_json(mut respuesta: ureq::http::Response<ureq::Body>) -> Resultado<Value> {
+    let estado = respuesta.status().as_u16();
+    if estado >= 400 {
+        return Err(error_respuesta(respuesta));
+    }
+    let texto = respuesta.body_mut().read_to_string().unwrap_or_default();
+    let json: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
+    Ok(json)
 }
 
 /// Codifica un valor para la query string (sin dependencias para tan poco).
@@ -557,6 +664,11 @@ mod llavero {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn el_tope_de_descarga_admite_archivos_de_tarea_configurables() {
+        assert_eq!(super::TOPE_ARCHIVO_BYTES, 100 * 1024 * 1024);
+    }
+
     #[test]
     fn codifica_busqueda() {
         assert_eq!(super::codificar("diseño web&x"), "dise%C3%B1o%20web%26x");
