@@ -1,5 +1,12 @@
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
-import { ListTodo, NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+	ListTodo,
+	NotebookPen,
+	Pencil,
+	Plus,
+	Star,
+	Trash2,
+} from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Badge, type BadgeProps } from "@/core/components/ui/Badge";
@@ -21,6 +28,7 @@ import { useMiembrosQuery } from "@/modules/organizaciones/hooks/useMiembros";
 import { puedeEn } from "@/modules/organizaciones/utils/permisos";
 import type { EstadoProyecto, ProyectoDto } from "../api/proyectosApi";
 import { useGestionProyectos, useProyectosQuery } from "../hooks/useProyectos";
+import { MAX_FIJADOS, useProyectosFijados } from "../hooks/useProyectosFijados";
 import { ETIQUETA_ESTADO } from "../schemas/proyectoSchemas";
 import { ProgresoProyecto } from "./ProgresoProyecto";
 import { ProyectoForm } from "./ProyectoForm";
@@ -47,6 +55,7 @@ export function ProyectosCard({
 	const { data: miembros = [] } = useMiembrosQuery(organizacionId);
 	const nombreEquipo = new Map(equipos.map((e) => [e.id, e.nombre]));
 	const { eliminar } = useGestionProyectos(organizacionId);
+	const fijar = useProyectosFijados(organizacionId);
 	/** `null` = cerrado; `"nuevo"` = alta; un DTO = edición. */
 	const [editando, setEditando] = useState<ProyectoDto | "nuevo" | null>(null);
 	const [borrando, setBorrando] = useState<ProyectoDto | null>(null);
@@ -124,6 +133,34 @@ export function ProyectosCard({
 									<ProgresoProyecto proyecto={proyecto} />
 								</div>
 								<div className="ml-auto flex shrink-0 items-center gap-1">
+									{(() => {
+										const fijado = fijar.fijados.includes(proyecto.id);
+										return (
+											<Button
+												variant="ghost"
+												size="sm"
+												aria-pressed={fijado}
+												aria-label={`${fijado ? "Desfijar" : "Fijar"} ${proyecto.nombre} en el menú`}
+												title={
+													!fijado && fijar.lleno
+														? `Máximo ${MAX_FIJADOS} proyectos fijados`
+														: fijado
+															? "Desfijar del menú"
+															: "Fijar en el menú"
+												}
+												disabled={!fijado && fijar.lleno}
+												onClick={() => fijar.alternar(proyecto.id)}
+											>
+												<Star
+													className={
+														fijado
+															? "h-4 w-4 fill-amber-400 text-amber-400"
+															: "h-4 w-4"
+													}
+												/>
+											</Button>
+										);
+									})()}
 									<Button
 										variant="ghost"
 										size="sm"

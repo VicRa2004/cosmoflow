@@ -19,7 +19,12 @@ export interface PreferenciasInterfaz {
 	pendientesOrganizaciones: number | null;
 	/** Orden de notas y carpetas en el explorador; las fijadas siempre arriba. */
 	ordenNotas: (typeof ORDENES_NOTAS)[number];
+	/** Proyectos fijados en el menú lateral por organización (id → ids de proyecto). */
+	proyectosFijados: Record<string, number[]>;
 }
+
+/** Proyectos fijados como máximo por organización. */
+export const MAX_PROYECTOS_FIJADOS = 3;
 
 export const PREFERENCIAS_PREDETERMINADAS: PreferenciasInterfaz = {
 	tamanoInterfaz: "normal",
@@ -30,4 +35,5 @@ export const PREFERENCIAS_PREDETERMINADAS: PreferenciasInterfaz = {
 	pendientesNotas: false,
 	pendientesOrganizaciones: null,
 	ordenNotas: "nombre",
+	proyectosFijados: {},
 };

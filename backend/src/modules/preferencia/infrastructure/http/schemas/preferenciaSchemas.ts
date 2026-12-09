@@ -4,6 +4,7 @@ import {
 	ESCALAS,
 	FUENTES_MARKDOWN,
 	INTERLINEADOS,
+	MAX_PROYECTOS_FIJADOS,
 	ORDENES_NOTAS,
 } from "../../../domain/PreferenciasInterfaz";
 
@@ -17,6 +18,10 @@ export const preferenciasInterfazSchema = z
 		pendientesNotas: z.boolean(),
 		pendientesOrganizaciones: z.number().int().min(1).max(50).nullable(),
 		ordenNotas: z.enum(ORDENES_NOTAS),
+		proyectosFijados: z.record(
+			z.string().regex(/^\d+$/),
+			z.array(z.number().int().positive()).max(MAX_PROYECTOS_FIJADOS),
+		),
 	})
 	.openapi("PreferenciasInterfaz");
 

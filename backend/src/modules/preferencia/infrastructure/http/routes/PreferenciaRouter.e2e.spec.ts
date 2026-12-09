@@ -21,6 +21,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 			pendientesNotas: false,
 			pendientesOrganizaciones: null,
 			ordenNotas: "nombre",
+			proyectosFijados: {},
 		});
 	});
 
@@ -32,6 +33,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 				markdownFuente: "serif",
 				pendientesOrganizaciones: 30,
 				ordenNotas: "modificada",
+				proyectosFijados: { "1": [3, 5] },
 			},
 		});
 		expect(put.status).toBe(200);
@@ -41,6 +43,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 			markdownTamano: "normal",
 			pendientesOrganizaciones: 30,
 			ordenNotas: "modificada",
+			proyectosFijados: { "1": [3, 5] },
 		});
 		expect(await (await api(ruta, { token: t.beto })).json()).toMatchObject({
 			markdownFuente: "inter",
@@ -48,7 +51,11 @@ describe("Preferencias de interfaz (e2e)", () => {
 	});
 
 	it("rechaza opciones o valores desconocidos", async () => {
-		for (const body of [{ markdownFuente: "comic" }, { otra: true }]) {
+		for (const body of [
+			{ markdownFuente: "comic" },
+			{ otra: true },
+			{ proyectosFijados: { "1": [1, 2, 3, 4] } },
+		]) {
 			expect(
 				(await api(ruta, { method: "PUT", token: t.ana, body })).status,
 			).toBe(400);
