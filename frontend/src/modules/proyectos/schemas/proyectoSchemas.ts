@@ -50,3 +50,11 @@ export const proyectoAFormValues = (
 	equipoIds: proyecto?.equipoIds ?? [],
 	integranteIds: proyecto?.integranteIds ?? [],
 });
+
+export const VISTAS_PROYECTO = ["lista", "tablero"] as const;
+export type VistaProyecto = (typeof VISTAS_PROYECTO)[number];
+
+/** `?vista=` de la página del proyecto; sin ella, la última que eligió en ese proyecto. */
+export const vistaProyectoSearch = z.object({
+	vista: z.enum(VISTAS_PROYECTO).optional().catch(undefined),
+});

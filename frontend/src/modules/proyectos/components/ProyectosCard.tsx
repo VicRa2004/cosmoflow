@@ -7,7 +7,7 @@ import {
 	Star,
 	Trash2,
 } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Badge, type BadgeProps } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
@@ -33,7 +33,7 @@ import { ETIQUETA_ESTADO } from "../schemas/proyectoSchemas";
 import { ProgresoProyecto } from "./ProgresoProyecto";
 import { ProyectoForm } from "./ProyectoForm";
 
-const VARIANTE_ESTADO: Record<EstadoProyecto, BadgeProps["variant"]> = {
+export const VARIANTE_ESTADO: Record<EstadoProyecto, BadgeProps["variant"]> = {
 	activo: "success",
 	en_pausa: "warning",
 	terminado: "default",
@@ -110,7 +110,16 @@ export function ProyectosCard({
 								<div className="min-w-0 flex-1 basis-full sm:basis-0">
 									<p className="flex items-center gap-2 font-medium text-tinta">
 										<PuntoColor color={proyecto.color} />
-										<span className="truncate">{proyecto.nombre}</span>
+										<Link
+											to="/organizaciones/$id/proyectos/$proyectoId"
+											params={{
+												id: String(organizacionId),
+												proyectoId: String(proyecto.id),
+											}}
+											className="truncate hover:underline"
+										>
+											{proyecto.nombre}
+										</Link>
 										<Badge
 											variant={VARIANTE_ESTADO[proyecto.estado]}
 											className="shrink-0 whitespace-nowrap"
@@ -168,8 +177,11 @@ export function ProyectosCard({
 										title="Tareas"
 										onClick={() =>
 											navigate({
-												to: "/tareas",
-												search: { organizacionId, proyectoId: proyecto.id },
+												to: "/organizaciones/$id/proyectos/$proyectoId",
+												params: {
+													id: String(organizacionId),
+													proyectoId: String(proyecto.id),
+												},
 											})
 										}
 									>
