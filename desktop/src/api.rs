@@ -19,8 +19,8 @@ use crate::modelos::Usuario;
 use crate::offline::{self, Tipo};
 
 const URL_POR_DEFECTO: &str = "https://cosmoflow.saasil.mx/api";
-// Debe coincidir con `ADJUNTO_MAX_BYTES` de backend/src/modules/adjunto.
-const TOPE_ARCHIVO_BYTES: u64 = 5 * 1024 * 1024;
+// Tope defensivo holgado; los archivos de tareas usan ADJUNTO_MAX_MB configurable en backend.
+const TOPE_ARCHIVO_BYTES: u64 = 100 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct ErrorApi {
@@ -664,6 +664,11 @@ mod llavero {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn el_tope_de_descarga_admite_archivos_de_tarea_configurables() {
+        assert_eq!(super::TOPE_ARCHIVO_BYTES, 100 * 1024 * 1024);
+    }
+
     #[test]
     fn codifica_busqueda() {
         assert_eq!(super::codificar("diseño web&x"), "dise%C3%B1o%20web%26x");
