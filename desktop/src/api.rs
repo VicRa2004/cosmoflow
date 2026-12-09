@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use ureq::Agent;
+use ureq::unversioned::multipart::{Form, Part};
 
 use crate::modelos::Usuario;
 use crate::offline::{self, Tipo};
@@ -117,6 +118,38 @@ impl Api {
 
     pub fn post_vacio(&self, ruta: &str) -> Resultado<()> {
         self.mutar("POST", ruta, None).map(|_| ())
+    }
+
+    /// Sube un archivo como multipart; el backend valida nombre, tipo y tamaño por contenido.
+    pub fn subir_archivo<T: DeserializeOwned>(
+        &self,
+        ruta: &str,
+        archivo: &std::path::Path,
+    ) -> Resultado<T> {
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match self.enviar_archivo(ruta, archivo) {
+            Err(e) if e.estado == Some(401) => {
+                if *self.access_token.lock().unwrap() == token_usado {
+                    self.renovar()?;
+                }
+                decodificar(self.enviar_archivo(ruta, archivo)?)
+            }
+            r => decodificar(r?),
+        }
+    }
+
+    /// Descarga un archivo privado de una tarea, enviando Bearer y renovándolo ante 401.
+    pub fn descargar_archivo(&self, ruta: &str) -> Resultado<Vec<u8>> {
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match self.enviar_bytes(ruta) {
+            Err(e) if e.estado == Some(401) => {
+                if *self.access_token.lock().unwrap() == token_usado {
+                    self.renovar()?;
+                }
+                self.enviar_bytes(ruta)
+            }
+            r => r,
+        }
     }
 
     pub fn put_vacio(&self, ruta: &str) -> Resultado<()> {
@@ -513,6 +546,89 @@ impl Api {
             });
         }
         Ok(json)
+    }
+
+    fn enviar_archivo(&self, ruta: &str, archivo: &std::path::Path) -> Resultado<Value> {
+        let url = format!("{}{}", self.base, ruta);
+        let token = self.access_token.lock().unwrap().clone();
+        let formulario = Form::new().part(
+            "archivo",
+            Part::file(archivo).map_err(|e| ErrorApi {
+                estado: None,
+                mensaje: format!("No se pudo leer el archivo: {e}"),
+            })?,
+        );
+        let mut solicitud = self
+            .agente
+            .post(&url)
+            .header("X-Client-Platform", "mobile")
+            .header("Accept", "application/json");
+        if let Some(token) = token {
+            solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+        }
+        let mut respuesta = solicitud.send(formulario).map_err(|e| {
+            self.sin_conexion.store(true, Ordering::Relaxed);
+            ErrorApi {
+                estado: None,
+                mensaje: format!("Sin conexión con el servidor ({e})"),
+            }
+        })?;
+        self.sin_conexion.store(false, Ordering::Relaxed);
+        let estado = respuesta.status().as_u16();
+        let texto = respuesta.body_mut().read_to_string().unwrap_or_default();
+        let json: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
+        if estado >= 400 {
+            return Err(ErrorApi {
+                estado: Some(estado),
+                mensaje: json["error"]
+                    .as_str()
+                    .unwrap_or("Error inesperado del servidor")
+                    .into(),
+            });
+        }
+        Ok(json)
+    }
+
+    fn enviar_bytes(&self, ruta: &str) -> Resultado<Vec<u8>> {
+        let url = format!("{}{}", self.base, ruta);
+        let token = self.access_token.lock().unwrap().clone();
+        let mut solicitud = self
+            .agente
+            .get(&url)
+            .header("X-Client-Platform", "mobile")
+            .header("Accept", "application/octet-stream");
+        if let Some(token) = token {
+            solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+        }
+        let mut respuesta = solicitud.call().map_err(|e| {
+            self.sin_conexion.store(true, Ordering::Relaxed);
+            ErrorApi {
+                estado: None,
+                mensaje: format!("Sin conexión con el servidor ({e})"),
+            }
+        })?;
+        self.sin_conexion.store(false, Ordering::Relaxed);
+        let estado = respuesta.status().as_u16();
+        if estado >= 400 {
+            let texto = respuesta.body_mut().read_to_string().unwrap_or_default();
+            let json: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
+            return Err(ErrorApi {
+                estado: Some(estado),
+                mensaje: json["error"]
+                    .as_str()
+                    .unwrap_or("Error inesperado del servidor")
+                    .into(),
+            });
+        }
+        respuesta
+            .body_mut()
+            .with_config()
+            .limit(256 * 1024 * 1024)
+            .read_to_vec()
+            .map_err(|e| ErrorApi {
+                estado: None,
+                mensaje: format!("No se pudo descargar el archivo: {e}"),
+            })
     }
 }
 

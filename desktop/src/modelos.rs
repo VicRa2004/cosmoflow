@@ -128,6 +128,23 @@ pub struct Tarea {
     pub revisor_ids: Vec<i64>,
 }
 
+/// Archivo adjunto a una tarea (`GET /api/tareas/{id}/archivos`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArchivoAdjunto {
+    pub id: i64,
+    pub nombre: String,
+    pub bytes: usize,
+    pub url: String,
+    pub autor: AutorArchivo,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AutorArchivo {
+    pub nombre: String,
+}
+
 impl Tarea {
     /// Solo las de equipo o proyecto pasan por «En revisión» (igual que el backend).
     pub fn tiene_revision(&self) -> bool {
@@ -509,6 +526,26 @@ mod tests {
         assert_eq!(t.estado, EstadoTarea::EnProgreso);
         assert_eq!(t.estado.api(), "en_progreso");
         assert_eq!(t.prioridad, Prioridad::Alta);
+    }
+
+    #[test]
+    fn decodifica_archivo_adjunto_de_tarea() {
+        let json = serde_json::json!({
+            "id": 31,
+            "nombre": "informe.pdf",
+            "tipo": "application/pdf",
+            "bytes": 2048,
+            "url": "/api/tareas/42/archivos/31",
+            "autor": { "id": 7, "nombre": "Ada" },
+            "createdAt": "2026-11-20T18:00:00.000Z"
+        });
+        let archivo: ArchivoAdjunto = serde_json::from_value(json).unwrap();
+        assert_eq!(archivo.id, 31);
+        assert_eq!(archivo.nombre, "informe.pdf");
+        assert_eq!(archivo.bytes, 2048);
+        assert_eq!(archivo.url, "/api/tareas/42/archivos/31");
+        assert_eq!(archivo.autor.nombre, "Ada");
+        assert_eq!(archivo.created_at, "2026-11-20T18:00:00.000Z");
     }
 
     #[test]

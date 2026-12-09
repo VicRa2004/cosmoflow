@@ -17,6 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::adjuntos_tarea::AdjuntosTarea;
 use crate::conversacion_tarea::ConversacionTarea;
 use crate::editor_tarea::{self, Ambito, color_hex};
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tag, Tarea};
@@ -44,6 +45,7 @@ pub struct TareasView {
     /// Descarta respuestas de una carga anterior si el filtro cambió entretanto.
     revision: u64,
     conversacion: Option<Entity<ConversacionTarea>>,
+    adjuntos: Option<Entity<AdjuntosTarea>>,
     _suscripciones: Vec<Subscription>,
 }
 
@@ -67,6 +69,7 @@ impl TareasView {
             error: None,
             revision: 0,
             conversacion: None,
+            adjuntos: None,
             _suscripciones: vec![sub],
         };
         vista.cargar(window, cx);
@@ -475,6 +478,7 @@ impl TareasView {
     ) -> impl IntoElement {
         let id = t.id;
         let conversacion = ConversacionTarea::para(&mut self.conversacion, id, window, cx);
+        let adjuntos = AdjuntosTarea::para(&mut self.adjuntos, id, cx);
         let hechas = t.subtareas.iter().filter(|s| s.completada).count();
         v_flex()
             .id("detalle-tarea")
@@ -568,6 +572,7 @@ impl TareasView {
                         .selectable(true),
                 )
             })
+            .child(adjuntos)
             .child(conversacion)
     }
 }

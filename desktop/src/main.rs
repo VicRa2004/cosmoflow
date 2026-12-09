@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actualizaciones;
+mod adjuntos_tarea;
 mod api;
 mod app;
 mod calendario;

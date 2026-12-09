@@ -141,6 +141,7 @@ pub struct InicioView {
     error: Option<SharedString>,
     revision: u64,
     conversacion: Option<Entity<crate::conversacion_tarea::ConversacionTarea>>,
+    adjuntos: Option<Entity<crate::adjuntos_tarea::AdjuntosTarea>>,
 }
 
 impl InicioView {
@@ -155,6 +156,7 @@ impl InicioView {
             error: None,
             revision: 0,
             conversacion: None,
+            adjuntos: None,
         };
         vista.cargar(window, cx);
         vista
@@ -615,6 +617,11 @@ impl InicioView {
                         .child(self.botones_accion(&t, "detalle", cx)),
                 )
                 .child(detalle_tarea_solo_lectura(&t, hoy, cx))
+                .child(crate::adjuntos_tarea::AdjuntosTarea::para(
+                    &mut self.adjuntos,
+                    t.id,
+                    cx,
+                ))
                 .child(crate::conversacion_tarea::ConversacionTarea::para(
                     &mut self.conversacion,
                     t.id,
