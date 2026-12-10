@@ -5,6 +5,7 @@ import {
 	FolderKanban,
 	LayoutDashboard,
 	ListTodo,
+	NotebookPen,
 	Settings,
 	Users,
 } from "lucide-react";
@@ -48,8 +49,12 @@ export function OrganizacionLayout({ id }: { id: number }) {
 			Icono: FolderKanban,
 		},
 		{ to: "/organizaciones/$id/equipos", etiqueta: "Equipos", Icono: Users },
-	] as const;
-	const despuesDeTareas = [
+		{
+			to: "/organizaciones/$id/notas",
+			etiqueta: "Notas",
+			Icono: NotebookPen,
+		},
+		{ to: "/organizaciones/$id/tareas", etiqueta: "Tareas", Icono: ListTodo },
 		{
 			to: "/organizaciones/$id/estadisticas",
 			etiqueta: "Métricas",
@@ -108,20 +113,6 @@ export function OrganizacionLayout({ id }: { id: number }) {
 						Resumen
 					</Link>
 					{secciones.map(({ to, etiqueta, Icono }) => (
-						<Link key={to} to={to} params={params} {...enlace}>
-							<Icono aria-hidden className="size-4" />
-							{etiqueta}
-						</Link>
-					))}
-					<Link
-						to="/tareas"
-						search={{ organizacionId: id }}
-						className={cn(enlace.className, enlace.inactiveProps.className)}
-					>
-						<ListTodo aria-hidden className="size-4" />
-						Tareas
-					</Link>
-					{despuesDeTareas.map(({ to, etiqueta, Icono }) => (
 						<Link key={to} to={to} params={params} {...enlace}>
 							<Icono aria-hidden className="size-4" />
 							{etiqueta}

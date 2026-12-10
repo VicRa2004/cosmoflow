@@ -1,14 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	CalendarDays,
-	ChartGantt,
-	ChevronLeft,
-	Columns3,
-	List,
-	NotebookPen,
-	Star,
-} from "lucide-react";
-import { useEffect } from "react";
+import { ChevronLeft, NotebookPen, Star } from "lucide-react";
 import { Badge } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
@@ -16,6 +7,10 @@ import { Spinner } from "@/core/components/ui/Spinner";
 import { cn } from "@/core/utils/cn";
 import { useOrganizacionQuery } from "@/modules/organizaciones/hooks/useOrganizacionesQuery";
 import { MenuNuevo } from "@/modules/tareas/components/MenuNuevo";
+import {
+	SelectorVistaTareas,
+	useVistaRecordada,
+} from "@/modules/tareas/components/SelectorVistaTareas";
 import { TareasPage } from "@/modules/tareas/pages/TareasPage";
 import { VARIANTE_ESTADO } from "../components/ProyectosCard";
 import { ProgresoProyecto } from "../components/ProgresoProyecto";
@@ -23,28 +18,8 @@ import { useProyectosQuery } from "../hooks/useProyectos";
 import { MAX_FIJADOS, useProyectosFijados } from "../hooks/useProyectosFijados";
 import {
 	ETIQUETA_ESTADO,
-	VISTAS_PROYECTO,
 	type VistaProyecto,
 } from "../schemas/proyectoSchemas";
-
-const VISTAS = [
-	{ vista: "lista", etiqueta: "Lista", Icono: List },
-	{ vista: "tablero", etiqueta: "Tablero", Icono: Columns3 },
-	{ vista: "calendario", etiqueta: "Calendario", Icono: CalendarDays },
-	{ vista: "linea", etiqueta: "Línea de tiempo", Icono: ChartGantt },
-] as const;
-
-const claveVista = (proyectoId: number) =>
-	`cosmoflow:vista-proyecto:${proyectoId}`;
-
-function leerVista(proyectoId: number): VistaProyecto {
-	try {
-		const guardada = window.localStorage.getItem(claveVista(proyectoId));
-		return VISTAS_PROYECTO.find((v) => v === guardada) ?? "lista";
-	} catch {
-		return "lista";
-	}
-}
 
 /** Página de un proyecto: cabecera y sus tareas en la vista elegida (se recuerda por proyecto). */
 export function ProyectoPage({
@@ -60,16 +35,10 @@ export function ProyectoPage({
 	const { data: organizacion } = useOrganizacionQuery(organizacionId);
 	const { data: proyectos, error } = useProyectosQuery(organizacionId);
 	const fijar = useProyectosFijados(organizacionId);
-	const vista = vistaUrl ?? leerVista(proyectoId);
-
-	useEffect(() => {
-		if (!vistaUrl) return;
-		try {
-			window.localStorage.setItem(claveVista(proyectoId), vistaUrl);
-		} catch {
-			// Sin almacenamiento: la vista no se recuerda.
-		}
-	}, [proyectoId, vistaUrl]);
+	const vista = useVistaRecordada(
+		`cosmoflow:vista-proyecto:${proyectoId}`,
+		vistaUrl,
+	);
 
 	if (error) throw error;
 	if (!proyectos) {
@@ -141,7 +110,13 @@ export function ProyectoPage({
 						<Button
 							variant="outline"
 							size="sm"
-							onClick={() => navigate({ to: "/notas", search: contexto })}
+							onClick={() =>
+								navigate({
+									to: "/organizaciones/$id/notas",
+									params: { id: String(organizacionId) },
+									search: { proyectoId },
+								})
+							}
 						>
 							<NotebookPen className="h-4 w-4" />
 							Notas
@@ -149,26 +124,7 @@ export function ProyectoPage({
 						<MenuNuevo soloTareas contexto={contexto} />
 					</div>
 				</div>
-				<nav
-					aria-label="Vista de las tareas"
-					className="inline-flex max-w-full overflow-x-auto rounded-md border border-borde bg-superficie p-0.5"
-				>
-					{VISTAS.map(({ vista: valor, etiqueta, Icono }) => (
-						<Link
-							key={valor}
-							to="."
-							search={{ vista: valor }}
-							aria-current={vista === valor ? "page" : undefined}
-							className={cn(
-								"inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-sm text-tinta-tenue transition-colors hover:text-tinta",
-								vista === valor && "bg-elevada font-medium text-tinta",
-							)}
-						>
-							<Icono aria-hidden className="size-4" />
-							{etiqueta}
-						</Link>
-					))}
-				</nav>
+				<SelectorVistaTareas vista={vista} />
 			</header>
 
 			<TareasPage incrustada contexto={contexto} vistaIncrustada={vista} />

@@ -57,10 +57,12 @@ import { Route as AuthenticatedOrganizacionesIdIndexRouteImport } from './routes
 import { Route as AuthenticatedOrganizacionesIdAjustesRouteImport } from './routes/_authenticated/organizaciones/$id/ajustes'
 import { Route as AuthenticatedOrganizacionesIdEstadisticasRouteImport } from './routes/_authenticated/organizaciones/$id/estadisticas'
 import { Route as AuthenticatedOrganizacionesIdMiembrosRouteImport } from './routes/_authenticated/organizaciones/$id/miembros'
+import { Route as AuthenticatedOrganizacionesIdNotasRouteImport } from './routes/_authenticated/organizaciones/$id/notas'
 import { Route as AuthenticatedOrganizacionesIdPlantillasRouteImport } from './routes/_authenticated/organizaciones/$id/plantillas'
 import { Route as AuthenticatedOrganizacionesIdProyectosRouteImport } from './routes/_authenticated/organizaciones/$id/proyectos'
 import { Route as AuthenticatedOrganizacionesIdRolesRouteImport } from './routes/_authenticated/organizaciones/$id/roles'
 import { Route as AuthenticatedOrganizacionesIdTagsRouteImport } from './routes/_authenticated/organizaciones/$id/tags'
+import { Route as AuthenticatedOrganizacionesIdTareasRouteImport } from './routes/_authenticated/organizaciones/$id/tareas'
 import { Route as AuthenticatedTareasIdEditarRouteImport } from './routes/_authenticated/tareas/$id_.editar'
 import { Route as AuthenticatedOrganizacionesIdEquiposIndexRouteImport } from './routes/_authenticated/organizaciones/$id/equipos/index'
 import { Route as AuthenticatedOrganizacionesIdEquiposEquipoIdRouteImport } from './routes/_authenticated/organizaciones/$id/equipos/$equipoId'
@@ -327,6 +329,12 @@ const AuthenticatedOrganizacionesIdMiembrosRoute =
     path: '/miembros',
     getParentRoute: () => AuthenticatedOrganizacionesIdRoute,
   } as any)
+const AuthenticatedOrganizacionesIdNotasRoute =
+  AuthenticatedOrganizacionesIdNotasRouteImport.update({
+    id: '/notas',
+    path: '/notas',
+    getParentRoute: () => AuthenticatedOrganizacionesIdRoute,
+  } as any)
 const AuthenticatedOrganizacionesIdPlantillasRoute =
   AuthenticatedOrganizacionesIdPlantillasRouteImport.update({
     id: '/plantillas',
@@ -349,6 +357,12 @@ const AuthenticatedOrganizacionesIdTagsRoute =
   AuthenticatedOrganizacionesIdTagsRouteImport.update({
     id: '/tags',
     path: '/tags',
+    getParentRoute: () => AuthenticatedOrganizacionesIdRoute,
+  } as any)
+const AuthenticatedOrganizacionesIdTareasRoute =
+  AuthenticatedOrganizacionesIdTareasRouteImport.update({
+    id: '/tareas',
+    path: '/tareas',
     getParentRoute: () => AuthenticatedOrganizacionesIdRoute,
   } as any)
 const AuthenticatedTareasIdEditarRoute =
@@ -423,10 +437,12 @@ export interface FileRoutesByFullPath {
   '/organizaciones/$id/ajustes': typeof AuthenticatedOrganizacionesIdAjustesRoute
   '/organizaciones/$id/estadisticas': typeof AuthenticatedOrganizacionesIdEstadisticasRoute
   '/organizaciones/$id/miembros': typeof AuthenticatedOrganizacionesIdMiembrosRoute
+  '/organizaciones/$id/notas': typeof AuthenticatedOrganizacionesIdNotasRoute
   '/organizaciones/$id/plantillas': typeof AuthenticatedOrganizacionesIdPlantillasRoute
   '/organizaciones/$id/proyectos': typeof AuthenticatedOrganizacionesIdProyectosRoute
   '/organizaciones/$id/roles': typeof AuthenticatedOrganizacionesIdRolesRoute
   '/organizaciones/$id/tags': typeof AuthenticatedOrganizacionesIdTagsRoute
+  '/organizaciones/$id/tareas': typeof AuthenticatedOrganizacionesIdTareasRoute
   '/tareas/$id/editar': typeof AuthenticatedTareasIdEditarRoute
   '/organizaciones/$id/': typeof AuthenticatedOrganizacionesIdIndexRoute
   '/organizaciones/$id/equipos/$equipoId': typeof AuthenticatedOrganizacionesIdEquiposEquipoIdRoute
@@ -476,10 +492,12 @@ export interface FileRoutesByTo {
   '/organizaciones/$id/ajustes': typeof AuthenticatedOrganizacionesIdAjustesRoute
   '/organizaciones/$id/estadisticas': typeof AuthenticatedOrganizacionesIdEstadisticasRoute
   '/organizaciones/$id/miembros': typeof AuthenticatedOrganizacionesIdMiembrosRoute
+  '/organizaciones/$id/notas': typeof AuthenticatedOrganizacionesIdNotasRoute
   '/organizaciones/$id/plantillas': typeof AuthenticatedOrganizacionesIdPlantillasRoute
   '/organizaciones/$id/proyectos': typeof AuthenticatedOrganizacionesIdProyectosRoute
   '/organizaciones/$id/roles': typeof AuthenticatedOrganizacionesIdRolesRoute
   '/organizaciones/$id/tags': typeof AuthenticatedOrganizacionesIdTagsRoute
+  '/organizaciones/$id/tareas': typeof AuthenticatedOrganizacionesIdTareasRoute
   '/tareas/$id/editar': typeof AuthenticatedTareasIdEditarRoute
   '/organizaciones/$id': typeof AuthenticatedOrganizacionesIdIndexRoute
   '/organizaciones/$id/equipos/$equipoId': typeof AuthenticatedOrganizacionesIdEquiposEquipoIdRoute
@@ -535,10 +553,12 @@ export interface FileRoutesById {
   '/_authenticated/organizaciones/$id/ajustes': typeof AuthenticatedOrganizacionesIdAjustesRoute
   '/_authenticated/organizaciones/$id/estadisticas': typeof AuthenticatedOrganizacionesIdEstadisticasRoute
   '/_authenticated/organizaciones/$id/miembros': typeof AuthenticatedOrganizacionesIdMiembrosRoute
+  '/_authenticated/organizaciones/$id/notas': typeof AuthenticatedOrganizacionesIdNotasRoute
   '/_authenticated/organizaciones/$id/plantillas': typeof AuthenticatedOrganizacionesIdPlantillasRoute
   '/_authenticated/organizaciones/$id/proyectos': typeof AuthenticatedOrganizacionesIdProyectosRoute
   '/_authenticated/organizaciones/$id/roles': typeof AuthenticatedOrganizacionesIdRolesRoute
   '/_authenticated/organizaciones/$id/tags': typeof AuthenticatedOrganizacionesIdTagsRoute
+  '/_authenticated/organizaciones/$id/tareas': typeof AuthenticatedOrganizacionesIdTareasRoute
   '/_authenticated/tareas/$id_/editar': typeof AuthenticatedTareasIdEditarRoute
   '/_authenticated/organizaciones/$id/': typeof AuthenticatedOrganizacionesIdIndexRoute
   '/_authenticated/organizaciones/$id/equipos/$equipoId': typeof AuthenticatedOrganizacionesIdEquiposEquipoIdRoute
@@ -594,10 +614,12 @@ export interface FileRouteTypes {
     | '/organizaciones/$id/ajustes'
     | '/organizaciones/$id/estadisticas'
     | '/organizaciones/$id/miembros'
+    | '/organizaciones/$id/notas'
     | '/organizaciones/$id/plantillas'
     | '/organizaciones/$id/proyectos'
     | '/organizaciones/$id/roles'
     | '/organizaciones/$id/tags'
+    | '/organizaciones/$id/tareas'
     | '/tareas/$id/editar'
     | '/organizaciones/$id/'
     | '/organizaciones/$id/equipos/$equipoId'
@@ -647,10 +669,12 @@ export interface FileRouteTypes {
     | '/organizaciones/$id/ajustes'
     | '/organizaciones/$id/estadisticas'
     | '/organizaciones/$id/miembros'
+    | '/organizaciones/$id/notas'
     | '/organizaciones/$id/plantillas'
     | '/organizaciones/$id/proyectos'
     | '/organizaciones/$id/roles'
     | '/organizaciones/$id/tags'
+    | '/organizaciones/$id/tareas'
     | '/tareas/$id/editar'
     | '/organizaciones/$id'
     | '/organizaciones/$id/equipos/$equipoId'
@@ -705,10 +729,12 @@ export interface FileRouteTypes {
     | '/_authenticated/organizaciones/$id/ajustes'
     | '/_authenticated/organizaciones/$id/estadisticas'
     | '/_authenticated/organizaciones/$id/miembros'
+    | '/_authenticated/organizaciones/$id/notas'
     | '/_authenticated/organizaciones/$id/plantillas'
     | '/_authenticated/organizaciones/$id/proyectos'
     | '/_authenticated/organizaciones/$id/roles'
     | '/_authenticated/organizaciones/$id/tags'
+    | '/_authenticated/organizaciones/$id/tareas'
     | '/_authenticated/tareas/$id_/editar'
     | '/_authenticated/organizaciones/$id/'
     | '/_authenticated/organizaciones/$id/equipos/$equipoId'
@@ -1068,6 +1094,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrganizacionesIdMiembrosRouteImport
       parentRoute: typeof AuthenticatedOrganizacionesIdRoute
     }
+    '/_authenticated/organizaciones/$id/notas': {
+      id: '/_authenticated/organizaciones/$id/notas'
+      path: '/notas'
+      fullPath: '/organizaciones/$id/notas'
+      preLoaderRoute: typeof AuthenticatedOrganizacionesIdNotasRouteImport
+      parentRoute: typeof AuthenticatedOrganizacionesIdRoute
+    }
     '/_authenticated/organizaciones/$id/plantillas': {
       id: '/_authenticated/organizaciones/$id/plantillas'
       path: '/plantillas'
@@ -1094,6 +1127,13 @@ declare module '@tanstack/react-router' {
       path: '/tags'
       fullPath: '/organizaciones/$id/tags'
       preLoaderRoute: typeof AuthenticatedOrganizacionesIdTagsRouteImport
+      parentRoute: typeof AuthenticatedOrganizacionesIdRoute
+    }
+    '/_authenticated/organizaciones/$id/tareas': {
+      id: '/_authenticated/organizaciones/$id/tareas'
+      path: '/tareas'
+      fullPath: '/organizaciones/$id/tareas'
+      preLoaderRoute: typeof AuthenticatedOrganizacionesIdTareasRouteImport
       parentRoute: typeof AuthenticatedOrganizacionesIdRoute
     }
     '/_authenticated/tareas/$id_/editar': {
@@ -1195,10 +1235,12 @@ interface AuthenticatedOrganizacionesIdRouteChildren {
   AuthenticatedOrganizacionesIdAjustesRoute: typeof AuthenticatedOrganizacionesIdAjustesRoute
   AuthenticatedOrganizacionesIdEstadisticasRoute: typeof AuthenticatedOrganizacionesIdEstadisticasRoute
   AuthenticatedOrganizacionesIdMiembrosRoute: typeof AuthenticatedOrganizacionesIdMiembrosRoute
+  AuthenticatedOrganizacionesIdNotasRoute: typeof AuthenticatedOrganizacionesIdNotasRoute
   AuthenticatedOrganizacionesIdPlantillasRoute: typeof AuthenticatedOrganizacionesIdPlantillasRoute
   AuthenticatedOrganizacionesIdProyectosRoute: typeof AuthenticatedOrganizacionesIdProyectosRoute
   AuthenticatedOrganizacionesIdRolesRoute: typeof AuthenticatedOrganizacionesIdRolesRoute
   AuthenticatedOrganizacionesIdTagsRoute: typeof AuthenticatedOrganizacionesIdTagsRoute
+  AuthenticatedOrganizacionesIdTareasRoute: typeof AuthenticatedOrganizacionesIdTareasRoute
   AuthenticatedOrganizacionesIdIndexRoute: typeof AuthenticatedOrganizacionesIdIndexRoute
   AuthenticatedOrganizacionesIdEquiposEquipoIdRoute: typeof AuthenticatedOrganizacionesIdEquiposEquipoIdRoute
   AuthenticatedOrganizacionesIdEquiposIndexRoute: typeof AuthenticatedOrganizacionesIdEquiposIndexRoute
@@ -1212,6 +1254,8 @@ const AuthenticatedOrganizacionesIdRouteChildren: AuthenticatedOrganizacionesIdR
       AuthenticatedOrganizacionesIdEstadisticasRoute,
     AuthenticatedOrganizacionesIdMiembrosRoute:
       AuthenticatedOrganizacionesIdMiembrosRoute,
+    AuthenticatedOrganizacionesIdNotasRoute:
+      AuthenticatedOrganizacionesIdNotasRoute,
     AuthenticatedOrganizacionesIdPlantillasRoute:
       AuthenticatedOrganizacionesIdPlantillasRoute,
     AuthenticatedOrganizacionesIdProyectosRoute:
@@ -1220,6 +1264,8 @@ const AuthenticatedOrganizacionesIdRouteChildren: AuthenticatedOrganizacionesIdR
       AuthenticatedOrganizacionesIdRolesRoute,
     AuthenticatedOrganizacionesIdTagsRoute:
       AuthenticatedOrganizacionesIdTagsRoute,
+    AuthenticatedOrganizacionesIdTareasRoute:
+      AuthenticatedOrganizacionesIdTareasRoute,
     AuthenticatedOrganizacionesIdIndexRoute:
       AuthenticatedOrganizacionesIdIndexRoute,
     AuthenticatedOrganizacionesIdEquiposEquipoIdRoute:
