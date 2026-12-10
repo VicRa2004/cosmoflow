@@ -10,6 +10,8 @@ import { Select } from "@/core/components/ui/Select";
 import { destinoDe, type EstadoTarea, type TareaDto } from "../api/tareasApi";
 import { AsignarTareaDialog } from "../components/AsignarTareaDialog";
 import { BarraAccionesLote } from "../components/BarraAccionesLote";
+import { CalendarioTareas } from "../components/CalendarioTareas";
+import { LineaTiempoTareas } from "../components/LineaTiempoTareas";
 import { MenuNuevo } from "../components/MenuNuevo";
 import { SelectorContextoTareas } from "../components/SelectorContextoTareas";
 import { TableroTareas } from "../components/TableroTareas";
@@ -81,10 +83,13 @@ function FiltroResponsable({
 export function TareasPage({
 	contexto = {},
 	incrustada = false,
+	vistaIncrustada,
 }: {
 	contexto?: ListaTareasSearch;
 	/** Dentro de otra página (la del proyecto): sin cabecera ni selector de contexto. */
 	incrustada?: boolean;
+	/** La vista que elige esa página; sin ella, la de `contexto.vista`. */
+	vistaIncrustada?: "lista" | "tablero" | "calendario" | "linea";
 }) {
 	const {
 		organizacionId,
@@ -97,7 +102,10 @@ export function TareasPage({
 	} = contexto;
 	// Las asignadas (a mí o por mí) y las por revisar mezclan organizaciones.
 	const cruzadas = asignadas || asignadasPorMi || porRevisar;
-	const enTablero = vista === "tablero";
+	const vistaActual = vistaIncrustada ?? vista ?? "lista";
+	const enTablero = vistaActual === "tablero";
+	// Tablero, calendario y línea de tiempo cargan todas a la vez, sin estado ni página.
+	const enLista = vistaActual === "lista";
 	const enContexto = organizacionId !== undefined;
 	const [pagina, setPagina] = useState(1);
 	const [busqueda, setBusqueda] = useState("");
@@ -164,7 +172,7 @@ export function TareasPage({
 			// «Por revisar» ya son solo las «En revisión».
 			estado: (!porRevisar && estado) || undefined,
 		},
-		!enTablero,
+		enLista,
 	);
 
 	return (
@@ -231,7 +239,7 @@ export function TareasPage({
 						}}
 					/>
 				</div>
-				<div className={enTablero || porRevisar ? "hidden" : "w-full sm:w-44"}>
+				<div className={!enLista || porRevisar ? "hidden" : "w-full sm:w-44"}>
 					<Select
 						aria-label="Filtrar por estado"
 						value={estado}
@@ -311,7 +319,7 @@ export function TareasPage({
 				</Button>
 			</div>
 
-			{!enTablero && (
+			{enLista && (
 				<BarraAccionesLote
 					seleccionadas={[...seleccionadas]}
 					tags={tags}
@@ -321,6 +329,10 @@ export function TareasPage({
 
 			{enTablero ? (
 				<TableroTareas filtros={filtros} />
+			) : vistaActual === "calendario" ? (
+				<CalendarioTareas filtros={filtros} />
+			) : vistaActual === "linea" ? (
+				<LineaTiempoTareas filtros={filtros} />
 			) : (
 				<TareasTable
 					pagina={data}

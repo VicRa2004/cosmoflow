@@ -1,5 +1,13 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, Columns3, List, NotebookPen, Star } from "lucide-react";
+import {
+	CalendarDays,
+	ChartGantt,
+	ChevronLeft,
+	Columns3,
+	List,
+	NotebookPen,
+	Star,
+} from "lucide-react";
 import { useEffect } from "react";
 import { Badge } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
@@ -15,12 +23,15 @@ import { useProyectosQuery } from "../hooks/useProyectos";
 import { MAX_FIJADOS, useProyectosFijados } from "../hooks/useProyectosFijados";
 import {
 	ETIQUETA_ESTADO,
+	VISTAS_PROYECTO,
 	type VistaProyecto,
 } from "../schemas/proyectoSchemas";
 
 const VISTAS = [
 	{ vista: "lista", etiqueta: "Lista", Icono: List },
 	{ vista: "tablero", etiqueta: "Tablero", Icono: Columns3 },
+	{ vista: "calendario", etiqueta: "Calendario", Icono: CalendarDays },
+	{ vista: "linea", etiqueta: "Línea de tiempo", Icono: ChartGantt },
 ] as const;
 
 const claveVista = (proyectoId: number) =>
@@ -28,9 +39,8 @@ const claveVista = (proyectoId: number) =>
 
 function leerVista(proyectoId: number): VistaProyecto {
 	try {
-		return window.localStorage.getItem(claveVista(proyectoId)) === "tablero"
-			? "tablero"
-			: "lista";
+		const guardada = window.localStorage.getItem(claveVista(proyectoId));
+		return VISTAS_PROYECTO.find((v) => v === guardada) ?? "lista";
 	} catch {
 		return "lista";
 	}
@@ -141,7 +151,7 @@ export function ProyectoPage({
 				</div>
 				<nav
 					aria-label="Vista de las tareas"
-					className="inline-flex rounded-md border border-borde bg-superficie p-0.5"
+					className="inline-flex max-w-full overflow-x-auto rounded-md border border-borde bg-superficie p-0.5"
 				>
 					{VISTAS.map(({ vista: valor, etiqueta, Icono }) => (
 						<Link
@@ -161,13 +171,7 @@ export function ProyectoPage({
 				</nav>
 			</header>
 
-			<TareasPage
-				incrustada
-				contexto={{
-					...contexto,
-					vista: vista === "tablero" ? "tablero" : undefined,
-				}}
-			/>
+			<TareasPage incrustada contexto={contexto} vistaIncrustada={vista} />
 		</div>
 	);
 }
