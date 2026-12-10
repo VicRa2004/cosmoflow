@@ -611,6 +611,11 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 	});
 
 	it("la actividad de la organización junta sus tareas visibles; fuera de ella, 404", async () => {
+		// El test del historial borra la auditoría de tareas: genera un evento nuevo.
+		expect(
+			(await put(`/api/tareas/${tareaEquipo}`, t.caro, { prioridad: "alta" }))
+				.status,
+		).toBe(200);
 		await despacharEventos();
 		const ruta = `/api/tareas/actividad?organizacionId=${acme}&limite=100`;
 		const res = await api(ruta, { token: t.caro });

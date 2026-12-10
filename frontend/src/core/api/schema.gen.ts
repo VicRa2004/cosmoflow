@@ -4678,6 +4678,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tareas/metricas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Métricas de una organización o, sin ella, las del usuario
+         * @description Entregas, personas, tiempos (ciclo, revisión, % a tiempo), salud y actividad diaria. Solo cuentan las tareas que el usuario ve; el periodo (por defecto, 12 semanas) filtra las completadas.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    organizacionId?: string;
+                    equipoId?: string;
+                    proyectoId?: string;
+                    responsableId?: string;
+                    desde?: string;
+                    hasta?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Métricas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricasTareasDto"];
+                    };
+                };
+                /** @description Parámetros inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere tareas:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Organización no encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tareas/lote": {
         parameters: {
             query?: never;
@@ -12778,6 +12860,63 @@ export interface components {
                 completadas: number;
             }[];
         };
+        MetricasTareasDto: {
+            entregas: {
+                porSemana: {
+                    semana: string;
+                    /** @example 3 */
+                    completadas: number;
+                }[];
+                porProyecto: {
+                    proyectoId: number | null;
+                    /** @example 3 */
+                    completadas: number;
+                    /** @example 26.5 */
+                    cicloHoras: number | null;
+                }[];
+                porOrganizacion: {
+                    organizacionId: number | null;
+                    /** @example 3 */
+                    completadas: number;
+                }[];
+            };
+            personas: {
+                usuarioId: number;
+                /** @example 3 */
+                completadas: number;
+                /** @example 3 */
+                abiertas: number;
+                /** @example 26.5 */
+                cicloHoras: number | null;
+            }[];
+            tiempos: {
+                /** @example 26.5 */
+                cicloHoras: number | null;
+                /** @example 26.5 */
+                revisionHoras: number | null;
+                /** @example 0.8 */
+                aTiempo: number | null;
+                /** @example 3 */
+                conVencimiento: number;
+            };
+            salud: {
+                /** @example 3 */
+                abiertas: number;
+                /** @example 3 */
+                vencidas: number;
+                /** @example 3 */
+                bloqueadas: number;
+                /** @example 3 */
+                sinResponsable: number;
+                /** @example 3 */
+                estancadas: number;
+            };
+            actividad: {
+                dia: string;
+                /** @example 3 */
+                completadas: number;
+            }[];
+        };
         ResultadoLoteTareasDto: {
             /** @example 3 */
             afectadas: number;
@@ -13309,6 +13448,7 @@ export type ActividadTarea = components['schemas']['ActividadTarea'];
 export type ComentarioTareaDto = components['schemas']['ComentarioTareaDto'];
 export type TareaDto = components['schemas']['TareaDto'];
 export type EstadisticasTareasDto = components['schemas']['EstadisticasTareasDto'];
+export type MetricasTareasDto = components['schemas']['MetricasTareasDto'];
 export type ResultadoLoteTareasDto = components['schemas']['ResultadoLoteTareasDto'];
 export type PlantillaTareaDto = components['schemas']['PlantillaTareaDto'];
 export type SuscripcionCalendario = components['schemas']['SuscripcionCalendario'];
