@@ -12008,6 +12008,7 @@ export interface paths {
                         proyectosFijados?: {
                             [key: string]: number[];
                         };
+                        decoracionNavidena?: boolean;
                     };
                 };
             };
@@ -13390,6 +13391,7 @@ export interface components {
             proyectosFijados: {
                 [key: string]: number[];
             };
+            decoracionNavidena: boolean;
         };
         DestinoConexion: {
             /** @example Claude */

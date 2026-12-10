@@ -3,6 +3,10 @@ import { Building2, Check, ChevronsUpDown } from "lucide-react";
 import { type ToggleEvent, useId, useRef } from "react";
 import { Marca } from "@/core/components/layout/Marca";
 import {
+	GorroNavideno,
+	useDecoracionNavidena,
+} from "@/core/components/layout/Navidad";
+import {
 	ajustarAPantalla,
 	colocarBajo,
 } from "@/core/components/ui/popoverAnclado";
@@ -27,6 +31,7 @@ export function SelectorOrganizacion({
 	const popoverId = useId();
 	const boton = useRef<HTMLButtonElement>(null);
 	const menu = useRef<HTMLDivElement>(null);
+	const navidad = useDecoracionNavidena();
 
 	if (!habilitado || !organizacionActiva) {
 		return (
@@ -66,10 +71,13 @@ export function SelectorOrganizacion({
 						: "w-full gap-2.5 px-2 py-1.5 text-left",
 				)}
 			>
-				<AvatarOrganizacion
-					organizacion={organizacionActiva}
-					className="size-7 rounded-md text-[11px]"
-				/>
+				<span className="relative shrink-0">
+					<AvatarOrganizacion
+						organizacion={organizacionActiva}
+						className="size-7 rounded-md text-[11px]"
+					/>
+					{navidad && <GorroNavideno />}
+				</span>
 				{!colapsado && (
 					<>
 						<span className="min-w-0 flex-1">

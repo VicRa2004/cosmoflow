@@ -21,6 +21,8 @@ export interface PreferenciasInterfaz {
 	ordenNotas: (typeof ORDENES_NOTAS)[number];
 	/** Proyectos fijados en el menú lateral por organización (id → ids de proyecto). */
 	proyectosFijados: Record<string, number[]>;
+	/** Nieve, luces y saludo de fiestas (del 1 de diciembre al 12 de enero). */
+	decoracionNavidena: boolean;
 }
 
 /** Proyectos fijados como máximo por organización. */
@@ -36,4 +38,5 @@ export const PREFERENCIAS_PREDETERMINADAS: PreferenciasInterfaz = {
 	pendientesOrganizaciones: null,
 	ordenNotas: "nombre",
 	proyectosFijados: {},
+	decoracionNavidena: true,
 };

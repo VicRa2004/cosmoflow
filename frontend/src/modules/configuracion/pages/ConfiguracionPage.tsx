@@ -102,7 +102,10 @@ export function ConfiguracionPage() {
 				descripcion="Personaliza la app. Se guarda en tu cuenta y te sigue en cualquier dispositivo."
 			/>
 
-			<Seccion titulo="Apariencia" descripcion="Tema y tamaño de la interfaz.">
+			<Seccion
+				titulo="Apariencia"
+				descripcion="Tema, tamaño y decoración de temporada."
+			>
 				<div className="grid gap-4 sm:grid-cols-2">
 					<Select
 						label="Tema"
@@ -116,6 +119,13 @@ export function ConfiguracionPage() {
 					</Select>
 					{lista("tamanoInterfaz", "Tamaño de la interfaz")}
 				</div>
+				<Checkbox
+					label="Decoración navideña: nieve, luces y saludo de fiestas (del 1 de diciembre al 12 de enero)"
+					checked={p.decoracionNavidena}
+					onChange={(e) =>
+						cambiar.mutate({ decoracionNavidena: e.target.checked })
+					}
+				/>
 			</Seccion>
 
 			<Seccion

@@ -22,6 +22,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 			pendientesOrganizaciones: null,
 			ordenNotas: "nombre",
 			proyectosFijados: {},
+			decoracionNavidena: true,
 		});
 	});
 
