@@ -232,8 +232,12 @@
 	.markdown table {
 		@apply w-full border-collapse text-left;
 	}
+	/* #404: bordes con el token fuerte y encabezado destacado; con `borde` apenas se veían. */
 	.markdown :is(th, td) {
-		@apply border border-borde px-2 py-1;
+		@apply border border-borde-fuerte px-2 py-1;
+	}
+	.markdown th {
+		@apply bg-elevada font-medium;
 	}
 	.markdown hr {
 		@apply border-borde;
@@ -269,4 +273,13 @@
 /* El hueco izquierdo es para el asa de bloque (+ y arrastrar). */
 .editor-markdown .milkdown .ProseMirror {
 	padding: 0.25rem 0 6rem 3rem;
+}
+
+/* Tablas del editor (#404): Crepe pinta el borde al 20 % del contorno y casi no se ve. */
+.editor-markdown .milkdown .milkdown-table-block :is(th, td) {
+	border-color: var(--borde-fuerte);
+}
+.editor-markdown .milkdown .milkdown-table-block th {
+	background: var(--elevada);
+	font-weight: 500;
 }
