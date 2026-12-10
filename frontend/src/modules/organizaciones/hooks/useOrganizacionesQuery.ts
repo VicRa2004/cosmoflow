@@ -14,12 +14,14 @@ export const organizacionesKeys = {
 
 export function useOrganizacionesQuery(
 	params: ObtenerOrganizacionesParams = {},
+	enabled = true,
 ) {
 	return useQuery({
 		queryKey: organizacionesKeys.list(params),
 		queryFn: () => organizacionesApi.obtenerTodos(params),
 		// Mantiene la página anterior visible mientras llega la siguiente.
 		placeholderData: keepPreviousData,
+		enabled,
 	});
 }
 

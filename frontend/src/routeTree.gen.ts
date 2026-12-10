@@ -37,6 +37,7 @@ import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticat
 import { Route as LoginGoogleRouteImport } from './routes/login_.google'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedDashboardEsperandoRevisionRouteImport } from './routes/_authenticated/dashboard/esperando-revision'
+import { Route as AuthenticatedDashboardMetricasRouteImport } from './routes/_authenticated/dashboard/metricas'
 import { Route as AuthenticatedDashboardPorRevisarRouteImport } from './routes/_authenticated/dashboard/por-revisar'
 import { Route as AuthenticatedDashboardTodasRouteImport } from './routes/_authenticated/dashboard/todas'
 import { Route as AuthenticatedNotasIndexRouteImport } from './routes/_authenticated/notas/index'
@@ -211,6 +212,12 @@ const AuthenticatedDashboardEsperandoRevisionRoute =
   AuthenticatedDashboardEsperandoRevisionRouteImport.update({
     id: '/esperando-revision',
     path: '/esperando-revision',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardMetricasRoute =
+  AuthenticatedDashboardMetricasRouteImport.update({
+    id: '/metricas',
+    path: '/metricas',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardPorRevisarRoute =
@@ -423,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/login/google': typeof LoginGoogleRoute
   '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/dashboard/metricas': typeof AuthenticatedDashboardMetricasRoute
   '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
@@ -480,6 +488,7 @@ export interface FileRoutesByTo {
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/login/google': typeof LoginGoogleRoute
   '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/dashboard/metricas': typeof AuthenticatedDashboardMetricasRoute
   '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
@@ -541,6 +550,7 @@ export interface FileRoutesById {
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/login_/google': typeof LoginGoogleRoute
   '/_authenticated/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/_authenticated/dashboard/metricas': typeof AuthenticatedDashboardMetricasRoute
   '/_authenticated/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/_authenticated/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/_authenticated/notas/$id': typeof AuthenticatedNotasIdRoute
@@ -603,6 +613,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/login/google'
     | '/dashboard/esperando-revision'
+    | '/dashboard/metricas'
     | '/dashboard/por-revisar'
     | '/dashboard/todas'
     | '/notas/$id'
@@ -660,6 +671,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/login/google'
     | '/dashboard/esperando-revision'
+    | '/dashboard/metricas'
     | '/dashboard/por-revisar'
     | '/dashboard/todas'
     | '/notas/$id'
@@ -720,6 +732,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usuarios'
     | '/login_/google'
     | '/_authenticated/dashboard/esperando-revision'
+    | '/_authenticated/dashboard/metricas'
     | '/_authenticated/dashboard/por-revisar'
     | '/_authenticated/dashboard/todas'
     | '/_authenticated/notas/$id'
@@ -966,6 +979,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardEsperandoRevisionRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/metricas': {
+      id: '/_authenticated/dashboard/metricas'
+      path: '/metricas'
+      fullPath: '/dashboard/metricas'
+      preLoaderRoute: typeof AuthenticatedDashboardMetricasRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/por-revisar': {
       id: '/_authenticated/dashboard/por-revisar'
       path: '/por-revisar'
@@ -1210,6 +1230,7 @@ const AuthenticatedNotasRouteRouteWithChildren =
 
 interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardEsperandoRevisionRoute: typeof AuthenticatedDashboardEsperandoRevisionRoute
+  AuthenticatedDashboardMetricasRoute: typeof AuthenticatedDashboardMetricasRoute
   AuthenticatedDashboardPorRevisarRoute: typeof AuthenticatedDashboardPorRevisarRoute
   AuthenticatedDashboardTodasRoute: typeof AuthenticatedDashboardTodasRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -1219,6 +1240,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
     AuthenticatedDashboardEsperandoRevisionRoute:
       AuthenticatedDashboardEsperandoRevisionRoute,
+    AuthenticatedDashboardMetricasRoute: AuthenticatedDashboardMetricasRoute,
     AuthenticatedDashboardPorRevisarRoute:
       AuthenticatedDashboardPorRevisarRoute,
     AuthenticatedDashboardTodasRoute: AuthenticatedDashboardTodasRoute,
