@@ -1,13 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import {
-	BarChart3,
-	Building2,
-	ChevronRight,
-	FolderKanban,
-	ListTodo,
-	NotebookPen,
-	UsersRound,
-} from "lucide-react";
+import { Building2, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { claseEnlaceLateral } from "@/core/components/layout/navegacion";
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
@@ -17,6 +9,7 @@ import { useProyectosFijados } from "@/modules/proyectos/hooks/useProyectosFijad
 import type { OrganizacionDto } from "../api/organizacionesApi";
 import { useOrganizacionesQuery } from "../hooks/useOrganizacionesQuery";
 import { AvatarOrganizacion } from "./AvatarOrganizacion";
+import { OrganizacionPopover, SECCIONES } from "./OrganizacionPopover";
 
 // shortcut: muestra las primeras 8; con más, el resto se alcanza desde «Todas».
 const LIMITE = 8;
@@ -70,21 +63,11 @@ export function OrganizacionesNav({
 			<ul className="space-y-0.5">
 				{data?.datos.map((organizacion) =>
 					colapsado ? (
-						<li key={organizacion.id}>
-							<Link
-								to="/organizaciones/$id"
-								params={{ id: String(organizacion.id) }}
-								onClick={onNavegar}
-								title={organizacion.nombre}
-								className={claseEnlaceLateral(true)}
-							>
-								<AvatarOrganizacion
-									organizacion={organizacion}
-									className="size-4 rounded text-[9px]"
-								/>
-								<span className="sr-only">{organizacion.nombre}</span>
-							</Link>
-						</li>
+						<OrganizacionPopover
+							key={organizacion.id}
+							organizacion={organizacion}
+							onNavegar={onNavegar}
+						/>
 					) : (
 						<OrganizacionItem
 							key={organizacion.id}
@@ -127,25 +110,6 @@ function OrganizacionItem({
 }) {
 	const id = String(organizacion.id);
 	const panel = `org-nav-${id}`;
-	const secciones = [
-		{
-			to: "/organizaciones/$id/proyectos",
-			etiqueta: "Proyectos",
-			Icono: FolderKanban,
-		},
-		{
-			to: "/organizaciones/$id/equipos",
-			etiqueta: "Equipos",
-			Icono: UsersRound,
-		},
-		{ to: "/organizaciones/$id/notas", etiqueta: "Notas", Icono: NotebookPen },
-		{ to: "/organizaciones/$id/tareas", etiqueta: "Tareas", Icono: ListTodo },
-		{
-			to: "/organizaciones/$id/metricas",
-			etiqueta: "Métricas",
-			Icono: BarChart3,
-		},
-	] as const;
 
 	return (
 		<li>
@@ -185,7 +149,7 @@ function OrganizacionItem({
 					id={panel}
 					className="mt-0.5 ml-4 space-y-0.5 border-l border-lateral-borde pl-2"
 				>
-					{secciones.map(({ to, etiqueta, Icono }) => (
+					{SECCIONES.map(({ to, etiqueta, Icono }) => (
 						<li key={to}>
 							<Link
 								to={to}
