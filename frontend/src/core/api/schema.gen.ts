@@ -3632,6 +3632,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tareas/actividad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Actividad reciente de una organización (lo más reciente primero)
+         * @description El historial de todas las tareas de la organización que el usuario ve (las de sus equipos y proyectos incluidas), con el título de cada una en `tareas`. Pagina por cursor como `/{id}/actividad`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    antesDe?: string;
+                    limite?: string;
+                    organizacionId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Actividad */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActividadOrganizacion"];
+                    };
+                };
+                /** @description Parámetros inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere tareas:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Organización no encontrada */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tareas/{id}/actividad": {
         parameters: {
             query?: never;
@@ -12556,6 +12635,16 @@ export interface components {
             /** @example #f59e0b */
             color: string | null;
         };
+        ActividadOrganizacion: components["schemas"]["ActividadTarea"] & {
+            /**
+             * @example {
+             *       "42": "Preparar el lanzamiento"
+             *     }
+             */
+            tareas: {
+                [key: string]: string;
+            };
+        };
         ActividadTarea: {
             datos: {
                 id: number;
@@ -13215,6 +13304,7 @@ export type RolDto = components['schemas']['RolDto'];
 export type AsignacionUsuario = components['schemas']['AsignacionUsuario'];
 export type RegistroAuditoria = components['schemas']['RegistroAuditoria'];
 export type TagDto = components['schemas']['TagDto'];
+export type ActividadOrganizacion = components['schemas']['ActividadOrganizacion'];
 export type ActividadTarea = components['schemas']['ActividadTarea'];
 export type ComentarioTareaDto = components['schemas']['ComentarioTareaDto'];
 export type TareaDto = components['schemas']['TareaDto'];
