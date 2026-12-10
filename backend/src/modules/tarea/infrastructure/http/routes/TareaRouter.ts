@@ -7,8 +7,13 @@ import {
 import type { AuthMiddleware } from "@/modules/auth";
 import { idempotencia } from "@/core/shared/infrastructure/http/idempotencia";
 import type { PermisoGuard } from "@/core/shared/infrastructure/http/permisoGuard";
+import type { MetricasTareaController } from "../controllers/MetricasTareaController";
 import type { PapeleraTareaController } from "../controllers/PapeleraTareaController";
 import { TareaController } from "../controllers/TareaController";
+import {
+	metricasTareasDtoSchema,
+	metricasTareasSchema,
+} from "../schemas/metricasSchemas";
 import {
 	accionLoteTareasSchema,
 	actualizarTareaSchema,
@@ -39,6 +44,7 @@ export class TareaRouter {
 		guard: PermisoGuard,
 		controller: TareaController,
 		papelera: PapeleraTareaController,
+		metricas: MetricasTareaController,
 	) {
 		const docs = this.router.openAPIRegistry;
 		this.router.use(authMiddleware.handle);
@@ -222,6 +228,29 @@ export class TareaRouter {
 			"/estadisticas",
 			guard.handle(recurso, "leer"),
 			controller.estadisticas,
+		);
+
+		docs.registerPath({
+			method: "get",
+			path: "/metricas",
+			tags,
+			security,
+			summary: "Métricas de una organización o, sin ella, las del usuario",
+			description:
+				"Entregas, personas, tiempos (ciclo, revisión, % a tiempo), salud y actividad diaria. " +
+				"Solo cuentan las tareas que el usuario ve; el periodo (por defecto, 12 semanas) filtra las completadas.",
+			request: { query: metricasTareasSchema },
+			responses: {
+				200: jsonResponse(metricasTareasDtoSchema, "Métricas"),
+				400: errorResponse("Parámetros inválidos"),
+				...protectedErrorResponses(`${recurso}:leer`),
+				404: errorResponse("Organización no encontrada"),
+			},
+		});
+		this.router.get(
+			"/metricas",
+			guard.handle(recurso, "leer"),
+			metricas.ejecutar,
 		);
 
 		docs.registerPath({

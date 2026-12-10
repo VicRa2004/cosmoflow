@@ -388,6 +388,13 @@ model Tarea {
   updatedAt        DateTime?         @updatedAt @map("updated_at")
   /// Borrado lógico (RN-91)
   deletedAt        DateTime?         @map("deleted_at")
+  /// Para métricas; solo lectura: las pone el trigger `tarea_marcas_estado` al cambiar el estado
+  /// (migración `metricas_tareas`). Primer paso fuera de pendiente:
+  iniciadaEn       DateTime?         @map("tar_iniciada_en")
+  /// Última entrada en revisión; se vacía si sale de ella sin completarse
+  revisionEn       DateTime?         @map("tar_revision_en")
+  /// Última vez que se completó; se vacía si se reabre
+  completadaEn     DateTime?         @map("tar_completada_en")
 
   /// Tarea compartida (RN-40): de la organización, de un equipo o de un proyecto
   /// (nunca de los dos). Sin organización es personal. CHECK en la migración.
@@ -417,6 +424,8 @@ model Tarea {
   @@index([organizacionId])
   @@index([equipoId])
   @@index([proyectoId])
+  /// Métricas: completadas por periodo
+  @@index([organizacionId, completadaEn])
   /// Búsqueda global (#52): `contains` sin distinguir mayúsculas = ILIKE, que usa estos índices de pg_trgm
   @@index([titulo(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([contenido(ops: raw("gin_trgm_ops"))], type: Gin)

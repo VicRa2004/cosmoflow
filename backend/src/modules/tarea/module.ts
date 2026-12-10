@@ -46,6 +46,9 @@ import { PlantillaTareaRouter } from "./infrastructure/http/routes/PlantillaTare
 import { PrismaPlantillaTareaRepository } from "./infrastructure/repository/PrismaPlantillaTareaRepository";
 import { ObtenerCalendarioUseCase } from "./application/useCases/ObtenerCalendarioUseCase";
 import { ObtenerEstadisticasTareasUseCase } from "./application/useCases/ObtenerEstadisticasTareasUseCase";
+import { ObtenerMetricasTareasUseCase } from "./application/useCases/ObtenerMetricasTareasUseCase";
+import { MetricasTareaController } from "./infrastructure/http/controllers/MetricasTareaController";
+import { PrismaMetricasTareaRepository } from "./infrastructure/repository/PrismaMetricasTareaRepository";
 import { ObtenerTareaUseCase } from "./application/useCases/ObtenerTareaUseCase";
 import { ObtenerPendientesUseCase } from "./application/useCases/ObtenerPendientesUseCase";
 import { ObtenerTareasUseCase } from "./application/useCases/ObtenerTareasUseCase";
@@ -122,6 +125,12 @@ export const tareaModule: AppModule = {
 				restaurar: new RestaurarTareaUseCase(repo, contextos, eventBus, uow),
 				eliminar: new EliminarTareaDefinitivoUseCase(repo, contextos),
 			}),
+			new MetricasTareaController(
+				new ObtenerMetricasTareasUseCase(
+					contextos,
+					new PrismaMetricasTareaRepository(),
+				),
+			),
 		);
 		const comentarios = new PrismaComentarioTareaRepository();
 		const actividad = new PrismaActividadTareaRepository();
