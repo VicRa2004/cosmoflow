@@ -45,3 +45,11 @@ body {
 	color: var(--indigo);
 	text-decoration: none;
 }
+/* Tablas (#404): Crepe pinta el borde al 20 % del contorno y casi no se ve. */
+.milkdown .milkdown-table-block :is(th, td) {
+	border-color: var(--borde-fuerte);
+}
+.milkdown .milkdown-table-block th {
+	background: var(--elevada);
+	font-weight: 500;
+}
