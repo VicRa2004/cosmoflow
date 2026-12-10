@@ -18,7 +18,12 @@ import { Button } from "@/core/components/ui/Button";
 import { cn } from "@/core/utils/cn";
 import { useMiembrosQuery } from "@/modules/organizaciones/hooks/useMiembros";
 import { useNombresContexto } from "@/modules/organizaciones/hooks/useNombresContexto";
-import type { EstadoTarea, PrioridadTarea, TareaDto } from "../api/tareasApi";
+import {
+	type EstadoTarea,
+	type PrioridadTarea,
+	type TareaDto,
+	tieneRevision,
+} from "../api/tareasApi";
 import { useDestinosTareas } from "../hooks/useDestinosTareas";
 import {
 	ETIQUETAS_ESTADO,
@@ -190,6 +195,42 @@ export const bloqueadaPor = (tarea: Pick<TareaDto, "dependencias">) => {
 	).length;
 	return `Bloqueada por ${faltan} ${faltan === 1 ? "tarea" : "tareas"}`;
 };
+
+/**
+ * Por qué no se puede pasar `tarea` a `destino` (lo mismo que exige el backend), o `null`.
+ * Completar sin ser revisor se permite: el backend la deja «En revisión».
+ */
+export function motivoNoMover(
+	tarea: Pick<
+		TareaDto,
+		| "estado"
+		| "bloqueada"
+		| "dependencias"
+		| "revisorIds"
+		| "equipoId"
+		| "proyectoId"
+	>,
+	destino: EstadoTarea,
+	yo: number | undefined,
+): string | null {
+	if (tarea.estado === destino) return null;
+	if (destino === "en_revision" && !tieneRevision(tarea)) {
+		return "Solo las tareas de equipo o proyecto pasan por revisión";
+	}
+	if (
+		tarea.estado === "en_revision" &&
+		(yo === undefined || !tarea.revisorIds.includes(yo))
+	) {
+		return "Solo su revisor la saca de revisión";
+	}
+	if (
+		tarea.bloqueada &&
+		(destino === "en_progreso" || destino === "completada")
+	) {
+		return bloqueadaPor(tarea);
+	}
+	return null;
+}
 
 /** Candado si alguna de sus dependencias sigue sin resolver. */
 export const BloqueadaIcono = ({ tarea }: { tarea: TareaDto }) =>

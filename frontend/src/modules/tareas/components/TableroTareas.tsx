@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Pin } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { getErrorMessage } from "@/core/api/client";
+import { useAuthStore } from "@/core/auth/store";
 import { usePermisos } from "@/core/auth/usePermisos";
 import {
 	AvisoListaRecortada,
@@ -21,6 +23,7 @@ import { useTareasQuery } from "../hooks/useTareasQuery";
 import { ETIQUETAS_ESTADO } from "../schemas/tareaSchemas";
 import {
 	BloqueadaIcono,
+	motivoNoMover,
 	PrioridadBadge,
 	ProgresoSubtareas,
 	RecurrenciaIcono,
@@ -49,12 +52,16 @@ export function TableroTareas({
 		limite: LIMITE,
 	});
 	const actualizar = useActualizarTareaMutation();
+	const yo = useAuthStore((state) => state.usuario?.id);
 	const [sobre, setSobre] = useState<EstadoTarea | null>(null);
+	// `dragover` no puede leer los datos del arrastre: la tarea se guarda aquí.
+	const [arrastrada, setArrastrada] = useState<TareaDto | null>(null);
 
 	const mover = (tarea: TareaDto | undefined, estado: EstadoTarea) => {
-		if (tarea && tarea.estado !== estado) {
-			actualizar.mutate({ id: tarea.id, datos: { estado } });
-		}
+		if (!tarea || tarea.estado === estado) return;
+		const motivo = motivoNoMover(tarea, estado, yo);
+		if (motivo) toast.error(motivo);
+		else actualizar.mutate({ id: tarea.id, datos: { estado } });
 	};
 
 	if (isLoading) return <Spinner />;
@@ -84,6 +91,7 @@ export function TableroTareas({
 							key={estado}
 							aria-label={ETIQUETAS_ESTADO[estado]}
 							onDragOver={(e) => {
+								if (arrastrada && motivoNoMover(arrastrada, estado, yo)) return;
 								// Sin `preventDefault` el navegador no permite soltar.
 								e.preventDefault();
 								setSobre(estado);
@@ -113,9 +121,11 @@ export function TableroTareas({
 								<article
 									key={tarea.id}
 									draggable={puedeMover}
-									onDragStart={(e) =>
-										e.dataTransfer.setData("text/plain", String(tarea.id))
-									}
+									onDragStart={(e) => {
+										e.dataTransfer.setData("text/plain", String(tarea.id));
+										setArrastrada(tarea);
+									}}
+									onDragEnd={() => setArrastrada(null)}
 									className={cn(
 										"space-y-2 rounded-md border border-borde bg-superficie p-2.5 text-sm",
 										puedeMover && "cursor-grab active:cursor-grabbing",
@@ -179,7 +189,11 @@ export function TableroTareas({
 												(valor) =>
 													tieneRevision(tarea) || valor !== "en_revision",
 											).map((valor) => (
-												<option key={valor} value={valor}>
+												<option
+													key={valor}
+													value={valor}
+													disabled={!!motivoNoMover(tarea, valor, yo)}
+												>
 													{ETIQUETAS_ESTADO[valor]}
 												</option>
 											))}

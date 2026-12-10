@@ -51,7 +51,12 @@ export const proyectoAFormValues = (
 	integranteIds: proyecto?.integranteIds ?? [],
 });
 
-export const VISTAS_PROYECTO = ["lista", "tablero"] as const;
+export const VISTAS_PROYECTO = [
+	"lista",
+	"tablero",
+	"calendario",
+	"linea",
+] as const;
 export type VistaProyecto = (typeof VISTAS_PROYECTO)[number];
 
 /** `?vista=` de la página del proyecto; sin ella, la última que eligió en ese proyecto. */
