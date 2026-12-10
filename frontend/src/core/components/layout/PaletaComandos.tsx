@@ -165,8 +165,8 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 			icono: FolderKanban,
 			ejecutar: () =>
 				navigate({
-					to: "/tareas",
-					search: { organizacionId: p.organizacionId, proyectoId: p.id },
+					to: "/organizaciones/$id/proyectos/$proyectoId",
+					params: { id: String(p.organizacionId), proyectoId: String(p.id) },
 				}),
 		})),
 		...(resultados?.equipos ?? []).map((e) => ({

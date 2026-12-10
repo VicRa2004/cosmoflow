@@ -239,8 +239,11 @@ function ProyectosFijadosNav({
 			{visibles.map((proyecto) => (
 				<li key={proyecto.id}>
 					<Link
-						to="/tareas"
-						search={{ organizacionId, proyectoId: proyecto.id }}
+						to="/organizaciones/$id/proyectos/$proyectoId"
+						params={{
+							id: String(organizacionId),
+							proyectoId: String(proyecto.id),
+						}}
 						onClick={onNavegar}
 						className={claseEnlaceLateral(false)}
 					>

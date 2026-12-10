@@ -80,8 +80,11 @@ function FiltroResponsable({
  */
 export function TareasPage({
 	contexto = {},
+	incrustada = false,
 }: {
 	contexto?: ListaTareasSearch;
+	/** Dentro de otra página (la del proyecto): sin cabecera ni selector de contexto. */
+	incrustada?: boolean;
 }) {
 	const {
 		organizacionId,
@@ -166,52 +169,57 @@ export function TareasPage({
 
 	return (
 		<div className="space-y-6">
-			<EncabezadoPagina
-				titulo={
-					enContexto && organizacionId ? (
-						<TituloContexto
-							organizacionId={organizacionId}
-							equipoId={equipoId}
-							proyectoId={proyectoId}
-						/>
-					) : asignadas ? (
-						"Tareas · Asignadas a mí"
-					) : asignadasPorMi ? (
-						"Tareas · Asignadas por mí"
-					) : porRevisar ? (
-						"Tareas · Por revisar"
-					) : (
-						"Tareas"
-					)
-				}
-			>
-				<Button
-					variant="outline"
-					aria-pressed={enTablero}
-					onClick={() =>
-						navigate({
-							to: "/tareas",
-							search: { ...contexto, vista: enTablero ? undefined : "tablero" },
-						})
+			{!incrustada && (
+				<EncabezadoPagina
+					titulo={
+						enContexto && organizacionId ? (
+							<TituloContexto
+								organizacionId={organizacionId}
+								equipoId={equipoId}
+								proyectoId={proyectoId}
+							/>
+						) : asignadas ? (
+							"Tareas · Asignadas a mí"
+						) : asignadasPorMi ? (
+							"Tareas · Asignadas por mí"
+						) : porRevisar ? (
+							"Tareas · Por revisar"
+						) : (
+							"Tareas"
+						)
 					}
 				>
-					{enTablero ? (
-						<List className="mr-2 h-4 w-4" />
-					) : (
-						<Columns3 className="mr-2 h-4 w-4" />
-					)}
-					{enTablero ? "Lista" : "Tablero"}
-				</Button>
-				<MenuNuevo
-					soloTareas
-					contexto={
-						enContexto ? { organizacionId, equipoId, proyectoId } : undefined
-					}
-				/>
-			</EncabezadoPagina>
+					<Button
+						variant="outline"
+						aria-pressed={enTablero}
+						onClick={() =>
+							navigate({
+								to: "/tareas",
+								search: {
+									...contexto,
+									vista: enTablero ? undefined : "tablero",
+								},
+							})
+						}
+					>
+						{enTablero ? (
+							<List className="mr-2 h-4 w-4" />
+						) : (
+							<Columns3 className="mr-2 h-4 w-4" />
+						)}
+						{enTablero ? "Lista" : "Tablero"}
+					</Button>
+					<MenuNuevo
+						soloTareas
+						contexto={
+							enContexto ? { organizacionId, equipoId, proyectoId } : undefined
+						}
+					/>
+				</EncabezadoPagina>
+			)}
 
 			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-				<div className="w-full sm:w-56">
+				<div className={incrustada ? "hidden" : "w-full sm:w-56"}>
 					<SelectorContextoTareas
 						valor={contexto}
 						onChange={(search) => {
