@@ -63,6 +63,7 @@ pnpm version:bump X.Y.Z # sube la versión en package.json (raíz, backend, fron
 
 Bun solo ejecuta el backend: `dev`, `test`, `start`, `scripts/*`, `prisma.seed`. Nunca instala.
 
+- **Inicio de tarea:** antes de empezar cualquier cambio, hacer `git pull` (o sincronizar la rama con `origin/main` mediante `git fetch origin` y rebase/pull) para evitar conflictos de fusión y no arrastrar commits ya fusionados.
 - **Cierre de tarea:** `pnpm verify` (debe pasar). El CI ejecuta además `prisma migrate deploy`, `pnpm test:e2e` (Postgres real) y el build de la imagen Docker con smoke test de `/health`.
 
 ## Versiones y releases
