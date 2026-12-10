@@ -1,6 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { MisMetricasPage } from "@/modules/metricas/pages/MisMetricasPage";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/metricas")({
-	component: MisMetricasPage,
+	component: () => <Navigate to="/dashboard/metricas" replace />,
 });

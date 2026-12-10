@@ -35,6 +35,7 @@ export function PendientesLayout() {
 			etiqueta: conTotal("Esperando revisión", esperando),
 		},
 		{ to: "/dashboard/todas", etiqueta: "Todas" },
+		{ to: "/dashboard/metricas", etiqueta: "Mis métricas" },
 	] as const;
 
 	return (
