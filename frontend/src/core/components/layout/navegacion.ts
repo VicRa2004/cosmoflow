@@ -3,6 +3,7 @@ import { cn } from "@/core/utils/cn";
 import {
 	AlarmClock,
 	CalendarDays,
+	ChartColumn,
 	CircleDot,
 	LayoutTemplate,
 	ListTodo,
@@ -49,6 +50,12 @@ export const NAVEGACION: GrupoNavegacion[] = [
 				to: "/calendario",
 				etiqueta: "Calendario",
 				icono: CalendarDays,
+				permiso: "tareas:leer",
+			},
+			{
+				to: "/metricas",
+				etiqueta: "Mis métricas",
+				icono: ChartColumn,
 				permiso: "tareas:leer",
 			},
 			{

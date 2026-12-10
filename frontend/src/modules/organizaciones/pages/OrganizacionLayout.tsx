@@ -56,7 +56,7 @@ export function OrganizacionLayout({ id }: { id: number }) {
 		},
 		{ to: "/organizaciones/$id/tareas", etiqueta: "Tareas", Icono: ListTodo },
 		{
-			to: "/organizaciones/$id/estadisticas",
+			to: "/organizaciones/$id/metricas",
 			etiqueta: "Métricas",
 			Icono: ChartColumn,
 		},
