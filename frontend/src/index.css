@@ -283,3 +283,30 @@
 	background: var(--elevada);
 	font-weight: 500;
 }
+
+/* Decoración navideña (`core/components/layout/Navidad.tsx`). */
+@keyframes nieve-caer {
+	to {
+		transform: translate3d(var(--deriva), 105vh, 0);
+	}
+}
+@keyframes luz-brillar {
+	50% {
+		opacity: 0.3;
+		filter: none;
+	}
+}
+@keyframes saludo-tarjeta {
+	from {
+		opacity: 0;
+		transform: scale(0.6) rotate(-6deg);
+	}
+	60% {
+		transform: scale(1.05) rotate(1deg);
+	}
+}
+@keyframes saludo-flotar {
+	50% {
+		transform: translateY(-8px) rotate(6deg);
+	}
+}

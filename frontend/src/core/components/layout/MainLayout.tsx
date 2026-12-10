@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { cn } from "@/core/utils/cn";
 import { useAplicarPreferencias } from "@/modules/configuracion/hooks/usePreferencias";
 import { useTareasEnVivo } from "@/modules/tareas/hooks/useTareasEnVivo";
+import { DecoracionNavidena } from "./Navidad";
 import { Navbar } from "./Navbar";
 import { PaletaComandos } from "./PaletaComandos";
 import { Sidebar } from "./Sidebar";
@@ -74,6 +75,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
 				</main>
 			</div>
 			<PaletaComandos abierta={paleta} setAbierta={setPaleta} />
+			<DecoracionNavidena />
 		</div>
 	);
 }
