@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProyectoDto } from "@/modules/proyectos/api/proyectosApi";
-import { ordenarProyectosSidebar } from "./OrganizacionActivaNav";
+import { seleccionarProyectosFijados } from "./OrganizacionActivaNav";
 
 function crearProyecto(
 	id: number,
@@ -20,17 +20,22 @@ function crearProyecto(
 	};
 }
 
-describe("ordenarProyectosSidebar", () => {
-	it("coloca los fijados primero en su orden, luego los activos/en pausa y al final los terminados", () => {
+describe("seleccionarProyectosFijados", () => {
+	it("devuelve únicamente los proyectos fijados en su orden, ignora no fijados y respeta el máximo de 5", () => {
 		const proyectos = [
-			crearProyecto(1, "terminado"),
-			crearProyecto(2, "activo"),
-			crearProyecto(3, "en_pausa"),
-			crearProyecto(4, "terminado"),
-			crearProyecto(5, "activo"),
+			crearProyecto(1),
+			crearProyecto(2),
+			crearProyecto(3),
+			crearProyecto(4),
+			crearProyecto(5),
+			crearProyecto(6),
+			crearProyecto(7, "terminado"),
 		];
 
-		const resultado = ordenarProyectosSidebar(proyectos, [4, 2]);
-		expect(resultado.map((p) => p.id)).toEqual([4, 2, 3, 5, 1]);
+		const resultado = seleccionarProyectosFijados(
+			proyectos,
+			[7, 2, 5, 1, 6, 3],
+		);
+		expect(resultado.map((p) => p.id)).toEqual([7, 2, 5, 1, 6]);
 	});
 });

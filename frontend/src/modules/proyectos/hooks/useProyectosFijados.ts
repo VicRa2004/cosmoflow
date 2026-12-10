@@ -4,7 +4,7 @@ import {
 } from "@/modules/configuracion/hooks/usePreferencias";
 
 /** Igual que `MAX_PROYECTOS_FIJADOS` del backend. */
-export const MAX_FIJADOS = 3;
+export const MAX_FIJADOS = 5;
 
 /** Proyectos de una organización fijados en el menú lateral (preferencia de la cuenta). */
 export function useProyectosFijados(organizacionId: number) {
