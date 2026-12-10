@@ -25,6 +25,7 @@ import { Route as AuthenticatedCalendarioRouteImport } from './routes/_authentic
 import { Route as AuthenticatedConfiguracionRouteImport } from './routes/_authenticated/configuracion'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedInvitacionRouteImport } from './routes/_authenticated/invitacion'
+import { Route as AuthenticatedMetricasRouteImport } from './routes/_authenticated/metricas'
 import { Route as AuthenticatedNotasRouteRouteImport } from './routes/_authenticated/notas/route'
 import { Route as AuthenticatedPapeleraRouteImport } from './routes/_authenticated/papelera'
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
@@ -55,7 +56,7 @@ import { Route as AuthenticatedTareasNuevaRouteImport } from './routes/_authenti
 import { Route as AuthenticatedNotasIdEditarRouteImport } from './routes/_authenticated/notas/$id_.editar'
 import { Route as AuthenticatedOrganizacionesIdIndexRouteImport } from './routes/_authenticated/organizaciones/$id/index'
 import { Route as AuthenticatedOrganizacionesIdAjustesRouteImport } from './routes/_authenticated/organizaciones/$id/ajustes'
-import { Route as AuthenticatedOrganizacionesIdEstadisticasRouteImport } from './routes/_authenticated/organizaciones/$id/estadisticas'
+import { Route as AuthenticatedOrganizacionesIdMetricasRouteImport } from './routes/_authenticated/organizaciones/$id/metricas'
 import { Route as AuthenticatedOrganizacionesIdMiembrosRouteImport } from './routes/_authenticated/organizaciones/$id/miembros'
 import { Route as AuthenticatedOrganizacionesIdNotasRouteImport } from './routes/_authenticated/organizaciones/$id/notas'
 import { Route as AuthenticatedOrganizacionesIdPlantillasRouteImport } from './routes/_authenticated/organizaciones/$id/plantillas'
@@ -147,6 +148,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedInvitacionRoute = AuthenticatedInvitacionRouteImport.update({
   id: '/invitacion',
   path: '/invitacion',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedMetricasRoute = AuthenticatedMetricasRouteImport.update({
+  id: '/metricas',
+  path: '/metricas',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedNotasRouteRoute = AuthenticatedNotasRouteRouteImport.update({
@@ -317,10 +323,10 @@ const AuthenticatedOrganizacionesIdAjustesRoute =
     path: '/ajustes',
     getParentRoute: () => AuthenticatedOrganizacionesIdRoute,
   } as any)
-const AuthenticatedOrganizacionesIdEstadisticasRoute =
-  AuthenticatedOrganizacionesIdEstadisticasRouteImport.update({
-    id: '/estadisticas',
-    path: '/estadisticas',
+const AuthenticatedOrganizacionesIdMetricasRoute =
+  AuthenticatedOrganizacionesIdMetricasRouteImport.update({
+    id: '/metricas',
+    path: '/metricas',
     getParentRoute: () => AuthenticatedOrganizacionesIdRoute,
   } as any)
 const AuthenticatedOrganizacionesIdMiembrosRoute =
@@ -407,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/configuracion': typeof AuthenticatedConfiguracionRoute
   '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/invitacion': typeof AuthenticatedInvitacionRoute
+  '/metricas': typeof AuthenticatedMetricasRoute
   '/papelera': typeof AuthenticatedPapeleraRoute
   '/perfil': typeof AuthenticatedPerfilRouteWithChildren
   '/plantillas': typeof AuthenticatedPlantillasRoute
@@ -435,7 +442,7 @@ export interface FileRoutesByFullPath {
   '/tareas/': typeof AuthenticatedTareasIndexRoute
   '/notas/$id/editar': typeof AuthenticatedNotasIdEditarRoute
   '/organizaciones/$id/ajustes': typeof AuthenticatedOrganizacionesIdAjustesRoute
-  '/organizaciones/$id/estadisticas': typeof AuthenticatedOrganizacionesIdEstadisticasRoute
+  '/organizaciones/$id/metricas': typeof AuthenticatedOrganizacionesIdMetricasRoute
   '/organizaciones/$id/miembros': typeof AuthenticatedOrganizacionesIdMiembrosRoute
   '/organizaciones/$id/notas': typeof AuthenticatedOrganizacionesIdNotasRoute
   '/organizaciones/$id/plantillas': typeof AuthenticatedOrganizacionesIdPlantillasRoute
@@ -464,6 +471,7 @@ export interface FileRoutesByTo {
   '/calendario': typeof AuthenticatedCalendarioRoute
   '/configuracion': typeof AuthenticatedConfiguracionRoute
   '/invitacion': typeof AuthenticatedInvitacionRoute
+  '/metricas': typeof AuthenticatedMetricasRoute
   '/papelera': typeof AuthenticatedPapeleraRoute
   '/plantillas': typeof AuthenticatedPlantillasRoute
   '/recordatorios': typeof AuthenticatedRecordatoriosRoute
@@ -490,7 +498,7 @@ export interface FileRoutesByTo {
   '/tareas': typeof AuthenticatedTareasIndexRoute
   '/notas/$id/editar': typeof AuthenticatedNotasIdEditarRoute
   '/organizaciones/$id/ajustes': typeof AuthenticatedOrganizacionesIdAjustesRoute
-  '/organizaciones/$id/estadisticas': typeof AuthenticatedOrganizacionesIdEstadisticasRoute
+  '/organizaciones/$id/metricas': typeof AuthenticatedOrganizacionesIdMetricasRoute
   '/organizaciones/$id/miembros': typeof AuthenticatedOrganizacionesIdMiembrosRoute
   '/organizaciones/$id/notas': typeof AuthenticatedOrganizacionesIdNotasRoute
   '/organizaciones/$id/plantillas': typeof AuthenticatedOrganizacionesIdPlantillasRoute
@@ -523,6 +531,7 @@ export interface FileRoutesById {
   '/_authenticated/configuracion': typeof AuthenticatedConfiguracionRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/_authenticated/invitacion': typeof AuthenticatedInvitacionRoute
+  '/_authenticated/metricas': typeof AuthenticatedMetricasRoute
   '/_authenticated/papelera': typeof AuthenticatedPapeleraRoute
   '/_authenticated/perfil': typeof AuthenticatedPerfilRouteWithChildren
   '/_authenticated/plantillas': typeof AuthenticatedPlantillasRoute
@@ -551,7 +560,7 @@ export interface FileRoutesById {
   '/_authenticated/tareas/': typeof AuthenticatedTareasIndexRoute
   '/_authenticated/notas/$id_/editar': typeof AuthenticatedNotasIdEditarRoute
   '/_authenticated/organizaciones/$id/ajustes': typeof AuthenticatedOrganizacionesIdAjustesRoute
-  '/_authenticated/organizaciones/$id/estadisticas': typeof AuthenticatedOrganizacionesIdEstadisticasRoute
+  '/_authenticated/organizaciones/$id/metricas': typeof AuthenticatedOrganizacionesIdMetricasRoute
   '/_authenticated/organizaciones/$id/miembros': typeof AuthenticatedOrganizacionesIdMiembrosRoute
   '/_authenticated/organizaciones/$id/notas': typeof AuthenticatedOrganizacionesIdNotasRoute
   '/_authenticated/organizaciones/$id/plantillas': typeof AuthenticatedOrganizacionesIdPlantillasRoute
@@ -584,6 +593,7 @@ export interface FileRouteTypes {
     | '/configuracion'
     | '/dashboard'
     | '/invitacion'
+    | '/metricas'
     | '/papelera'
     | '/perfil'
     | '/plantillas'
@@ -612,7 +622,7 @@ export interface FileRouteTypes {
     | '/tareas/'
     | '/notas/$id/editar'
     | '/organizaciones/$id/ajustes'
-    | '/organizaciones/$id/estadisticas'
+    | '/organizaciones/$id/metricas'
     | '/organizaciones/$id/miembros'
     | '/organizaciones/$id/notas'
     | '/organizaciones/$id/plantillas'
@@ -641,6 +651,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/configuracion'
     | '/invitacion'
+    | '/metricas'
     | '/papelera'
     | '/plantillas'
     | '/recordatorios'
@@ -667,7 +678,7 @@ export interface FileRouteTypes {
     | '/tareas'
     | '/notas/$id/editar'
     | '/organizaciones/$id/ajustes'
-    | '/organizaciones/$id/estadisticas'
+    | '/organizaciones/$id/metricas'
     | '/organizaciones/$id/miembros'
     | '/organizaciones/$id/notas'
     | '/organizaciones/$id/plantillas'
@@ -699,6 +710,7 @@ export interface FileRouteTypes {
     | '/_authenticated/configuracion'
     | '/_authenticated/dashboard'
     | '/_authenticated/invitacion'
+    | '/_authenticated/metricas'
     | '/_authenticated/papelera'
     | '/_authenticated/perfil'
     | '/_authenticated/plantillas'
@@ -727,7 +739,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tareas/'
     | '/_authenticated/notas/$id_/editar'
     | '/_authenticated/organizaciones/$id/ajustes'
-    | '/_authenticated/organizaciones/$id/estadisticas'
+    | '/_authenticated/organizaciones/$id/metricas'
     | '/_authenticated/organizaciones/$id/miembros'
     | '/_authenticated/organizaciones/$id/notas'
     | '/_authenticated/organizaciones/$id/plantillas'
@@ -868,6 +880,13 @@ declare module '@tanstack/react-router' {
       path: '/invitacion'
       fullPath: '/invitacion'
       preLoaderRoute: typeof AuthenticatedInvitacionRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/metricas': {
+      id: '/_authenticated/metricas'
+      path: '/metricas'
+      fullPath: '/metricas'
+      preLoaderRoute: typeof AuthenticatedMetricasRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/notas': {
@@ -1080,11 +1099,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrganizacionesIdAjustesRouteImport
       parentRoute: typeof AuthenticatedOrganizacionesIdRoute
     }
-    '/_authenticated/organizaciones/$id/estadisticas': {
-      id: '/_authenticated/organizaciones/$id/estadisticas'
-      path: '/estadisticas'
-      fullPath: '/organizaciones/$id/estadisticas'
-      preLoaderRoute: typeof AuthenticatedOrganizacionesIdEstadisticasRouteImport
+    '/_authenticated/organizaciones/$id/metricas': {
+      id: '/_authenticated/organizaciones/$id/metricas'
+      path: '/metricas'
+      fullPath: '/organizaciones/$id/metricas'
+      preLoaderRoute: typeof AuthenticatedOrganizacionesIdMetricasRouteImport
       parentRoute: typeof AuthenticatedOrganizacionesIdRoute
     }
     '/_authenticated/organizaciones/$id/miembros': {
@@ -1233,7 +1252,7 @@ const AuthenticatedPerfilRouteWithChildren =
 
 interface AuthenticatedOrganizacionesIdRouteChildren {
   AuthenticatedOrganizacionesIdAjustesRoute: typeof AuthenticatedOrganizacionesIdAjustesRoute
-  AuthenticatedOrganizacionesIdEstadisticasRoute: typeof AuthenticatedOrganizacionesIdEstadisticasRoute
+  AuthenticatedOrganizacionesIdMetricasRoute: typeof AuthenticatedOrganizacionesIdMetricasRoute
   AuthenticatedOrganizacionesIdMiembrosRoute: typeof AuthenticatedOrganizacionesIdMiembrosRoute
   AuthenticatedOrganizacionesIdNotasRoute: typeof AuthenticatedOrganizacionesIdNotasRoute
   AuthenticatedOrganizacionesIdPlantillasRoute: typeof AuthenticatedOrganizacionesIdPlantillasRoute
@@ -1250,8 +1269,8 @@ const AuthenticatedOrganizacionesIdRouteChildren: AuthenticatedOrganizacionesIdR
   {
     AuthenticatedOrganizacionesIdAjustesRoute:
       AuthenticatedOrganizacionesIdAjustesRoute,
-    AuthenticatedOrganizacionesIdEstadisticasRoute:
-      AuthenticatedOrganizacionesIdEstadisticasRoute,
+    AuthenticatedOrganizacionesIdMetricasRoute:
+      AuthenticatedOrganizacionesIdMetricasRoute,
     AuthenticatedOrganizacionesIdMiembrosRoute:
       AuthenticatedOrganizacionesIdMiembrosRoute,
     AuthenticatedOrganizacionesIdNotasRoute:
@@ -1287,6 +1306,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedConfiguracionRoute: typeof AuthenticatedConfiguracionRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRouteWithChildren
   AuthenticatedInvitacionRoute: typeof AuthenticatedInvitacionRoute
+  AuthenticatedMetricasRoute: typeof AuthenticatedMetricasRoute
   AuthenticatedPapeleraRoute: typeof AuthenticatedPapeleraRoute
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRouteWithChildren
   AuthenticatedPlantillasRoute: typeof AuthenticatedPlantillasRoute
@@ -1311,6 +1331,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedConfiguracionRoute: AuthenticatedConfiguracionRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRouteWithChildren,
   AuthenticatedInvitacionRoute: AuthenticatedInvitacionRoute,
+  AuthenticatedMetricasRoute: AuthenticatedMetricasRoute,
   AuthenticatedPapeleraRoute: AuthenticatedPapeleraRoute,
   AuthenticatedPerfilRoute: AuthenticatedPerfilRouteWithChildren,
   AuthenticatedPlantillasRoute: AuthenticatedPlantillasRoute,
