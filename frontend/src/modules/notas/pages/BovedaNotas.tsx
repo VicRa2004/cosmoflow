@@ -74,7 +74,8 @@ export function BovedaNotas({ contexto }: { contexto: ContextoNotaSearch }) {
 	const { puede } = usePermisos();
 	const navigate = useNavigate();
 	const abrir = (id?: number) =>
-		navigate({ to: "/notas", search: { ...ambito, carpetaId: id } });
+		// Ruta actual: /notas o la página de notas de la organización.
+		navigate({ to: ".", search: (prev) => ({ ...prev, carpetaId: id }) });
 	const [vista, setVista] = useState<VistaNotas>(leerVistaNotas);
 	const cambiarVista = (nueva: VistaNotas) => {
 		setVista(nueva);

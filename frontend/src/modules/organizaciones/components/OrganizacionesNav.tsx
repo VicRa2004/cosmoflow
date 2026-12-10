@@ -5,6 +5,7 @@ import {
 	ChevronRight,
 	FolderKanban,
 	ListTodo,
+	NotebookPen,
 	UsersRound,
 } from "lucide-react";
 import { useState } from "react";
@@ -137,6 +138,8 @@ function OrganizacionItem({
 			etiqueta: "Equipos",
 			Icono: UsersRound,
 		},
+		{ to: "/organizaciones/$id/notas", etiqueta: "Notas", Icono: NotebookPen },
+		{ to: "/organizaciones/$id/tareas", etiqueta: "Tareas", Icono: ListTodo },
 		{
 			to: "/organizaciones/$id/estadisticas",
 			etiqueta: "Métricas",
@@ -195,17 +198,6 @@ function OrganizacionItem({
 							</Link>
 						</li>
 					))}
-					<li>
-						<Link
-							to="/tareas"
-							search={{ organizacionId: organizacion.id }}
-							onClick={onNavegar}
-							className={claseEnlaceLateral(false)}
-						>
-							<ListTodo aria-hidden className={icono} />
-							<span className="truncate">Tareas</span>
-						</Link>
-					</li>
 					<ProyectosFijadosNav
 						organizacionId={organizacion.id}
 						onNavegar={onNavegar}

@@ -194,8 +194,9 @@ export function ProyectosCard({
 										title="Notas"
 										onClick={() =>
 											navigate({
-												to: "/notas",
-												search: { organizacionId, proyectoId: proyecto.id },
+												to: "/organizaciones/$id/notas",
+												params: { id: String(organizacionId) },
+												search: { proyectoId: proyecto.id },
 											})
 										}
 									>
