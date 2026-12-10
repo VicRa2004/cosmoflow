@@ -24,7 +24,7 @@ export interface PreferenciasInterfaz {
 }
 
 /** Proyectos fijados como máximo por organización. */
-export const MAX_PROYECTOS_FIJADOS = 3;
+export const MAX_PROYECTOS_FIJADOS = 5;
 
 export const PREFERENCIAS_PREDETERMINADAS: PreferenciasInterfaz = {
 	tamanoInterfaz: "normal",
