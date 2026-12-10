@@ -19,6 +19,7 @@ import { ActualizarComentarioUseCase } from "./application/useCases/ActualizarCo
 import { ActualizarTareaUseCase } from "./application/useCases/ActualizarTareaUseCase";
 import { CrearComentarioUseCase } from "./application/useCases/CrearComentarioUseCase";
 import { EliminarComentarioUseCase } from "./application/useCases/EliminarComentarioUseCase";
+import { ObtenerActividadOrganizacionUseCase } from "./application/useCases/ObtenerActividadOrganizacionUseCase";
 import { ObtenerActividadTareaUseCase } from "./application/useCases/ObtenerActividadTareaUseCase";
 import { ObtenerComentariosUseCase } from "./application/useCases/ObtenerComentariosUseCase";
 import { CrearTareaUseCase } from "./application/useCases/CrearTareaUseCase";
@@ -123,6 +124,7 @@ export const tareaModule: AppModule = {
 			}),
 		);
 		const comentarios = new PrismaComentarioTareaRepository();
+		const actividad = new PrismaActividadTareaRepository();
 		app.route(
 			"/api/tareas",
 			new ComentarioTareaRouter(
@@ -152,7 +154,11 @@ export const tareaModule: AppModule = {
 					actividad: new ObtenerActividadTareaUseCase(
 						repo,
 						contextos,
-						new PrismaActividadTareaRepository(),
+						actividad,
+					),
+					actividadOrganizacion: new ObtenerActividadOrganizacionUseCase(
+						contextos,
+						actividad,
 					),
 				}),
 			).router,

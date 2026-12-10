@@ -610,6 +610,22 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		).toBe(400);
 	});
 
+	it("la actividad de la organización junta sus tareas visibles; fuera de ella, 404", async () => {
+		await despacharEventos();
+		const ruta = `/api/tareas/actividad?organizacionId=${acme}&limite=100`;
+		const res = await api(ruta, { token: t.caro });
+		expect(res.status).toBe(200);
+		const actividad = await res.json();
+		const tareaIds = actividad.datos.map(
+			(e: { datos: { tareaId: number } }) => e.datos.tareaId,
+		);
+		expect(tareaIds).toContain(tareaEquipo);
+		expect(actividad.tareas[tareaEquipo]).toBe("Desplegar");
+		expect(actividad.nombres[id.beto]).toBeDefined();
+
+		expect((await api(ruta, { token: t.zoe })).status).toBe(404);
+	});
+
 	it("salir de la organización lo quita como responsable (decisión 20)", async () => {
 		expect(
 			(

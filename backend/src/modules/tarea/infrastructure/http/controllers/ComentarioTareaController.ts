@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { BaseController } from "@/core/shared/infrastructure/http/base.controller";
 import { validate } from "@/core/shared/infrastructure/libs/validate";
 import type { AuthEnv } from "@/modules/auth";
+import type { ObtenerActividadOrganizacionUseCase } from "../../../application/useCases/ObtenerActividadOrganizacionUseCase";
 import type { ObtenerActividadTareaUseCase } from "../../../application/useCases/ObtenerActividadTareaUseCase";
 import type { ActualizarComentarioUseCase } from "../../../application/useCases/ActualizarComentarioUseCase";
 import type { CrearComentarioUseCase } from "../../../application/useCases/CrearComentarioUseCase";
@@ -14,9 +15,12 @@ import {
 	listarComentariosSchema,
 	tareaComentariosSchema,
 } from "../schemas/comentarioSchemas";
-import { listarActividadSchema } from "../schemas/actividadSchemas";
+import {
+	listarActividadOrganizacionSchema,
+	listarActividadSchema,
+} from "../schemas/actividadSchemas";
 
-/** Comentarios e historial de una tarea (`/api/tareas/:id/comentarios` y `/actividad`). */
+/** Comentarios e historial de una tarea (`/api/tareas/:id/comentarios` y `/actividad`) y de una organización (`/api/tareas/actividad`). */
 export class ComentarioTareaController extends BaseController {
 	constructor(
 		private readonly useCases: {
@@ -25,6 +29,7 @@ export class ComentarioTareaController extends BaseController {
 			actualizar: ActualizarComentarioUseCase;
 			eliminar: EliminarComentarioUseCase;
 			actividad: ObtenerActividadTareaUseCase;
+			actividadOrganizacion: ObtenerActividadOrganizacionUseCase;
 		},
 	) {
 		super();
@@ -53,6 +58,22 @@ export class ComentarioTareaController extends BaseController {
 				await this.useCases.actividad.ejecutar(
 					c.get("usuario").id,
 					id,
+					opciones,
+				),
+			);
+		});
+
+	actividadOrganizacion = (c: Context<AuthEnv>): Promise<Response> =>
+		this.executeSafely(c, async () => {
+			const { organizacionId, ...opciones } = validate(
+				listarActividadOrganizacionSchema,
+				c.req.query(),
+			);
+			return this.ok(
+				c,
+				await this.useCases.actividadOrganizacion.ejecutar(
+					c.get("usuario").id,
+					organizacionId,
 					opciones,
 				),
 			);

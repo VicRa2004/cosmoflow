@@ -11,6 +11,10 @@ export const listarActividadSchema = z.object({
 		.refine((n) => n >= 1 && n <= 100, "Entre 1 y 100 por página"),
 });
 
+export const listarActividadOrganizacionSchema = listarActividadSchema.extend({
+	organizacionId: numero,
+});
+
 // ── Respuestas (sólo documentación OpenAPI) ──────────────────────────────────
 
 export const actividadTareaSchema = z
@@ -32,3 +36,11 @@ export const actividadTareaSchema = z
 		hayMas: z.boolean(),
 	})
 	.openapi("ActividadTarea");
+
+export const actividadOrganizacionSchema = actividadTareaSchema
+	.extend({
+		tareas: z
+			.record(z.string(), z.string())
+			.openapi({ example: { "42": "Preparar el lanzamiento" } }),
+	})
+	.openapi("ActividadOrganizacion");
