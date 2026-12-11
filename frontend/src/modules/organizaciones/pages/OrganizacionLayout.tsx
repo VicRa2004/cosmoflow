@@ -18,16 +18,21 @@ import { useOrganizacionQuery } from "../hooks/useOrganizacionesQuery";
 import { OrganizacionContext } from "../hooks/useOrganizacionActual";
 import { puedeEn } from "../utils/permisos";
 
-const enlace = {
+/** Pestaña tipo píldora: la activa resalta con fondo índigo suave. */
+const pildora = {
 	className:
-		"flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors",
-	activeProps: { className: "bg-elevada font-medium text-tinta" },
+		"flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors",
+	activeProps: {
+		className:
+			"border-indigo-500/40 bg-indigo-500/10 font-medium text-indigo-700 dark:text-indigo-300",
+	},
 	inactiveProps: {
-		className: "text-tinta-tenue hover:bg-elevada hover:text-tinta",
+		className:
+			"border-borde text-tinta-tenue hover:bg-elevada hover:text-tinta",
 	},
 } as const;
 
-/** Cabecera y menú lateral de una organización; cada sección es su propia página. */
+/** Cabecera y pestañas (píldoras) de una organización; cada sección es su propia página. */
 export function OrganizacionLayout({ id }: { id: number }) {
 	const { data, error } = useOrganizacionQuery(id);
 	const matchRoute = useMatchRoute();
@@ -44,25 +49,45 @@ export function OrganizacionLayout({ id }: { id: number }) {
 	const params = { id: String(id) };
 	const secciones = [
 		{
+			to: "/organizaciones/$id",
+			etiqueta: "Resumen",
+			descripcion: "Vista general de la actividad de la organización.",
+			Icono: LayoutDashboard,
+		},
+		{
 			to: "/organizaciones/$id/proyectos",
 			etiqueta: "Proyectos",
+			descripcion: "Crea y organiza los proyectos de la organización.",
 			Icono: FolderKanban,
 		},
-		{ to: "/organizaciones/$id/equipos", etiqueta: "Equipos", Icono: Users },
+		{
+			to: "/organizaciones/$id/equipos",
+			etiqueta: "Equipos",
+			descripcion: "Agrupa a los miembros en equipos de trabajo.",
+			Icono: Users,
+		},
 		{
 			to: "/organizaciones/$id/notas",
 			etiqueta: "Notas",
+			descripcion: "Documentación y notas compartidas.",
 			Icono: NotebookPen,
 		},
-		{ to: "/organizaciones/$id/tareas", etiqueta: "Tareas", Icono: ListTodo },
+		{
+			to: "/organizaciones/$id/tareas",
+			etiqueta: "Tareas",
+			descripcion: "Todas las tareas de la organización.",
+			Icono: ListTodo,
+		},
 		{
 			to: "/organizaciones/$id/metricas",
 			etiqueta: "Métricas",
+			descripcion: "Avance y rendimiento del trabajo en el tiempo.",
 			Icono: ChartColumn,
 		},
 		{
 			to: "/organizaciones/$id/miembros",
 			etiqueta: "Miembros",
+			descripcion: "Invita y gestiona a las personas de la organización.",
 			Icono: Contact,
 		},
 	] as const;
@@ -78,6 +103,11 @@ export function OrganizacionLayout({ id }: { id: number }) {
 		{ to: "/organizaciones/$id/plantillas", etiqueta: "Plantillas" },
 	] as const;
 	const enAjustes = ajustes.some(({ to }) => matchRoute({ to, params }));
+	const activa = enAjustes
+		? "Roles, tags, plantillas y configuración general."
+		: secciones.find(({ to }) =>
+				matchRoute({ to, params, fuzzy: to !== "/organizaciones/$id" }),
+			)?.descripcion;
 
 	return (
 		<div className="mx-auto max-w-5xl space-y-6">
@@ -98,22 +128,22 @@ export function OrganizacionLayout({ id }: { id: number }) {
 				</Badge>
 			</header>
 
-			<div className="grid gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
+			<div className="space-y-2">
 				<nav
 					aria-label="Secciones de la organización"
-					className="flex gap-1 overflow-x-auto border-b border-borde pb-2 lg:sticky lg:top-4 lg:flex-col lg:self-start lg:border-b-0 lg:pb-0"
+					className="flex gap-1.5 overflow-x-auto pb-1"
 				>
-					<Link
-						to="/organizaciones/$id"
-						params={params}
-						activeOptions={{ exact: true }}
-						{...enlace}
-					>
-						<LayoutDashboard aria-hidden className="size-4" />
-						Resumen
-					</Link>
-					{secciones.map(({ to, etiqueta, Icono }) => (
-						<Link key={to} to={to} params={params} {...enlace}>
+					{secciones.map(({ to, etiqueta, descripcion, Icono }) => (
+						<Link
+							key={to}
+							to={to}
+							params={params}
+							activeOptions={
+								to === "/organizaciones/$id" ? { exact: true } : undefined
+							}
+							title={descripcion}
+							{...pildora}
+						>
 							<Icono aria-hidden className="size-4" />
 							{etiqueta}
 						</Link>
@@ -121,33 +151,35 @@ export function OrganizacionLayout({ id }: { id: number }) {
 					<Link
 						to={ajustes[0].to}
 						params={params}
+						title="Roles, tags, plantillas y configuración general."
 						aria-current={enAjustes ? "page" : undefined}
 						className={cn(
-							enlace.className,
+							pildora.className,
 							enAjustes
-								? enlace.activeProps.className
-								: enlace.inactiveProps.className,
+								? pildora.activeProps.className
+								: pildora.inactiveProps.className,
 						)}
 					>
 						<Settings aria-hidden className="size-4" />
 						Ajustes
 					</Link>
 				</nav>
+				{activa && <p className="text-sm text-tinta-tenue">{activa}</p>}
+			</div>
 
-				<div className="min-w-0 space-y-4">
-					{enAjustes && (
-						<Pestanas etiqueta="Ajustes de la organización">
-							{ajustes.map(({ to, etiqueta }) => (
-								<Link key={to} to={to} params={params} {...pestanaProps}>
-									{etiqueta}
-								</Link>
-							))}
-						</Pestanas>
-					)}
-					<OrganizacionContext.Provider value={data}>
-						<Outlet />
-					</OrganizacionContext.Provider>
-				</div>
+			<div className="min-w-0 space-y-4">
+				{enAjustes && (
+					<Pestanas etiqueta="Ajustes de la organización">
+						{ajustes.map(({ to, etiqueta }) => (
+							<Link key={to} to={to} params={params} {...pestanaProps}>
+								{etiqueta}
+							</Link>
+						))}
+					</Pestanas>
+				)}
+				<OrganizacionContext.Provider value={data}>
+					<Outlet />
+				</OrganizacionContext.Provider>
 			</div>
 		</div>
 	);

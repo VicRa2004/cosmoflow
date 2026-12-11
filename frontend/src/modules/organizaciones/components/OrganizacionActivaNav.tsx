@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import {
-	BarChart3,
 	Building2,
 	FolderKanban,
 	LayoutDashboard,
@@ -47,7 +46,7 @@ function rutaAjustes(organizacion: OrganizacionDto) {
 	return "/organizaciones/$id/tags" as const;
 }
 
-/** Bloques del sidebar para la organización activa: primero sus secciones (incluyendo Proyectos) y luego los proyectos fijados. */
+/** Bloques del sidebar para la organización activa: primero sus secciones (Resumen arriba de Proyectos) y luego los proyectos fijados. */
 export function OrganizacionActivaNav({
 	organizacion,
 	colapsado,
@@ -90,6 +89,12 @@ export function OrganizacionActivaNav({
 	const id = String(organizacion.id);
 	const secciones = [
 		{
+			to: "/organizaciones/$id",
+			etiqueta: "Resumen",
+			Icono: LayoutDashboard,
+			exact: true,
+		},
+		{
 			to: "/organizaciones/$id/proyectos",
 			etiqueta: "Proyectos",
 			Icono: FolderKanban,
@@ -112,18 +117,6 @@ export function OrganizacionActivaNav({
 			etiqueta: "Equipos",
 			Icono: UsersRound,
 			exact: false,
-		},
-		{
-			to: "/organizaciones/$id/metricas",
-			etiqueta: "Métricas",
-			Icono: BarChart3,
-			exact: false,
-		},
-		{
-			to: "/organizaciones/$id",
-			etiqueta: "Resumen",
-			Icono: LayoutDashboard,
-			exact: true,
 		},
 	] as const;
 
@@ -231,7 +224,7 @@ function ProyectosFijadosSidebar({
 							<span className="min-w-0 flex-1 truncate">{proyecto.nombre}</span>
 							<Star
 								aria-hidden
-								className="size-3 shrink-0 fill-amber-400/80 text-amber-400/80"
+								className="size-3 shrink-0 fill-yellow-400 text-yellow-400"
 							/>
 						</Link>
 					</li>
