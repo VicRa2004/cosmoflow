@@ -5,7 +5,7 @@ type Configs = NonNullable<CrepeConfig["featureConfigs"]>;
 
 /** Textos en español de Crepe, compartidos por la web y el editor de la app. */
 export const PLACEHOLDER_EDITOR =
-	"Escribe o pulsa «/» para insertar un bloque…";
+	"Escribe, pulsa «/» para bloques o clic derecho para más opciones…";
 
 export const etiquetasBloques: Configs["block-edit"] = {
 	textGroup: {
@@ -40,4 +40,15 @@ export const etiquetasToolbar: Configs["toolbar"] = {
 	strikethroughLabel: "Tachado",
 	codeLabel: "Código",
 	linkLabel: "Enlace",
+};
+
+export const etiquetasCodeMirror: Configs["code-mirror"] = {
+	searchPlaceholder: "Buscar lenguaje…",
+	noResultText: "Sin resultados",
+	copyText: "Copiar",
+	previewLabel: "Vista previa",
+};
+
+export const etiquetasEnlaces: Configs["link-tooltip"] = {
+	inputPlaceholder: "Pega un enlace…",
 };

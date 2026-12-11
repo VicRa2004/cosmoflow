@@ -1,11 +1,15 @@
 import { useStore } from "@tanstack/react-form";
 import { ChevronRight } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useAppForm } from "@/core/components/form/useAppForm";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
 import { Kbd } from "@/core/components/ui/Kbd";
+import { cn } from "@/core/utils/cn";
 import { ArchivosAdjuntos } from "@/modules/adjuntos/components/ArchivosAdjuntos";
-import { EditorMarkdown } from "@/modules/adjuntos/components/EditorMarkdown";
+import {
+	type AccionesEditorMarkdown,
+	EditorMarkdown,
+} from "@/modules/adjuntos/components/EditorMarkdown";
 import { SelectorTags } from "@/modules/tags/components/SelectorTags";
 import type { NotaDto } from "../api/notasApi";
 import { useAutoguardadoNota } from "../hooks/useAutoguardadoNota";
@@ -19,8 +23,22 @@ import {
 	notaFormVacio,
 } from "../schemas/notaSchemas";
 import { ordenEnArbol, rutaDe } from "../utils/arbolCarpetas";
+import {
+	calcularEstadisticasNota,
+	extraerEncabezados,
+} from "../utils/resumenNota";
 import { BarraSuperiorNota } from "./BarraSuperiorNota";
 import { EnlacesEntrantes } from "./EnlacesEntrantes";
+
+const CLAVE_ANCHO = "cosmoflow-nota-ancho-completo";
+
+function leerAnchoCompleto(): boolean {
+	try {
+		return localStorage.getItem(CLAVE_ANCHO) === "1";
+	} catch {
+		return false;
+	}
+}
 
 interface NotaFormProps {
 	/**
@@ -52,6 +70,8 @@ export function NotaForm({
 		(inicial ? inicial.organizacionId : contexto?.organizacionId) ?? null;
 	const { data: carpetas = [] } = useCarpetasQuery(proyectoId ?? undefined);
 	const { data: enlaces = [] } = useEnlacesEntrantesQuery(inicial?.id);
+	const accionesEditorRef = useRef<AccionesEditorMarkdown | null>(null);
+	const [anchoCompleto, setAnchoCompleto] = useState(leerAnchoCompleto);
 
 	const iniciales = inicial
 		? notaAFormValues(inicial)
@@ -63,7 +83,6 @@ export function NotaForm({
 		defaultValues: iniciales,
 		validators: { onSubmit: notaFormSchema },
 		onSubmit: async ({ value }) => {
-			// Al editar (Enter en el título), solo guarda: no se sale de la nota.
 			if (inicial) return guardarAhoraRef.current().catch(() => {});
 			const datos = notaFormSchema.parse(value);
 			const nota = await crear.mutateAsync(
@@ -88,17 +107,45 @@ export function NotaForm({
 	marcarGuardadaRef.current = marcarGuardada;
 
 	const ruta = inicial ? rutaDe(inicial.carpetaId, carpetas) : [];
-	const palabras = valores.contenido.split(/\s+/).filter(Boolean).length;
+	const estadisticas = useMemo(
+		() => calcularEstadisticasNota(valores.contenido),
+		[valores.contenido],
+	);
+	const encabezados = useMemo(
+		() => extraerEncabezados(valores.contenido),
+		[valores.contenido],
+	);
+
+	const alternarAncho = () => {
+		setAnchoCompleto((prev) => {
+			const siguiente = !prev;
+			try {
+				localStorage.setItem(CLAVE_ANCHO, siguiente ? "1" : "0");
+			} catch {
+				// Sin almacenamiento local disponible.
+			}
+			return siguiente;
+		});
+	};
+
+	const claseAncho = anchoCompleto ? "max-w-5xl" : "max-w-3xl";
 
 	return (
 		<form.AppForm>
-			<form.Formulario className="mx-auto max-w-3xl space-y-4">
+			<form.Formulario
+				className={cn("mx-auto space-y-4 transition-[max-width]", claseAncho)}
+			>
 				<BarraSuperiorNota
 					inicial={inicial}
 					ruta={ruta}
-					palabras={palabras}
+					estadisticas={estadisticas}
+					encabezados={encabezados}
 					estado={estado}
+					anchoCompleto={anchoCompleto}
 					onVolver={onVolver}
+					onAlternarAncho={alternarAncho}
+					onAbrirBusqueda={() => accionesEditorRef.current?.abrirBusqueda()}
+					onIrAEncabezado={(i) => accionesEditorRef.current?.irAEncabezado(i)}
 					onEliminada={() => {
 						marcarDescartada();
 						onVolver();
@@ -124,6 +171,18 @@ export function NotaForm({
 							aria-label="Título"
 							placeholder="Sin título"
 							autoFocus={!inicial}
+							onKeyDown={(e) => {
+								if (
+									(e.key === "Enter" &&
+										(inicial || campo.state.value.trim().length > 0)) ||
+									(e.key === "ArrowDown" &&
+										e.currentTarget.selectionStart ===
+											e.currentTarget.value.length)
+								) {
+									e.preventDefault();
+									accionesEditorRef.current?.enfocarInicio();
+								}
+							}}
 							className="h-auto border-transparent bg-transparent px-0 py-1 text-3xl font-bold tracking-tight hover:border-transparent focus:border-transparent focus:ring-0"
 						/>
 					)}
@@ -145,7 +204,7 @@ export function NotaForm({
 										<option value="">Sin carpeta</option>
 										{ordenEnArbol(carpetas).map(({ carpeta, nivel }) => (
 											<option key={carpeta.id} value={carpeta.id}>
-												{"  ".repeat(nivel)}
+												{"\u00A0\u00A0".repeat(nivel)}
 												{carpeta.nombre}
 											</option>
 										))}
@@ -169,6 +228,7 @@ export function NotaForm({
 						<EditorMarkdown
 							label="Contenido"
 							className="-ml-12"
+							accionesRef={accionesEditorRef}
 							ambito={proyectoId ? { proyectoId } : undefined}
 							wikilinks={
 								proyectoId && organizacionId
@@ -186,7 +246,12 @@ export function NotaForm({
 			</form.Formulario>
 			{/* Fuera del formulario: sus botones y su selector no deben enviarlo. */}
 			{inicial && (
-				<div className="mx-auto mt-8 max-w-3xl border-t border-borde pt-6">
+				<div
+					className={cn(
+						"mx-auto mt-8 border-t border-borde pt-6 transition-[max-width]",
+						claseAncho,
+					)}
+				>
 					<ArchivosAdjuntos
 						destino={{ recurso: "notas", id: inicial.id }}
 						editable

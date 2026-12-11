@@ -274,6 +274,42 @@
 .editor-markdown .milkdown .ProseMirror {
 	padding: 0.25rem 0 6rem 3rem;
 }
+.editor-markdown .milkdown .ProseMirror p {
+	color: var(--md-color);
+	line-height: var(--md-interlineado);
+}
+
+/* Tareas marcadas en el editor: casilla índigo y texto suavemente tachado. */
+.editor-markdown
+	.milkdown
+	.milkdown-list-item-block
+	li
+	.label-wrapper
+	.checked
+	svg {
+	fill: var(--crepe-color-primary);
+}
+.editor-markdown
+	.milkdown
+	.milkdown-list-item-block
+	> .list-item:has(> .label-wrapper > .checked)
+	> .children
+	> .content-dom
+	> p:first-child {
+	color: var(--tinta-tenue);
+	text-decoration: line-through;
+	text-decoration-color: var(--borde-fuerte);
+}
+
+/* Resaltado de coincidencias de búsqueda (`pluginBusqueda.ts`). */
+.editor-markdown .busqueda-coincidencia {
+	border-radius: 2px;
+	background-color: oklch(78% 0.14 85 / 0.35);
+}
+.editor-markdown .busqueda-actual {
+	background-color: oklch(61% 0.2 277 / 0.35);
+	outline: 1px solid var(--color-indigo-500);
+}
 
 /* Tablas del editor (#404): Crepe pinta el borde al 20 % del contorno y casi no se ve. */
 .editor-markdown .milkdown .milkdown-table-block :is(th, td) {

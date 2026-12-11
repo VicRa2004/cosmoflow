@@ -24,7 +24,12 @@ import "@milkdown/crepe/theme/common/placeholder.css";
 import "@milkdown/crepe/theme/common/toolbar.css";
 import "@milkdown/crepe/theme/common/table.css";
 import "./movil.css";
-import { etiquetasBloques, etiquetasToolbar } from "./configCrepe";
+import {
+	etiquetasBloques,
+	etiquetasEnlaces,
+	etiquetasToolbar,
+} from "./configCrepe";
+import { configurarListas } from "./pluginListas";
 import { enlacesPegables, marcarEnlaces } from "./pluginMenciones";
 import {
 	convertirWikilinks,
@@ -88,12 +93,13 @@ window.iniciarEditor = ({ markdown, placeholder, colores }) => {
 	})
 		.addFeature(cursor)
 		.addFeature(listItem)
-		.addFeature(linkTooltip)
+		.addFeature(linkTooltip, etiquetasEnlaces)
 		.addFeature(table)
 		.addFeature(rotulo, { text: placeholder })
 		.addFeature(blockEdit, etiquetasBloques)
 		.addFeature(toolbar, etiquetasToolbar);
 	crepe.editor.use(enlacesPegables);
+	configurarListas(crepe.editor);
 	marcarEnlaces(crepe.editor);
 	crepe.on((api) =>
 		api.markdownUpdated((_ctx, md) => {
