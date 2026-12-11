@@ -102,7 +102,7 @@ export function ProyectoPage({
 							<Star
 								className={cn(
 									"h-4 w-4",
-									fijado && "fill-amber-400 text-amber-400",
+									fijado && "fill-yellow-400 text-yellow-400",
 								)}
 							/>
 							{fijado ? "Fijado" : "Fijar"}

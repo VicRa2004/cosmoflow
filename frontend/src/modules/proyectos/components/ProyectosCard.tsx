@@ -163,7 +163,7 @@ export function ProyectosCard({
 												<Star
 													className={
 														fijado
-															? "h-4 w-4 fill-amber-400 text-amber-400"
+															? "h-4 w-4 fill-yellow-400 text-yellow-400"
 															: "h-4 w-4"
 													}
 												/>
