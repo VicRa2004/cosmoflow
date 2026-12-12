@@ -1,4 +1,6 @@
-//! Tareas: lista filtrada por estado (maestro) y detalle de la seleccionada.
+//! Tareas: lista filtrada por estado (maestro) y detalle de la seleccionada, o tablero por
+//! estado. Con «Seleccionar» (o Ctrl/Cmd+clic) se eligen varias para cambiar estado,
+//! prioridad o eliminarlas en lote.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
@@ -8,6 +10,7 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
+    menu::{DropdownMenu as _, PopupMenuItem},
     notification::Notification,
     spinner::Spinner,
     tab::TabBar,
@@ -46,7 +49,52 @@ pub struct TareasView {
     revision: u64,
     conversacion: Option<Entity<ConversacionTarea>>,
     adjuntos: Option<Entity<AdjuntosTarea>>,
+    /// Tablero por estado en lugar de lista + detalle.
+    tablero: bool,
+    /// Modo selección múltiple: el clic marca en vez de abrir.
+    seleccionando: bool,
+    seleccionadas: Vec<i64>,
+    aplicando_lote: bool,
     _suscripciones: Vec<Subscription>,
+}
+
+/// `GET /tareas` de la vista. El tablero trae todos los estados (las columnas los separan).
+fn ruta_listado(
+    filtro: Option<EstadoTarea>,
+    tablero: bool,
+    solo_asignadas: bool,
+    busqueda: &str,
+) -> String {
+    // shortcut: solo la primera página de 100 (también el máximo de un lote); paginar si alguien tiene más.
+    let mut ruta = "/tareas?limite=100".to_string();
+    if let Some(estado) = filtro.filter(|_| !tablero) {
+        ruta.push_str(&format!("&estado={}", estado.api()));
+    }
+    if solo_asignadas {
+        ruta.push_str("&asignadas=true");
+    }
+    if !busqueda.is_empty() {
+        ruta.push_str(&format!("&busqueda={}", crate::api::codificar(busqueda)));
+    }
+    ruta
+}
+
+/// Columnas del tablero: «En revisión» solo si alguna tarea puede pasar por ella (como la web).
+fn columnas(tareas: &[Tarea]) -> Vec<EstadoTarea> {
+    let con_revision = tareas.iter().any(Tarea::tiene_revision);
+    EstadoTarea::TODOS
+        .into_iter()
+        .filter(|e| con_revision || *e != EstadoTarea::EnRevision)
+        .collect()
+}
+
+fn alternar(seleccionadas: &mut Vec<i64>, id: i64) {
+    match seleccionadas.iter().position(|x| *x == id) {
+        Some(i) => {
+            seleccionadas.remove(i);
+        }
+        None => seleccionadas.push(id),
+    }
 }
 
 impl TareasView {
@@ -70,6 +118,10 @@ impl TareasView {
             revision: 0,
             conversacion: None,
             adjuntos: None,
+            tablero: false,
+            seleccionando: false,
+            seleccionadas: vec![],
+            aplicando_lote: false,
             _suscripciones: vec![sub],
         };
         vista.cargar(window, cx);
@@ -85,17 +137,7 @@ impl TareasView {
 
         let api = crate::api(cx);
         let busqueda = self.busqueda.read(cx).value().trim().to_string();
-        // shortcut: solo la primera página de 100; paginar si alguien tiene más tareas por estado.
-        let mut ruta = "/tareas?limite=100".to_string();
-        if let Some(estado) = self.filtro {
-            ruta.push_str(&format!("&estado={}", estado.api()));
-        }
-        if self.solo_asignadas {
-            ruta.push_str("&asignadas=true");
-        }
-        if !busqueda.is_empty() {
-            ruta.push_str(&format!("&busqueda={}", crate::api::codificar(&busqueda)));
-        }
+        let ruta = ruta_listado(self.filtro, self.tablero, self.solo_asignadas, &busqueda);
         cx.spawn_in(window, async move |this, cx| {
             let (r, tags) = cx
                 .background_spawn(async move {
@@ -115,6 +157,9 @@ impl TareasView {
                     Ok(p) => {
                         this.total = p.total_elementos;
                         this.tareas = p.datos;
+                        let tareas = &this.tareas;
+                        this.seleccionadas
+                            .retain(|id| tareas.iter().any(|t| t.id == *id));
                         if !this.tareas.iter().any(|t| Some(t.id) == this.seleccion) {
                             this.seleccion = this.tareas.first().map(|t| t.id);
                         }
@@ -225,6 +270,107 @@ impl TareasView {
             .ok();
         })
         .detach();
+    }
+
+    fn alternar_seleccion(&mut self, id: i64, cx: &mut Context<Self>) {
+        self.seleccionando = true;
+        alternar(&mut self.seleccionadas, id);
+        cx.notify();
+    }
+
+    fn salir_seleccion(&mut self, cx: &mut Context<Self>) {
+        self.seleccionando = false;
+        self.seleccionadas.clear();
+        cx.notify();
+    }
+
+    /// `POST` de lote (requiere red: el modo sin conexión no encola lotes) y recarga.
+    fn aplicar_lote(
+        &mut self,
+        ruta: &'static str,
+        mut cuerpo: serde_json::Value,
+        exito: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.seleccionadas.is_empty() || self.aplicando_lote {
+            return;
+        }
+        cuerpo["ids"] = json!(self.seleccionadas);
+        let n = self.seleccionadas.len();
+        self.aplicando_lote = true;
+        cx.notify();
+        let api = crate::api(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let r = cx
+                .background_spawn(async move { api.post::<serde_json::Value>(ruta, cuerpo) })
+                .await;
+            this.update_in(cx, |this, window, cx| {
+                this.aplicando_lote = false;
+                match r {
+                    Ok(_) => {
+                        this.salir_seleccion(cx);
+                        window
+                            .push_notification(Notification::success(format!("{exito} ({n})")), cx);
+                        this.cargar(window, cx);
+                    }
+                    Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn lote_estado(&mut self, estado: EstadoTarea, window: &mut Window, cx: &mut Context<Self>) {
+        let cuerpo = json!({ "accion": "estado", "estado": estado.api() });
+        self.aplicar_lote("/tareas/lote", cuerpo, "Estado actualizado", window, cx);
+    }
+
+    fn lote_prioridad(
+        &mut self,
+        prioridad: Prioridad,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let cuerpo = json!({ "accion": "prioridad", "prioridad": prioridad.api() });
+        self.aplicar_lote("/tareas/lote", cuerpo, "Prioridad actualizada", window, cx);
+    }
+
+    fn confirmar_eliminar_lote(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let n = self.seleccionadas.len();
+        if n == 0 {
+            return;
+        }
+        let vista = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            let vista = vista.clone();
+            dialog
+                .title(format!("¿Eliminar {n} tareas?"))
+                .child("Las tareas seleccionadas irán a la papelera.")
+                .button_props(
+                    gpui_kit::component::dialog::DialogButtonProps::default()
+                        .ok_text("Eliminar")
+                        .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
+                        .show_cancel(true)
+                        .cancel_text("Cancelar"),
+                )
+                .on_ok(move |_, window, cx| {
+                    vista
+                        .update(cx, |v, cx| {
+                            v.aplicar_lote(
+                                "/tareas/lote/eliminar",
+                                json!({}),
+                                "Tareas enviadas a la papelera",
+                                window,
+                                cx,
+                            )
+                        })
+                        .ok();
+                    true
+                })
+        });
     }
 
     fn confirmar_eliminar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
@@ -386,8 +532,25 @@ impl TareasView {
 
     fn fila(&self, t: &Tarea, cx: &mut Context<Self>) -> impl IntoElement {
         let id = t.id;
-        let seleccionada = self.seleccion == Some(id);
+        let marcada = self.seleccionadas.contains(&id);
+        let seleccionada = self.seleccion == Some(id) || marcada;
         let completada = t.estado == EstadoTarea::Completada;
+        let casilla = if self.seleccionando {
+            Checkbox::new(("marcar", id as u64))
+                .checked(marcada)
+                .on_click(cx.listener(move |this, _: &bool, _, cx| this.alternar_seleccion(id, cx)))
+        } else {
+            Checkbox::new(("completar", id as u64))
+                .checked(completada)
+                .on_click(cx.listener(move |this, marcada: &bool, window, cx| {
+                    let estado = if *marcada {
+                        EstadoTarea::Completada
+                    } else {
+                        EstadoTarea::Pendiente
+                    };
+                    this.cambiar_estado(id, estado, window, cx);
+                }))
+        };
         h_flex()
             .id(("tarea", id as u64))
             .gap_2()
@@ -396,22 +559,15 @@ impl TareasView {
             .rounded(cx.theme().radius)
             .when(seleccionada, |d| d.bg(cx.theme().accent))
             .hover(|d| d.bg(cx.theme().accent.opacity(0.6)))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.seleccion = Some(id);
-                cx.notify();
+            .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+                if this.seleccionando || e.modifiers().secondary(cx) {
+                    this.alternar_seleccion(id, cx);
+                } else {
+                    this.seleccion = Some(id);
+                    cx.notify();
+                }
             }))
-            .child(
-                Checkbox::new(("completar", id as u64))
-                    .checked(completada)
-                    .on_click(cx.listener(move |this, marcada: &bool, window, cx| {
-                        let estado = if *marcada {
-                            EstadoTarea::Completada
-                        } else {
-                            EstadoTarea::Pendiente
-                        };
-                        this.cambiar_estado(id, estado, window, cx);
-                    })),
-            )
+            .child(casilla)
             .child(
                 div()
                     .flex_1()
@@ -432,6 +588,291 @@ impl TareasView {
                     .text_color(cx.theme().muted_foreground)
                     .child(f)
             }))
+    }
+
+    /// Buscador y botones comunes a lista y tablero; el filtro por estado solo en lista.
+    fn cabecera(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let indice = FILTROS.iter().position(|f| *f == self.filtro).unwrap_or(0);
+        v_flex()
+            .p_3()
+            .gap_3()
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(Input::new(&self.busqueda).small().cleanable(true).flex_1())
+                    .child(
+                        Button::new("solo-asignadas")
+                            .icon(IconName::UserCheck)
+                            .small()
+                            .when(self.solo_asignadas, |b| b.primary())
+                            .when(!self.solo_asignadas, |b| b.outline())
+                            .tooltip("Asignadas a mí")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.solo_asignadas = !this.solo_asignadas;
+                                this.cargar(window, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("seleccionar-tareas")
+                            .icon(IconName::ListChecks)
+                            .small()
+                            .when(self.seleccionando, |b| b.primary())
+                            .when(!self.seleccionando, |b| b.outline())
+                            .tooltip("Seleccionar varias (Ctrl+clic)")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.seleccionando {
+                                    this.salir_seleccion(cx);
+                                } else {
+                                    this.seleccionando = true;
+                                    cx.notify();
+                                }
+                            })),
+                    )
+                    .child(
+                        Button::new("vista-tareas")
+                            .icon(if self.tablero {
+                                IconName::List
+                            } else {
+                                IconName::Kanban
+                            })
+                            .small()
+                            .outline()
+                            .tooltip(if self.tablero {
+                                "Ver como lista"
+                            } else {
+                                "Ver como tablero"
+                            })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.tablero = !this.tablero;
+                                this.cargar(window, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("nueva-tarea")
+                            .icon(IconName::Plus)
+                            .small()
+                            .tooltip("Nueva tarea (Ctrl+N)")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.abrir_nueva(window, cx)),
+                            ),
+                    ),
+            )
+            .when(!self.tablero, |d| {
+                d.child(
+                    TabBar::new("filtro-tareas")
+                        .segmented()
+                        .small()
+                        .selected_index(indice)
+                        .children(FILTROS.map(|f| f.map_or("Todas", |e| e.etiqueta())))
+                        .on_click(cx.listener(|this, i: &usize, window, cx| {
+                            this.filtrar(FILTROS[*i], window, cx)
+                        })),
+                )
+            })
+    }
+
+    /// Acciones sobre las seleccionadas (como `BarraAccionesLote` de la web).
+    fn barra_lote(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let n = self.seleccionadas.len();
+        let inactiva = n == 0 || self.aplicando_lote;
+        let vista = cx.entity().downgrade();
+        let vista2 = vista.clone();
+        h_flex()
+            .gap_2()
+            .px_3()
+            .py_1p5()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().secondary)
+            .child(
+                Button::new("lote-cancelar")
+                    .icon(IconName::X)
+                    .ghost()
+                    .small()
+                    .tooltip("Cancelar selección")
+                    .on_click(cx.listener(|this, _, _, cx| this.salir_seleccion(cx))),
+            )
+            .child(div().flex_1().text_sm().child(match n {
+                0 => "Elige tareas".to_string(),
+                1 => "1 seleccionada".to_string(),
+                n => format!("{n} seleccionadas"),
+            }))
+            .when(self.aplicando_lote, |d| d.child(Spinner::new().small()))
+            .child(
+                Button::new("lote-estado")
+                    .icon(IconName::CircleCheck)
+                    .small()
+                    .outline()
+                    .tooltip("Cambiar estado")
+                    .disabled(inactiva)
+                    .dropdown_menu(move |menu, _, _| {
+                        EstadoTarea::TODOS.into_iter().fold(menu, |menu, estado| {
+                            let vista = vista.clone();
+                            menu.item(PopupMenuItem::new(estado.etiqueta()).on_click(
+                                move |_, window, cx| {
+                                    vista
+                                        .update(cx, |v, cx| v.lote_estado(estado, window, cx))
+                                        .ok();
+                                },
+                            ))
+                        })
+                    }),
+            )
+            .child(
+                Button::new("lote-prioridad")
+                    .icon(IconName::Flag)
+                    .small()
+                    .outline()
+                    .tooltip("Cambiar prioridad")
+                    .disabled(inactiva)
+                    .dropdown_menu(move |menu, _, _| {
+                        Prioridad::TODAS.into_iter().fold(menu, |menu, prioridad| {
+                            let vista = vista2.clone();
+                            menu.item(PopupMenuItem::new(prioridad.etiqueta()).on_click(
+                                move |_, window, cx| {
+                                    vista
+                                        .update(cx, |v, cx| v.lote_prioridad(prioridad, window, cx))
+                                        .ok();
+                                },
+                            ))
+                        })
+                    }),
+            )
+            .child(
+                Button::new("lote-eliminar")
+                    .icon(IconName::Delete)
+                    .small()
+                    .danger()
+                    .tooltip("Eliminar seleccionadas")
+                    .disabled(inactiva)
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.confirmar_eliminar_lote(window, cx)),
+                    ),
+            )
+    }
+
+    /// Tarjeta del tablero: clic abre el editor (o marca, en modo selección); el menú la mueve.
+    fn tarjeta(&self, t: &Tarea, cx: &mut Context<Self>) -> impl IntoElement {
+        let id = t.id;
+        let actual = t.estado;
+        let marcada = self.seleccionadas.contains(&id);
+        let vista = cx.entity().downgrade();
+        v_flex()
+            .id(("tarjeta", id as u64))
+            .gap_1()
+            .p_2()
+            .rounded(cx.theme().radius)
+            .border_1()
+            .border_color(if marcada {
+                cx.theme().primary
+            } else {
+                cx.theme().border
+            })
+            .bg(if marcada {
+                cx.theme().accent
+            } else {
+                cx.theme().background
+            })
+            .hover(|d| d.bg(cx.theme().accent.opacity(0.6)))
+            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                if this.seleccionando || e.modifiers().secondary(cx) {
+                    this.alternar_seleccion(id, cx);
+                } else {
+                    this.abrir_editar(id, window, cx);
+                }
+            }))
+            .child(
+                h_flex()
+                    .gap_1()
+                    .items_start()
+                    .child(div().flex_1().min_w_0().text_sm().child(t.titulo.clone()))
+                    .child(
+                        Button::new(("mover", id as u64))
+                            .icon(IconName::EllipsisVertical)
+                            .ghost()
+                            .xsmall()
+                            .tooltip("Mover a…")
+                            .dropdown_menu(move |menu, _, _| {
+                                EstadoTarea::TODOS
+                                    .into_iter()
+                                    .filter(|e| *e != actual)
+                                    .fold(menu.label("Mover a"), |menu, estado| {
+                                        let vista = vista.clone();
+                                        menu.item(PopupMenuItem::new(estado.etiqueta()).on_click(
+                                            move |_, window, cx| {
+                                                vista
+                                                    .update(cx, |v, cx| {
+                                                        v.cambiar_estado(id, estado, window, cx)
+                                                    })
+                                                    .ok();
+                                            },
+                                        ))
+                                    })
+                            }),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .when(t.prioridad == Prioridad::Alta, |d| {
+                        d.child(div().text_color(cx.theme().danger).child("Alta"))
+                    })
+                    .children(t.fecha_vencimiento.clone()),
+            )
+    }
+
+    fn tablero(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let columnas: Vec<_> = columnas(&self.tareas)
+            .into_iter()
+            .map(|estado| {
+                let tarjetas: Vec<_> = self
+                    .tareas
+                    .iter()
+                    .filter(|t| t.estado == estado)
+                    .map(|t| self.tarjeta(t, cx).into_any_element())
+                    .collect();
+                v_flex()
+                    .w(px(280.))
+                    .flex_none()
+                    .h_full()
+                    .rounded(cx.theme().radius)
+                    .bg(cx.theme().secondary)
+                    .child(div().px_3().py_2().text_sm().font_medium().child(format!(
+                        "{} · {}",
+                        estado.etiqueta(),
+                        tarjetas.len()
+                    )))
+                    .child(
+                        v_flex()
+                            .id(("columna", estado as u64))
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .px_2()
+                            .pb_2()
+                            .gap_2()
+                            .children(tarjetas),
+                    )
+            })
+            .collect();
+        h_flex()
+            .id("tablero-tareas")
+            .flex_1()
+            .min_h_0()
+            .overflow_x_scroll()
+            .px_3()
+            .pb_3()
+            .gap_3()
+            .items_start()
+            .map(
+                |d| match (&self.error, self.cargando && self.tareas.is_empty()) {
+                    (Some(e), _) => d.child(Alert::error("error-tablero", e.clone())),
+                    (None, true) => d.child(Spinner::new()),
+                    _ => d.children(columnas),
+                },
+            )
     }
 
     /// Prioridad, fechas, color y tags de la tarea.
@@ -583,7 +1024,14 @@ impl Render for TareasView {
             .seleccion
             .and_then(|id| self.tareas.iter().find(|t| t.id == id))
             .cloned();
-        let indice = FILTROS.iter().position(|f| *f == self.filtro).unwrap_or(0);
+        if self.tablero {
+            return v_flex()
+                .size_full()
+                .child(self.cabecera(cx))
+                .child(self.tablero(cx))
+                .when(self.seleccionando, |d| d.child(self.barra_lote(cx)))
+                .into_any_element();
+        }
         let filas: Vec<_> = self
             .tareas
             .iter()
@@ -592,47 +1040,7 @@ impl Render for TareasView {
 
         let lista = v_flex()
             .size_full()
-            .child(
-                v_flex()
-                    .p_3()
-                    .gap_3()
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .child(Input::new(&self.busqueda).small().cleanable(true).flex_1())
-                            .child(
-                                Button::new("solo-asignadas")
-                                    .icon(IconName::UserCheck)
-                                    .small()
-                                    .when(self.solo_asignadas, |b| b.primary())
-                                    .when(!self.solo_asignadas, |b| b.outline())
-                                    .tooltip("Asignadas a mí")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.solo_asignadas = !this.solo_asignadas;
-                                        this.cargar(window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("nueva-tarea")
-                                    .icon(IconName::Plus)
-                                    .small()
-                                    .tooltip("Nueva tarea (Ctrl+N)")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.abrir_nueva(window, cx)
-                                    })),
-                            ),
-                    )
-                    .child(
-                        TabBar::new("filtro-tareas")
-                            .segmented()
-                            .small()
-                            .selected_index(indice)
-                            .children(FILTROS.map(|f| f.map_or("Todas", |e| e.etiqueta())))
-                            .on_click(cx.listener(|this, i: &usize, window, cx| {
-                                this.filtrar(FILTROS[*i], window, cx)
-                            })),
-                    ),
-            )
+            .child(self.cabecera(cx))
             .child(
                 v_flex()
                     .id("lista-tareas")
@@ -668,7 +1076,8 @@ impl Render for TareasView {
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(format!("{} tareas", self.total)),
-            );
+            )
+            .when(self.seleccionando, |d| d.child(self.barra_lote(cx)));
 
         let detalle = seleccionada.map(|t| self.detalle(&t, window, cx).into_any_element());
         h_resizable("tareas-paneles")
@@ -706,5 +1115,47 @@ impl Render for TareasView {
                         ),
                 }
             })))
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{alternar, columnas, ruta_listado};
+    use crate::modelos::{EstadoTarea, Tarea};
+
+    fn tarea(id: i64, equipo_id: Option<i64>) -> Tarea {
+        let equipo = equipo_id.map_or("null".into(), |e| e.to_string());
+        serde_json::from_str(&format!(
+            r#"{{"id":{id},"titulo":"t","contenido":"","estado":"pendiente","prioridad":"media",
+            "fechaInicio":null,"fechaVencimiento":null,"color":null,"organizacionId":null,
+            "equipoId":{equipo},"proyectoId":null,"subtareas":[],"bloqueada":false}}"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn el_tablero_no_filtra_por_estado() {
+        let lista = ruta_listado(Some(EstadoTarea::Pendiente), false, true, "");
+        assert_eq!(lista, "/tareas?limite=100&estado=pendiente&asignadas=true");
+        let tablero = ruta_listado(Some(EstadoTarea::Pendiente), true, false, "");
+        assert_eq!(tablero, "/tareas?limite=100");
+    }
+
+    #[test]
+    fn en_revision_solo_con_tareas_de_equipo_o_proyecto() {
+        assert!(!columnas(&[tarea(1, None)]).contains(&EstadoTarea::EnRevision));
+        let con_equipo = columnas(&[tarea(1, None), tarea(2, Some(7))]);
+        assert_eq!(con_equipo, EstadoTarea::TODOS.to_vec());
+    }
+
+    #[test]
+    fn alternar_marca_y_desmarca_conservando_el_orden() {
+        let mut sel = vec![];
+        alternar(&mut sel, 3);
+        alternar(&mut sel, 5);
+        alternar(&mut sel, 3);
+        alternar(&mut sel, 1);
+        assert_eq!(sel, vec![5, 1]);
     }
 }
