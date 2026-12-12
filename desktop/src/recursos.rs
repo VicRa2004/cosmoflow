@@ -23,6 +23,7 @@ icon_assets!(
         Eye,
         FilePlus,
         Flag,
+        FolderInput,
         FolderPlus,
         Hexagon,
         Kanban,

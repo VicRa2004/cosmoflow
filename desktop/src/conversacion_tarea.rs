@@ -8,7 +8,7 @@ use gpui_kit::component::{
     ActiveTheme,
     alert::Alert,
     button::{Button, ButtonVariants as _},
-    input::{Textarea, TextareaState},
+    input::{InputEvent, Textarea, TextareaState},
     notification::Notification,
     spinner::Spinner,
     tab::TabBar,
@@ -18,6 +18,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+use crate::modelos::{Equipo, MiembroOrganizacion, Proyecto, Tarea};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,58 +54,106 @@ struct PaginaActividad {
     datos: Vec<Actividad>,
     #[serde(default)]
     nombres: HashMap<String, String>,
+    #[serde(default, rename = "hayMas")]
+    hay_mas: bool,
 }
+
+/// Persona mencionable: `(usuarioId, nombre)`.
+type Mencionable = (i64, String);
+
+const LIMITE_ACTIVIDAD: usize = 30;
 
 pub struct ConversacionTarea {
     tarea_id: i64,
+    /// Destino de la tarea compartida (organización, equipo, proyecto); `None` si es personal.
+    destino: Option<(i64, Option<i64>, Option<i64>)>,
     yo: Option<i64>,
     pestana: usize,
     comentarios: Vec<Comentario>,
     actividad: Vec<Actividad>,
     nombres: HashMap<String, String>,
+    hay_mas_actividad: bool,
+    cargando_mas: bool,
+    /// Miembros del destino que se pueden mencionar con `@`.
+    miembros: Vec<Mencionable>,
+    /// Menciones del texto en edición (elegidas en el menú o del comentario que se edita).
+    menciones: Vec<Mencionable>,
+    /// `@consulta` que se está escribiendo: (inicio del `@`, consulta).
+    consulta: Option<(usize, String)>,
+    /// Comentario propio que se está editando (el envío hace `PUT`).
+    editando: Option<i64>,
     cargando: bool,
     error: Option<SharedString>,
     /// Comentario al que se responde (`padreId`).
     respondiendo: Option<i64>,
     enviando: bool,
     texto: Entity<TextareaState>,
+    _suscripcion: Subscription,
 }
 
 impl ConversacionTarea {
-    pub fn new(tarea_id: i64, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(tarea: &Tarea, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let texto = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .soft_wrap(true)
-                .placeholder("Escribe un comentario… (Markdown)")
+            TextareaState::new(window, cx).soft_wrap(true).placeholder(
+                if tarea.organizacion_id.is_some() {
+                    "Escribe un comentario… (Markdown, @ para mencionar)"
+                } else {
+                    "Escribe un comentario… (Markdown)"
+                },
+            )
+        });
+        let _suscripcion = cx.subscribe_in(&texto, window, |this, estado, e, _, cx| {
+            if matches!(e, InputEvent::Change) {
+                let estado = estado.read(cx);
+                let consulta = if this.miembros.is_empty() {
+                    None
+                } else {
+                    consulta_mencion(&estado.value(), estado.cursor())
+                };
+                if consulta != this.consulta {
+                    this.consulta = consulta;
+                    cx.notify();
+                }
+            }
         });
         let mut vista = Self {
-            tarea_id,
+            tarea_id: tarea.id,
+            destino: tarea
+                .organizacion_id
+                .map(|o| (o, tarea.equipo_id, tarea.proyecto_id)),
             yo: crate::api(cx).usuario().map(|u| u.id),
             pestana: 0,
             comentarios: vec![],
             actividad: vec![],
             nombres: HashMap::new(),
+            hay_mas_actividad: false,
+            cargando_mas: false,
+            miembros: vec![],
+            menciones: vec![],
+            consulta: None,
+            editando: None,
             cargando: false,
             error: None,
             respondiendo: None,
             enviando: false,
             texto,
+            _suscripcion,
         };
         vista.cargar(cx);
         vista
     }
 
-    /// La de `tarea_id`, reutilizando la de la ranura si es de la misma tarea.
+    /// La de `tarea`, reutilizando la de la ranura si es de la misma tarea.
     pub fn para<V>(
         ranura: &mut Option<Entity<Self>>,
-        tarea_id: i64,
+        tarea: &Tarea,
         window: &mut Window,
         cx: &mut Context<V>,
     ) -> Entity<Self> {
         match ranura {
-            Some(c) if c.read(cx).tarea_id == tarea_id => c.clone(),
+            Some(c) if c.read(cx).tarea_id == tarea.id => c.clone(),
             _ => ranura
-                .insert(cx.new(|cx| Self::new(tarea_id, window, cx)))
+                .insert(cx.new(|cx| Self::new(tarea, window, cx)))
                 .clone(),
         }
     }
@@ -118,14 +168,20 @@ impl ConversacionTarea {
         cx.notify();
         let api = crate::api(cx);
         let id = self.tarea_id;
+        let destino = self.destino;
         cx.spawn(async move |this, cx| {
-            let (comentarios, actividad) = cx
+            let (comentarios, actividad, miembros) = cx
                 .background_spawn(async move {
                     (
                         api.get::<PaginaComentarios>(&format!(
                             "/tareas/{id}/comentarios?limite=100"
                         )),
-                        api.get::<PaginaActividad>(&format!("/tareas/{id}/actividad?limite=30")),
+                        api.get::<PaginaActividad>(&format!(
+                            "/tareas/{id}/actividad?limite={LIMITE_ACTIVIDAD}"
+                        )),
+                        destino
+                            .map(|d| cargar_mencionables(&api, d))
+                            .unwrap_or_default(),
                     )
                 })
                 .await;
@@ -138,7 +194,9 @@ impl ConversacionTarea {
                 if let Ok(a) = actividad {
                     this.actividad = a.datos;
                     this.nombres = a.nombres;
+                    this.hay_mas_actividad = a.hay_mas;
                 }
+                this.miembros = miembros;
                 cx.notify();
             })
             .ok();
@@ -147,31 +205,131 @@ impl ConversacionTarea {
     }
 
     fn enviar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let contenido = self.texto.read(cx).value().trim().to_string();
-        if contenido.is_empty() || self.enviando {
+        let texto = self.texto.read(cx).value().trim().to_string();
+        if texto.is_empty() || self.enviando {
             return;
         }
+        let conocidos: Vec<Mencionable> = self
+            .miembros
+            .iter()
+            .chain(&self.menciones)
+            .cloned()
+            .collect();
+        let contenido = serializar_menciones(&texto, &conocidos);
         self.enviando = true;
         cx.notify();
         let api = crate::api(cx);
         let ruta = format!("/tareas/{}/comentarios", self.tarea_id);
-        let cuerpo = json!({ "contenido": contenido, "padreId": self.respondiendo });
+        let editando = self.editando;
+        let padre = self.respondiendo;
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
-                .background_spawn(async move { api.post::<Comentario>(&ruta, cuerpo) })
+                .background_spawn(async move {
+                    match editando {
+                        Some(id) => api.put::<Comentario>(
+                            &format!("{ruta}/{id}"),
+                            json!({ "contenido": contenido }),
+                        ),
+                        None => api.post::<Comentario>(
+                            &ruta,
+                            json!({ "contenido": contenido, "padreId": padre }),
+                        ),
+                    }
+                })
                 .await;
             this.update_in(cx, |this, window, cx| {
                 this.enviando = false;
                 match r {
                     Ok(c) => {
-                        this.comentarios.push(c);
-                        this.respondiendo = None;
-                        this.texto.update(cx, |t, cx| t.set_value("", window, cx));
+                        match this.comentarios.iter_mut().find(|x| x.id == c.id) {
+                            Some(local) => *local = c,
+                            None => this.comentarios.push(c),
+                        }
+                        this.limpiar_composer(window, cx);
                     }
                     Err(e) => window.push_notification(
                         Notification::error(format!("No se pudo comentar: {e}")),
                         cx,
                     ),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn limpiar_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.respondiendo = None;
+        self.editando = None;
+        self.menciones.clear();
+        self.consulta = None;
+        self.texto.update(cx, |t, cx| t.set_value("", window, cx));
+        cx.notify();
+    }
+
+    /// Carga el comentario propio en el cuadro de texto, con las menciones como `@Nombre`.
+    fn editar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(c) = self.comentarios.iter().find(|c| c.id == id) else {
+            return;
+        };
+        let (texto, menciones) = deserializar_menciones(&c.contenido);
+        self.editando = Some(id);
+        self.respondiendo = None;
+        self.menciones = menciones;
+        self.texto.update(cx, |t, cx| {
+            t.set_value(texto, window, cx);
+            t.focus(window, cx);
+        });
+        cx.notify();
+    }
+
+    /// Sustituye la `@consulta` en curso por `@Nombre ` y recuerda su id.
+    fn elegir_mencion(&mut self, m: Mencionable, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((inicio, _)) = self.consulta.take() else {
+            return;
+        };
+        let insertado = format!("@{} ", m.1);
+        self.texto.update(cx, |t, cx| {
+            let fin = t.cursor();
+            t.set_selected_range(inicio..fin, cx);
+            t.replace(insertado, window, cx);
+            t.focus(window, cx);
+        });
+        if !self.menciones.contains(&m) {
+            self.menciones.push(m);
+        }
+        cx.notify();
+    }
+
+    /// Siguiente página de actividad (`antesDe` = id de la última recibida).
+    fn cargar_mas_actividad(&mut self, cx: &mut Context<Self>) {
+        let Some(ultima) = self.actividad.last().map(|a| a.id) else {
+            return;
+        };
+        if self.cargando_mas {
+            return;
+        }
+        self.cargando_mas = true;
+        cx.notify();
+        let api = crate::api(cx);
+        let ruta = format!(
+            "/tareas/{}/actividad?limite={LIMITE_ACTIVIDAD}&antesDe={ultima}",
+            self.tarea_id
+        );
+        cx.spawn(async move |this, cx| {
+            let r = cx
+                .background_spawn(async move { api.get::<PaginaActividad>(&ruta) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.cargando_mas = false;
+                match r {
+                    Ok(p) => {
+                        this.actividad.extend(p.datos);
+                        this.nombres.extend(p.nombres);
+                        this.hay_mas_actividad = p.hay_mas;
+                    }
+                    Err(e) => this.error = Some(e.mensaje.into()),
                 }
                 cx.notify();
             })
@@ -248,6 +406,7 @@ impl ConversacionTarea {
                                 .xsmall()
                                 .label("Responder")
                                 .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.editando = None;
                                     this.respondiendo = Some(id);
                                     this.texto.update(cx, |t, cx| t.focus(window, cx));
                                     cx.notify();
@@ -256,6 +415,15 @@ impl ConversacionTarea {
                     })
                     .when(mio, |d| {
                         d.child(
+                            Button::new(("editar-comentario", id as u64))
+                                .ghost()
+                                .xsmall()
+                                .label("Editar")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.editar(id, window, cx)
+                                })),
+                        )
+                        .child(
                             Button::new(("eliminar-comentario", id as u64))
                                 .ghost()
                                 .xsmall()
@@ -322,13 +490,36 @@ impl ConversacionTarea {
                                 ),
                         )
                     })
+                    .when(self.editando.is_some(), |d| {
+                        d.child(
+                            h_flex()
+                                .gap_2()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child("Editando tu comentario")
+                                .child(
+                                    Button::new("cancelar-edicion")
+                                        .ghost()
+                                        .xsmall()
+                                        .label("Cancelar")
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.limpiar_composer(window, cx)
+                                        })),
+                                ),
+                        )
+                    })
                     .child(Textarea::new(&self.texto).h(px(80.)))
+                    .child(self.render_sugerencias(cx))
                     .child(
                         h_flex().justify_end().child(
                             Button::new("enviar-comentario")
                                 .primary()
                                 .small()
-                                .label("Comentar")
+                                .label(if self.editando.is_some() {
+                                    "Guardar"
+                                } else {
+                                    "Comentar"
+                                })
                                 .loading(self.enviando)
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.enviar(window, cx)),
@@ -336,6 +527,40 @@ impl ConversacionTarea {
                         ),
                     ),
             )
+    }
+
+    /// Menú «Etiquetar persona» mientras se escribe `@consulta`.
+    fn render_sugerencias(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let sugerencias = self
+            .consulta
+            .as_ref()
+            .map(|(_, q)| filtrar_mencionables(&self.miembros, q))
+            .unwrap_or_default();
+        v_flex()
+            .when(!sugerencias.is_empty(), |d| {
+                d.p_1()
+                    .gap_0p5()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .child(
+                        div()
+                            .px_2()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Etiquetar persona"),
+                    )
+            })
+            .children(sugerencias.into_iter().map(|m| {
+                Button::new(("mencionar", m.0 as u64))
+                    .ghost()
+                    .xsmall()
+                    .justify_start()
+                    .label(m.1.clone())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.elegir_mencion(m.clone(), window, cx)
+                    }))
+            }))
     }
 
     fn render_actividad(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -362,6 +587,18 @@ impl ConversacionTarea {
                             .child(fecha_local(&a.ocurrido_en)),
                     )
             }))
+            .when(self.hay_mas_actividad, |d| {
+                d.child(
+                    h_flex().child(
+                        Button::new("mas-actividad")
+                            .ghost()
+                            .small()
+                            .label("Ver más")
+                            .loading(self.cargando_mas)
+                            .on_click(cx.listener(|this, _, _, cx| this.cargar_mas_actividad(cx))),
+                    ),
+                )
+            })
     }
 }
 
@@ -446,6 +683,153 @@ fn describir(a: &Actividad, nombres: &HashMap<String, String>) -> String {
     }
 }
 
+/// Miembros del destino, como `useMiembrosDestino` de la web: toda la organización o solo
+/// los de su equipo / proyecto (equipos del proyecto + integrantes).
+fn cargar_mencionables(
+    api: &crate::api::Api,
+    (org, equipo, proyecto): (i64, Option<i64>, Option<i64>),
+) -> Vec<Mencionable> {
+    let Ok(miembros) =
+        api.get::<Vec<MiembroOrganizacion>>(&format!("/organizaciones/{org}/miembros"))
+    else {
+        return vec![];
+    };
+    let (equipos, proyectos) = if equipo.is_some() || proyecto.is_some() {
+        (
+            api.get::<Vec<Equipo>>(&format!("/organizaciones/{org}/equipos"))
+                .unwrap_or_default(),
+            api.get::<Vec<Proyecto>>(&format!("/organizaciones/{org}/proyectos"))
+                .unwrap_or_default(),
+        )
+    } else {
+        (vec![], vec![])
+    };
+    mencionables(&miembros, &equipos, &proyectos, equipo, proyecto)
+}
+
+fn mencionables(
+    miembros: &[MiembroOrganizacion],
+    equipos: &[Equipo],
+    proyectos: &[Proyecto],
+    equipo_id: Option<i64>,
+    proyecto_id: Option<i64>,
+) -> Vec<Mencionable> {
+    let proyecto = proyectos.iter().find(|p| Some(p.id) == proyecto_id);
+    let equipo_ids = match equipo_id {
+        Some(e) => vec![e],
+        None => proyecto.map(|p| p.equipo_ids.clone()).unwrap_or_default(),
+    };
+    let de_organizacion = equipo_id.is_none() && proyecto_id.is_none();
+    let posible = |uid: i64| {
+        equipos
+            .iter()
+            .filter(|e| equipo_ids.contains(&e.id))
+            .any(|e| e.miembros.iter().any(|m| m.usuario_id == uid))
+            || proyecto.is_some_and(|p| p.integrante_ids.contains(&uid))
+    };
+    miembros
+        .iter()
+        .filter(|m| de_organizacion || posible(m.usuario_id))
+        .map(|m| (m.usuario_id, m.nombre.clone()))
+        .collect()
+}
+
+/// Hasta 6 cuyo nombre contiene la consulta (sin distinguir mayúsculas).
+fn filtrar_mencionables(miembros: &[Mencionable], consulta: &str) -> Vec<Mencionable> {
+    let q = consulta.to_lowercase();
+    miembros
+        .iter()
+        .filter(|(_, n)| n.to_lowercase().contains(&q))
+        .take(6)
+        .cloned()
+        .collect()
+}
+
+/// Puede ir justo antes de `@`: inicio, espacio o puntuación de apertura (como la web).
+fn abre_mencion(c: char) -> bool {
+    c.is_whitespace() || "([{\"'¿¡".contains(c)
+}
+
+/// `@consulta` que termina en el cursor (offset UTF-8): (inicio del `@`, consulta).
+fn consulta_mencion(texto: &str, cursor: usize) -> Option<(usize, String)> {
+    let antes = texto.get(..cursor)?;
+    let arroba = antes.rfind('@')?;
+    let consulta = &antes[arroba + 1..];
+    let previo = antes[..arroba].chars().next_back();
+    (previo.is_none_or(abre_mencion) && !consulta.contains('\n') && consulta.chars().count() <= 40)
+        .then(|| (arroba, consulta.to_string()))
+}
+
+/// `@Nombre` → `[@Nombre](mencion:ID)` para que el backend avise a los mencionados.
+/// Prueba primero los nombres largos para que `@Ana` no capture `@Ana María`.
+fn serializar_menciones(texto: &str, conocidos: &[Mencionable]) -> String {
+    let mut nombres: Vec<&Mencionable> = conocidos.iter().filter(|m| !m.1.is_empty()).collect();
+    nombres.sort_by_key(|m| std::cmp::Reverse(m.1.len()));
+    let cierra = |c: char| c.is_whitespace() || ".,;:!?])}\"'".contains(c);
+    let mut salida = String::with_capacity(texto.len());
+    let mut i = 0;
+    while let Some(rel) = texto[i..].find('@') {
+        let arroba = i + rel;
+        salida.push_str(&texto[i..arroba]);
+        let tras = &texto[arroba + 1..];
+        let encontrado = texto[..arroba]
+            .chars()
+            .next_back()
+            .is_none_or(abre_mencion)
+            .then(|| {
+                nombres.iter().find(|(_, n)| {
+                    tras.strip_prefix(n.as_str())
+                        .is_some_and(|r| r.chars().next().is_none_or(cierra))
+                })
+            })
+            .flatten();
+        match encontrado {
+            Some((id, n)) => {
+                salida.push_str(&format!("[@{n}](mencion:{id})"));
+                i = arroba + 1 + n.len();
+            }
+            None => {
+                salida.push('@');
+                i = arroba + 1;
+            }
+        }
+    }
+    salida.push_str(&texto[i..]);
+    salida
+}
+
+/// `[@Nombre](mencion:ID)` → `@Nombre`, para editar sin ver la sintaxis del enlace.
+fn deserializar_menciones(contenido: &str) -> (String, Vec<Mencionable>) {
+    let mut texto = String::with_capacity(contenido.len());
+    let mut menciones = Vec::new();
+    let mut resto = contenido;
+    while let Some(i) = resto.find("[@") {
+        texto.push_str(&resto[..i]);
+        let tras = &resto[i + 2..];
+        let mencion = tras.split_once("](mencion:").and_then(|(nombre, r)| {
+            let fin = r.find(')')?;
+            let id = r[..fin].parse::<i64>().ok()?;
+            (!nombre.is_empty() && !nombre.contains(']')).then(|| (nombre, id, &r[fin + 1..]))
+        });
+        match mencion {
+            Some((nombre, id, r)) => {
+                texto.push('@');
+                texto.push_str(nombre);
+                if !menciones.iter().any(|(x, _)| *x == id) {
+                    menciones.push((id, nombre.to_string()));
+                }
+                resto = r;
+            }
+            None => {
+                texto.push_str("[@");
+                resto = tras;
+            }
+        }
+    }
+    texto.push_str(resto);
+    (texto, menciones)
+}
+
 /// Instante ISO en la zona del sistema: «03/12/2026 09:00».
 pub(crate) fn fecha_local(iso: &str) -> String {
     iso.parse::<jiff::Timestamp>()
@@ -460,7 +844,11 @@ pub(crate) fn fecha_local(iso: &str) -> String {
 #[cfg(test)]
 mod tests {
     // Sin `super::*`: traería el `test` de gpui_kit en lugar del de std.
-    use super::{Actividad, Comentario, agrupar, describir};
+    use super::{
+        Actividad, Comentario, agrupar, consulta_mencion, describir, deserializar_menciones,
+        filtrar_mencionables, mencionables, serializar_menciones,
+    };
+    use crate::modelos::{Equipo, MiembroEquipo, MiembroOrganizacion, Proyecto};
     use serde_json::json;
     use std::collections::HashMap;
 
@@ -497,5 +885,87 @@ mod tests {
             describir(&a, &nombres),
             "Luis cambió el estado a «En progreso»"
         );
+    }
+
+    #[test]
+    fn serializa_menciones_prefiriendo_el_nombre_mas_largo() {
+        let conocidos = [(1, "Ana".to_string()), (2, "Ana María".to_string())];
+        assert_eq!(
+            serializar_menciones("Hola @Ana María y @Ana, mira correo@Ana", &conocidos),
+            "Hola [@Ana María](mencion:2) y [@Ana](mencion:1), mira correo@Ana"
+        );
+        assert_eq!(serializar_menciones("@Anabel", &conocidos), "@Anabel");
+    }
+
+    #[test]
+    fn deserializar_y_serializar_es_ida_y_vuelta() {
+        let original = "Ojo [@Luis Pérez](mencion:7): revisa [enlace](https://x.y)";
+        let (texto, menciones) = deserializar_menciones(original);
+        assert_eq!(texto, "Ojo @Luis Pérez: revisa [enlace](https://x.y)");
+        assert_eq!(menciones, [(7, "Luis Pérez".to_string())]);
+        assert_eq!(serializar_menciones(&texto, &menciones), original);
+    }
+
+    #[test]
+    fn detecta_la_consulta_en_curso() {
+        assert_eq!(consulta_mencion("hola @lu", 8), Some((5, "lu".into())));
+        assert_eq!(consulta_mencion("@", 1), Some((0, String::new())));
+        assert_eq!(consulta_mencion("correo@lu", 9), None);
+        assert_eq!(consulta_mencion("@lu\nx", 5), None);
+        assert_eq!(
+            consulta_mencion("¿@é", "¿@é".len()),
+            Some(("¿".len(), "é".into()))
+        );
+    }
+
+    #[test]
+    fn filtra_mencionables_por_destino_y_consulta() {
+        let m = |id: i64, n: &str| MiembroOrganizacion {
+            usuario_id: id,
+            nombre: n.into(),
+            ..Default::default()
+        };
+        let miembros = [m(1, "Ana"), m(2, "Luis"), m(3, "Sofía")];
+        let equipos = [Equipo {
+            id: 10,
+            miembros: vec![MiembroEquipo {
+                usuario_id: 2,
+                puede_crear_tareas: false,
+            }],
+            ..Default::default()
+        }];
+        let proyectos = [Proyecto {
+            id: 20,
+            equipo_ids: vec![10],
+            integrante_ids: vec![3],
+            ..Default::default()
+        }];
+        let ids = |v: Vec<(i64, String)>| v.into_iter().map(|x| x.0).collect::<Vec<_>>();
+        assert_eq!(
+            ids(mencionables(&miembros, &equipos, &proyectos, None, None)),
+            [1, 2, 3]
+        );
+        assert_eq!(
+            ids(mencionables(
+                &miembros,
+                &equipos,
+                &proyectos,
+                Some(10),
+                None
+            )),
+            [2]
+        );
+        assert_eq!(
+            ids(mencionables(
+                &miembros,
+                &equipos,
+                &proyectos,
+                None,
+                Some(20)
+            )),
+            [2, 3]
+        );
+        let todos = mencionables(&miembros, &[], &[], None, None);
+        assert_eq!(ids(filtrar_mencionables(&todos, "SO")), [3]);
     }
 }

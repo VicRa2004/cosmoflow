@@ -39,7 +39,8 @@ desktop/
     ├── espacio.rs      # sidebar, atajos y paleta de comandos (Ctrl/Cmd+K)
     ├── tarea_rapida.rs # ventanita «Tarea rápida» (solo título) que abre el atajo global
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
-    ├── conversacion_tarea.rs # comentarios (con respuestas) y actividad bajo el detalle de tarea (Pendientes y Tareas)
+    ├── conversacion_tarea.rs # comentarios (respuestas, editar los propios, menciones `@`) y actividad paginada bajo el detalle de tarea (Pendientes y Tareas)
+    ├── mover_tarea.rs  # «Mover tarea» personal a organización, equipo o proyecto (RN-45, sin vuelta atrás)
     ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles) en <config del SO>/cosmoflow/preferencias.json
     ├── sistema/        # integración con el SO: avisos nativos con botones (Completar, Posponer un día), enlaces `cosmoflow://` e insignia
     │   └── linux.rs    # D-Bus: instancia única, `.desktop` propio, búsqueda de GNOME, insignia del dock
