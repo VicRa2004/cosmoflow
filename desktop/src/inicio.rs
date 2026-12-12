@@ -614,7 +614,36 @@ impl InicioView {
                     v_flex()
                         .gap_2()
                         .child(div().text_lg().font_semibold().child(t.titulo.clone()))
-                        .child(self.botones_accion(&t, "detalle", cx)),
+                        .child(self.botones_accion(&t, "detalle", cx).when(
+                            // Solo las personales se mueven (RN-45).
+                            t.organizacion_id.is_none() && t.id > 0,
+                            |d| {
+                                let id = t.id;
+                                d.child(
+                                    Button::new(("mover-tarea", id as u64))
+                                        .outline()
+                                        .small()
+                                        .icon(IconName::FolderInput)
+                                        .label("Mover")
+                                        .on_click(cx.listener(move |_, _, window, cx| {
+                                            let vista = cx.entity().downgrade();
+                                            crate::mover_tarea::abrir(
+                                                id,
+                                                move |window, cx| {
+                                                    vista
+                                                        .update(cx, |v, cx| {
+                                                            v.conversacion = None;
+                                                            v.cargar(window, cx)
+                                                        })
+                                                        .ok();
+                                                },
+                                                window,
+                                                cx,
+                                            )
+                                        })),
+                                )
+                            },
+                        )),
                 )
                 .child(detalle_tarea_solo_lectura(&t, hoy, cx))
                 .child(crate::adjuntos_tarea::AdjuntosTarea::para(
@@ -624,7 +653,7 @@ impl InicioView {
                 ))
                 .child(crate::conversacion_tarea::ConversacionTarea::para(
                     &mut self.conversacion,
-                    t.id,
+                    &t,
                     window,
                     cx,
                 ))

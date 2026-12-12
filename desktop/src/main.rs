@@ -14,6 +14,7 @@ mod inicio;
 mod login;
 mod modelos;
 mod monitoreo;
+mod mover_tarea;
 mod notas;
 mod notificaciones;
 mod offline;

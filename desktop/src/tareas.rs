@@ -918,7 +918,7 @@ impl TareasView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let id = t.id;
-        let conversacion = ConversacionTarea::para(&mut self.conversacion, id, window, cx);
+        let conversacion = ConversacionTarea::para(&mut self.conversacion, t, window, cx);
         let adjuntos = AdjuntosTarea::para(&mut self.adjuntos, id, cx);
         let hechas = t.subtareas.iter().filter(|s| s.completada).count();
         v_flex()
@@ -959,6 +959,32 @@ impl TareasView {
                                 this.guardar_como_plantilla(id, window, cx)
                             })),
                     )
+                    // Solo las personales se mueven (RN-45); sin conexión aún no existe en el servidor.
+                    .when(t.organizacion_id.is_none() && id > 0, |d| {
+                        d.child(
+                            Button::new("mover-tarea")
+                                .icon(IconName::FolderInput)
+                                .ghost()
+                                .small()
+                                .tooltip("Mover a una organización")
+                                .on_click(cx.listener(move |_, _, window, cx| {
+                                    let vista = cx.entity().downgrade();
+                                    crate::mover_tarea::abrir(
+                                        id,
+                                        move |window, cx| {
+                                            vista
+                                                .update(cx, |v, cx| {
+                                                    v.conversacion = None;
+                                                    v.cargar(window, cx)
+                                                })
+                                                .ok();
+                                        },
+                                        window,
+                                        cx,
+                                    )
+                                })),
+                        )
+                    })
                     .child(
                         Button::new("eliminar-tarea")
                             .icon(IconName::Delete)
