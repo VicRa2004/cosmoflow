@@ -48,7 +48,7 @@ export function IndiceNota({ encabezados, onIrA }: IndiceNotaProps) {
 						ajustarAPantalla(e.currentTarget, botonRef.current);
 					}
 				}}
-				className="inset-auto m-0 max-h-80 w-64 overflow-y-auto rounded-lg border border-borde bg-superficie p-1.5 text-tinta shadow-flotante"
+				className="inset-auto m-0 max-h-80 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-borde bg-superficie p-1.5 text-tinta shadow-flotante"
 			>
 				<p className="px-2 py-1 text-xs font-medium text-tinta-tenue">
 					Índice ({encabezados.length})

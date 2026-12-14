@@ -57,6 +57,13 @@ const crearComponents = (ambito: AmbitoWikilinks) =>
 				</a>
 			);
 		},
+		table({ children, ...props }) {
+			return (
+				<div className="markdown-tabla">
+					<table {...props}>{children}</table>
+				</div>
+			);
+		},
 	}) satisfies MarkdownComponents;
 
 /** Por defecto se quitan los protocolos desconocidos; `mencion:<id>` y `wikilink:` se dejan pasar. */

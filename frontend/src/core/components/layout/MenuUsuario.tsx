@@ -84,7 +84,7 @@ export function MenuUsuario() {
 						ajustarAPantalla(e.currentTarget, boton.current);
 					}
 				}}
-				className="inset-auto m-0 w-72 rounded-xl border border-borde bg-superficie p-2 text-tinta shadow-flotante"
+				className="inset-auto m-0 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-borde bg-superficie p-2 text-tinta shadow-flotante"
 			>
 				<div className="rounded-lg bg-elevada/70 p-2.5">
 					<div className="flex items-center gap-2.5">

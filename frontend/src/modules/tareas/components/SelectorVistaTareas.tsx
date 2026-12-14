@@ -50,7 +50,7 @@ export function SelectorVistaTareas({ vista }: { vista: VistaProyecto }) {
 					search={(prev) => ({ ...prev, vista: valor })}
 					aria-current={vista === valor ? "page" : undefined}
 					className={cn(
-						"inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-sm text-tinta-tenue transition-colors hover:text-tinta",
+						"inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-2.5 text-sm text-tinta-tenue transition-colors hover:text-tinta",
 						vista === valor && "bg-elevada font-medium text-tinta",
 					)}
 				>

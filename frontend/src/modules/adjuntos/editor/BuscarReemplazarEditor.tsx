@@ -192,7 +192,7 @@ export function BuscarReemplazarEditor({
 					<X aria-hidden className="size-4" />
 				</button>
 			</div>
-			<div className="mt-2 flex items-center gap-1.5">
+			<div className="mt-2 flex flex-wrap items-center gap-1.5">
 				<input
 					type="text"
 					value={reemplazo}
@@ -205,28 +205,30 @@ export function BuscarReemplazarEditor({
 					}}
 					placeholder="Reemplazar por…"
 					aria-label="Reemplazar por"
-					className="h-8 min-w-0 flex-1 rounded-md border border-borde bg-fondo px-2.5 text-sm text-tinta placeholder:text-tinta-tenue focus:border-indigo-500 focus:outline-none"
+					className="h-8 min-w-36 flex-1 rounded-md border border-borde bg-fondo px-2.5 text-sm text-tinta placeholder:text-tinta-tenue focus:border-indigo-500 focus:outline-none"
 				/>
-				<button
-					type="button"
-					title="Reemplazar esta coincidencia"
-					disabled={total === 0}
-					onClick={handleReemplazar}
-					className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-borde bg-superficie px-2 text-xs font-medium text-tinta-suave transition-colors hover:bg-elevada hover:text-tinta disabled:opacity-40"
-				>
-					<Replace aria-hidden className="size-3.5" />
-					Reemplazar
-				</button>
-				<button
-					type="button"
-					title="Reemplazar todas las coincidencias"
-					disabled={total === 0}
-					onClick={handleReemplazarTodas}
-					className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-borde bg-superficie px-2 text-xs font-medium text-tinta-suave transition-colors hover:bg-elevada hover:text-tinta disabled:opacity-40"
-				>
-					<ReplaceAll aria-hidden className="size-3.5" />
-					Todas
-				</button>
+				<div className="flex shrink-0 items-center gap-1.5">
+					<button
+						type="button"
+						title="Reemplazar esta coincidencia"
+						disabled={total === 0}
+						onClick={handleReemplazar}
+						className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-borde bg-superficie px-2 text-xs font-medium text-tinta-suave transition-colors hover:bg-elevada hover:text-tinta disabled:opacity-40"
+					>
+						<Replace aria-hidden className="size-3.5" />
+						Reemplazar
+					</button>
+					<button
+						type="button"
+						title="Reemplazar todas las coincidencias"
+						disabled={total === 0}
+						onClick={handleReemplazarTodas}
+						className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-borde bg-superficie px-2 text-xs font-medium text-tinta-suave transition-colors hover:bg-elevada hover:text-tinta disabled:opacity-40"
+					>
+						<ReplaceAll aria-hidden className="size-3.5" />
+						Todas
+					</button>
+				</div>
 			</div>
 		</search>
 	);

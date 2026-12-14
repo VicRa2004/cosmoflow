@@ -45,9 +45,22 @@ body {
 	color: var(--indigo);
 	text-decoration: none;
 }
-/* Tablas (#404): Crepe pinta el borde al 20 % del contorno y casi no se ve. */
+/* Tablas (#404): bordes visibles y scroll lateral en pantallas estrechas. */
+.milkdown .milkdown-table-block {
+	max-width: 100%;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+.milkdown .milkdown-table-block table {
+	width: max-content;
+	min-width: 100%;
+	table-layout: auto;
+}
 .milkdown .milkdown-table-block :is(th, td) {
 	border-color: var(--borde-fuerte);
+	min-width: 6.5rem;
+	max-width: 18rem;
+	overflow-wrap: break-word;
 }
 .milkdown .milkdown-table-block th {
 	background: var(--elevada);

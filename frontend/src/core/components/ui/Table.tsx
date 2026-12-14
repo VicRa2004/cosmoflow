@@ -88,7 +88,7 @@ export function Tabla<T>({
 	return (
 		<div className="space-y-4">
 			{/* `relative`: sin él, el `sr-only` (absoluto) de una cabecera escapa del scroll y ensancha la página. */}
-			<div className="relative overflow-x-auto rounded-lg border border-borde bg-superficie">
+			<div className="relative overflow-x-auto overscroll-x-contain rounded-lg border border-borde bg-superficie">
 				<table className="w-full text-left text-sm" aria-label={etiqueta}>
 					<thead className="border-b border-borde text-xs text-tinta-tenue">
 						<tr>
@@ -97,7 +97,10 @@ export function Tabla<T>({
 									// biome-ignore lint/suspicious/noArrayIndexKey: las columnas son fijas
 									key={i}
 									scope="col"
-									className={cn("h-9 px-4 font-medium", columna.className)}
+									className={cn(
+										"h-9 whitespace-nowrap px-4 font-medium",
+										columna.className,
+									)}
 								>
 									{columna.cabecera}
 								</th>

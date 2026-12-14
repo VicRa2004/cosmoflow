@@ -72,7 +72,7 @@ export function ProyectoPage({
 				</Link>
 				<div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 					<div className="min-w-0">
-						<h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-tinta">
+						<h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-tinta">
 							<PuntoColor color={proyecto.color} />
 							<span className="truncate">{proyecto.nombre}</span>
 							<Badge variant={VARIANTE_ESTADO[proyecto.estado]}>
@@ -86,7 +86,7 @@ export function ProyectoPage({
 						)}
 						<ProgresoProyecto proyecto={proyecto} />
 					</div>
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex shrink-0 flex-wrap items-center gap-2">
 						<Button
 							variant="ghost"
 							size="sm"

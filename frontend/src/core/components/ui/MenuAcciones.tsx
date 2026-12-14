@@ -75,7 +75,7 @@ export function MenuAcciones({
 					if (e.newState === "open" && boton.current)
 						ajustarAPantalla(e.currentTarget, boton.current);
 				}}
-				className="inset-auto m-0 w-60 rounded-lg border border-borde bg-superficie p-1.5 text-tinta shadow-flotante"
+				className="inset-auto m-0 w-60 max-w-[calc(100vw-1rem)] rounded-lg border border-borde bg-superficie p-1.5 text-tinta shadow-flotante"
 			>
 				{normales.map(item)}
 				{peligrosas.length > 0 && normales.length > 0 && (

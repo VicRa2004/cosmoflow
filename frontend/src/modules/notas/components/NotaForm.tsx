@@ -183,7 +183,7 @@ export function NotaForm({
 									accionesEditorRef.current?.enfocarInicio();
 								}
 							}}
-							className="h-auto border-transparent bg-transparent px-0 py-1 text-3xl font-bold tracking-tight hover:border-transparent focus:border-transparent focus:ring-0"
+							className="h-auto border-transparent bg-transparent px-0 py-1 text-2xl font-bold tracking-tight hover:border-transparent focus:border-transparent focus:ring-0 sm:text-3xl"
 						/>
 					)}
 				</form.AppField>
@@ -227,7 +227,7 @@ export function NotaForm({
 					{() => (
 						<EditorMarkdown
 							label="Contenido"
-							className="-ml-12"
+							className="md:-ml-12"
 							accionesRef={accionesEditorRef}
 							ambito={proyectoId ? { proyectoId } : undefined}
 							wikilinks={

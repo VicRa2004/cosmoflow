@@ -229,15 +229,21 @@
 	.markdown img {
 		@apply max-h-96 max-w-full rounded-lg;
 	}
+	.markdown .markdown-tabla {
+		@apply max-w-full overflow-x-auto overscroll-x-contain;
+	}
 	.markdown table {
-		@apply w-full border-collapse text-left;
+		@apply w-max min-w-full border-collapse text-left;
+		overflow-wrap: normal;
 	}
 	/* #404: bordes con el token fuerte y encabezado destacado; con `borde` apenas se veían. */
 	.markdown :is(th, td) {
-		@apply border border-borde-fuerte px-2 py-1;
+		@apply border border-borde-fuerte px-3 py-1.5 align-top;
+		max-width: 22rem;
+		overflow-wrap: break-word;
 	}
 	.markdown th {
-		@apply bg-elevada font-medium;
+		@apply whitespace-nowrap bg-elevada font-medium;
 	}
 	.markdown hr {
 		@apply border-borde;
@@ -270,9 +276,19 @@
 	--crepe-shadow-1: var(--sombra-flotante);
 	--crepe-shadow-2: var(--sombra-flotante);
 }
-/* El hueco izquierdo es para el asa de bloque (+ y arrastrar). */
+/* En móvil sin sangría ni asa de bloque; desde md, hueco izquierdo para + y arrastrar. */
 .editor-markdown .milkdown .ProseMirror {
-	padding: 0.25rem 0 6rem 3rem;
+	padding: 0.25rem 0 6rem 0;
+}
+@media (min-width: 768px) {
+	.editor-markdown .milkdown .ProseMirror {
+		padding-left: 3rem;
+	}
+}
+@media (max-width: 767px) {
+	.editor-markdown .milkdown .milkdown-block-handle {
+		display: none;
+	}
 }
 .editor-markdown .milkdown .ProseMirror p {
 	color: var(--md-color);
@@ -311,9 +327,22 @@
 	outline: 1px solid var(--color-indigo-500);
 }
 
-/* Tablas del editor (#404): Crepe pinta el borde al 20 % del contorno y casi no se ve. */
+/* Tablas del editor (#404): Crepe pinta el borde al 20 % y aprieta columnas con table-layout: fixed. */
+.editor-markdown .milkdown .milkdown-table-block {
+	max-width: 100%;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+.editor-markdown .milkdown .milkdown-table-block table {
+	width: max-content;
+	min-width: 100%;
+	table-layout: auto;
+}
 .editor-markdown .milkdown .milkdown-table-block :is(th, td) {
 	border-color: var(--borde-fuerte);
+	min-width: 7rem;
+	max-width: 22rem;
+	overflow-wrap: break-word;
 }
 .editor-markdown .milkdown .milkdown-table-block th {
 	background: var(--elevada);
