@@ -92,6 +92,7 @@ Respuestas según lo que hace el código (resumen de `/privacidad`):
 |---|---|---|---|
 | Nombre, correo | Sí | Gestión de la cuenta, funciones de la app | No |
 | Fotos (avatar, imágenes en notas) | Sí | Funciones de la app | Sí |
+| Archivos y documentos (adjuntos de tareas y notas) | Sí | Funciones de la app | Sí |
 | Contenido del usuario (tareas, notas, comentarios) | Sí | Funciones de la app | No |
 | Registros de fallos | No: la app Android no envía informes (solo la web, a GlitchTip) | — | — |
 | ID de dispositivo para push (FCM) | Sí | Notificaciones | Sí |
