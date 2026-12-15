@@ -6,7 +6,7 @@ export function PrivacidadPage() {
 	return (
 		<PaginaLegal
 			titulo="Política de privacidad"
-			subtitulo="Qué datos guarda Cosmoflow (web, escritorio y Android) y qué puedes hacer con ellos. Última actualización: 29 de noviembre de 2026."
+			subtitulo="Qué datos guarda Cosmoflow (web, escritorio y Android) y qué puedes hacer con ellos. Última actualización: 15 de diciembre de 2026."
 		>
 			<Seccion titulo="Qué datos guardamos">
 				<ul>
@@ -17,8 +17,8 @@ export function PrivacidadPage() {
 					</li>
 					<li>
 						<strong>Tu contenido:</strong> tareas, notas, carpetas, tags,
-						comentarios, imágenes adjuntas y las organizaciones, equipos y
-						proyectos en los que participas.
+						comentarios, las imágenes y archivos que adjuntas (con su nombre) y
+						las organizaciones, equipos y proyectos en los que participas.
 					</li>
 					<li>
 						<strong>Datos técnicos:</strong> sesiones y tokens de acceso, el
