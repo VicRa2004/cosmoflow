@@ -60,6 +60,8 @@ model Usuario {
   asignacionesTarea        TareaResponsable[]
   clavesIdempotencia       ClaveIdempotencia[]
   recordatorios            Recordatorio[]
+  releases                 Release[]
+  artefactosRelease        ArtefactoRelease[]
 
   @@map("usuario")
 }
@@ -688,6 +690,7 @@ model Organizacion {
   adjuntos                 Adjunto[]
   preferenciasNotificacion PreferenciaNotificacionOrganizacion[]
   recordatorios            Recordatorio[]
+  releases                 Release[]
 
   @@map("organizacion")
 }
@@ -871,6 +874,7 @@ model Proyecto {
   notas        Nota[]
   carpetasNota CarpetaNota[]
   adjuntos     Adjunto[]
+  releases     Release[]
 
   /// Destino de las FK compuestas de `ProyectoEquipo` e `IntegranteProyecto`
   @@unique([organizacionId, id])
@@ -1124,4 +1128,62 @@ model RecordatorioDestinatario {
   @@id([recordatorioId, usuarioId])
   @@index([organizacionId, usuarioId])
   @@map("recordatorio_destinatario")
+}
+
+// ─────────────────────────────────────────────
+//  Releases y artefactos de despliegue
+// ─────────────────────────────────────────────
+
+enum EstadoRelease {
+  borrador
+  publicado
+  archivado
+
+  @@map("estado_release")
+}
+
+/// Versión publicada o en preparación de un proyecto, con sus binarios y recursos
+/// de despliegue alojados directamente en Cosmoflow.
+model Release {
+  id             Int           @id @default(autoincrement()) @map("rel_id")
+  organizacionId Int           @map("rel_fkorganizacion")
+  proyectoId     Int           @map("rel_fkproyecto")
+  creadoPorId    Int?          @map("rel_fkusuario")
+  version        String        @map("rel_version") @db.VarChar(64)
+  titulo         String        @default("") @map("rel_titulo") @db.VarChar(150)
+  notas          String        @default("") @map("rel_notas")
+  estado         EstadoRelease @default(borrador) @map("rel_estado")
+  publicadoEn    DateTime?     @map("rel_publicado_en")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime?     @updatedAt @map("updated_at")
+
+  organizacion Organizacion       @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  proyecto     Proyecto           @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
+  creadoPor    Usuario?           @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
+  artefactos   ArtefactoRelease[]
+
+  @@unique([proyectoId, version])
+  @@index([organizacionId, proyectoId, createdAt])
+  @@map("release")
+}
+
+/// Archivo binario o recurso asociado a un release (`.aab`, `.apk`, instaladores,
+/// capturas, gráficos, fichas). Los bytes viven en `Almacenamiento`.
+model ArtefactoRelease {
+  id          Int      @id @default(autoincrement()) @map("art_id")
+  releaseId   Int      @map("art_fkrelease")
+  subidoPorId Int?     @map("art_fkusuario")
+  nombre      String   @map("art_nombre") @db.VarChar(255)
+  clave       String   @unique @map("art_clave") @db.VarChar(255)
+  tipo        String   @map("art_tipo") @db.VarChar(128)
+  plataforma  String?  @map("art_plataforma") @db.VarChar(32)
+  bytes       Int      @map("art_bytes")
+  sha256      String   @map("art_sha256") @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  release   Release  @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  subidoPor Usuario? @relation(fields: [subidoPorId], references: [id], onDelete: SetNull)
+
+  @@index([releaseId])
+  @@map("artefacto_release")
 }

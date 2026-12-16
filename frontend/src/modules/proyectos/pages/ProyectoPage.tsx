@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, NotebookPen, Star } from "lucide-react";
+import { ChevronLeft, NotebookPen, Package, Star } from "lucide-react";
 import { Badge } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
@@ -120,6 +120,22 @@ export function ProyectoPage({
 						>
 							<NotebookPen className="h-4 w-4" />
 							Notas
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() =>
+								navigate({
+									to: "/organizaciones/$id/proyectos/$proyectoId/releases",
+									params: {
+										id: String(organizacionId),
+										proyectoId: String(proyectoId),
+									},
+								})
+							}
+						>
+							<Package className="h-4 w-4" />
+							Builds
 						</Button>
 						<MenuNuevo soloTareas contexto={contexto} />
 					</div>

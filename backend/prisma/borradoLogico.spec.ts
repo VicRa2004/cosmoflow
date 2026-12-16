@@ -57,6 +57,10 @@ const EXENTOS: Record<string, string> = {
 	Rol: "catálogo global de la plantilla",
 	Permiso: "catálogo global de la plantilla",
 	ClaveIdempotencia: "técnica: respuestas guardadas una semana que se purgan",
+	Release:
+		"usa estado 'archivado' para conservar versiones; borrar es definitivo para liberar espacio de artefactos y permitir recrear la versión",
+	ArtefactoRelease:
+		"binarios pesados en almacenamiento; borrar es definitivo para liberar espacio y cae en cascada con su Release",
 };
 
 const schema = await Bun.file(`${import.meta.dir}/schema.prisma`).text();
