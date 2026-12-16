@@ -1,5 +1,6 @@
 import {
 	Download,
+	Eye,
 	File,
 	FileArchive,
 	FileCode,
@@ -27,6 +28,8 @@ import {
 	useEliminarArchivoMutation,
 	useSubirArchivosMutation,
 } from "../hooks/useArchivos";
+import { formatearTamanoArchivo } from "../utils/vistaPreviaArchivo";
+import { VistaPreviaArchivoDialog } from "./VistaPreviaArchivoDialog";
 
 /** Los que admite el backend (`tipoArchivo.ts`): el selector solo ofrece estos. */
 const ACEPTADOS =
@@ -50,13 +53,6 @@ function Icono({ nombre }: { nombre: string }) {
 		ICONOS[nombre.split(".").pop()?.toLowerCase() ?? ""] ?? FileText;
 	return <Componente className="h-5 w-5 shrink-0 text-tinta-tenue" />;
 }
-
-const tamano = (bytes: number) =>
-	bytes < 1024
-		? `${bytes} B`
-		: bytes < 1024 * 1024
-			? `${(bytes / 1024).toFixed(0)} KB`
-			: `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 const fecha = (iso: string) =>
 	new Date(iso).toLocaleString(undefined, {
@@ -96,6 +92,9 @@ export function ArchivosAdjuntos({
 	const entrada = useRef<HTMLInputElement>(null);
 	const [encima, setEncima] = useState(false);
 	const [aEliminar, setAEliminar] = useState<ArchivoDto>();
+	const [indiceVistaPrevia, setIndiceVistaPrevia] = useState<number | null>(
+		null,
+	);
 
 	const soltar = (e: DragEvent) => {
 		e.preventDefault();
@@ -178,18 +177,34 @@ export function ArchivosAdjuntos({
 				)
 			) : (
 				<ul className="divide-y divide-borde rounded-lg border border-borde">
-					{archivos.map((archivo) => (
+					{archivos.map((archivo, indice) => (
 						<li key={archivo.id} className="flex items-center gap-3 px-3 py-2">
-							<Icono nombre={archivo.nombre} />
-							<div className="min-w-0 flex-1">
-								<p className="truncate text-sm font-medium text-tinta">
-									{archivo.nombre}
-								</p>
-								<p className="truncate text-xs text-tinta-tenue">
-									{tamano(archivo.bytes)} · {archivo.autor.nombre} ·{" "}
-									{fecha(archivo.createdAt)}
-								</p>
-							</div>
+							<button
+								type="button"
+								onClick={() => setIndiceVistaPrevia(indice)}
+								aria-label={`Abrir vista previa de ${archivo.nombre}`}
+								className="flex min-w-0 flex-1 items-center gap-3 rounded text-left transition-colors hover:text-indigo-500 focus-visible:outline-2"
+							>
+								<Icono nombre={archivo.nombre} />
+								<div className="min-w-0 flex-1">
+									<p className="truncate text-sm font-medium text-tinta">
+										{archivo.nombre}
+									</p>
+									<p className="truncate text-xs text-tinta-tenue">
+										{formatearTamanoArchivo(archivo.bytes)} ·{" "}
+										{archivo.autor.nombre} · {fecha(archivo.createdAt)}
+									</p>
+								</div>
+							</button>
+							<Button
+								variant="ghost"
+								size="sm"
+								aria-label={`Vista previa de ${archivo.nombre}`}
+								title="Vista previa"
+								onClick={() => setIndiceVistaPrevia(indice)}
+							>
+								<Eye className="h-4 w-4" />
+							</Button>
 							<Button
 								variant="ghost"
 								size="sm"
@@ -214,6 +229,14 @@ export function ArchivosAdjuntos({
 					))}
 				</ul>
 			)}
+
+			<VistaPreviaArchivoDialog
+				archivos={archivos}
+				indice={indiceVistaPrevia}
+				onCambiarIndice={setIndiceVistaPrevia}
+				onCerrar={() => setIndiceVistaPrevia(null)}
+				onDescargar={descargar}
+			/>
 
 			<ConfirmDialog
 				abierto={aEliminar !== undefined}
