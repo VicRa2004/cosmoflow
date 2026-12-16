@@ -1,4 +1,4 @@
-package com.cosmoflow.cosmoflow_mobile
+package mx.saasil.cosmoflow
 
 import io.flutter.embedding.android.FlutterActivity
 
