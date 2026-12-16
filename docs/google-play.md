@@ -16,7 +16,7 @@ Sobre los testers: un tester que sale y vuelve a entrar reinicia sus 14 días. C
 
 ## Lo que ya está en el repo
 
-- **`applicationId`:** `com.cosmoflow.cosmoflow_mobile`. Es el que está registrado en Firebase (`android/app/google-services.json`) y **no se puede cambiar** una vez publicada.
+- **`applicationId`:** `mx.saasil.cosmoflow`. Es el que está registrado en Firebase (`android/app/google-services.json`) y **no se puede cambiar** una vez publicada.
 - **`targetSdk` / `minSdk`:** los de Flutter 3.50 (36 / 24), ya en el nivel que pide Play.
 - **Permisos:** solo `INTERNET`, `POST_NOTIFICATIONS` y `RECEIVE_BOOT_COMPLETED` (recordatorios).
 - **API:** la build de release apunta a `https://cosmoflow.saasil.mx/api` (`lib/core/config/entorno.dart`).
