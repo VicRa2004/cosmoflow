@@ -72,6 +72,8 @@ Una sola versión SemVer para todo el monorepo, empezando en `0.0.1`. Vive en `p
 
 Para publicar: `pnpm version:bump X.Y.Z` (actualiza todos), commit, y `git tag vX.Y.Z && git push --tags`. El workflow `APK Android` (`.github/workflows/mobile.yml`) comprueba que tag y archivos coinciden, compila el APK y lo adjunta a un Release de GitHub. También se puede lanzar a mano desde Actions (deja el APK como artefacto). Además genera el `.aab` para Google Play: proceso y requisitos en [docs/google-play.md](docs/google-play.md).
 
+La política completa de versionado, ramas/tags y mantenimiento del historial de cambios está en [docs/actualizaciones.md](docs/actualizaciones.md) y [CHANGELOG.md](CHANGELOG.md).
+
 ## Idioma del código
 
 El código se escribe en **español** para que lo lea cualquiera del equipo; solo lo estándar o técnico queda en inglés.
