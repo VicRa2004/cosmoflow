@@ -125,6 +125,13 @@
 	th {
 		font-variant-numeric: tabular-nums;
 	}
+	dialog:modal {
+		overscroll-behavior: contain;
+	}
+	dialog::backdrop {
+		overflow: hidden;
+		overscroll-behavior: contain;
+	}
 }
 
 /* Preferencias de /configuracion (`core/preferencias.ts`): `data-*` en <html>. */
