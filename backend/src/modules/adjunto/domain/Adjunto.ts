@@ -20,6 +20,4 @@ export interface Adjunto {
 }
 
 export type AmbitoAdjunto =
-	| { organizacionId: number }
-	| { equipoId: number }
-	| { proyectoId: number };
+	{ organizacionId: number } | { equipoId: number } | { proyectoId: number };

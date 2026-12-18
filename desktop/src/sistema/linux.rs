@@ -9,9 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::*;
-use zbus::blocking::Connection;
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
-use zbus::zvariant::Value;
+use zbus::{Connection, Variant};
 
 use crate::api::Api;
 use crate::modelos::{Nota, Pagina, Tarea};
@@ -45,30 +44,37 @@ impl Escritorio {
 /// Reclama el nombre en el bus de sesión. Si otra instancia ya lo tiene, le entrega `enlace`
 /// y termina el proceso. Sin bus de sesión devuelve `None` y la app sigue sin estas funciones.
 pub fn iniciar(enlace: Option<&str>) -> Option<Servicio> {
-    let conexion = Connection::session().ok()?;
-    let (tx, rx) = async_channel::unbounded();
-    conexion
-        .object_server()
-        .at(RUTA, Escritorio(tx.clone()))
-        .ok()?;
-    match conexion.request_name_with_flags(ID, RequestNameFlags::DoNotQueue.into()) {
-        Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => {
-            Some(Servicio { conexion, tx, rx })
+    futures_executor::block_on(async {
+        let conexion = Connection::session().await.ok()?;
+        let (tx, rx) = async_channel::unbounded();
+        conexion
+            .object_server()
+            .at(RUTA, Escritorio(tx.clone()))
+            .await
+            .ok()?;
+        match conexion
+            .request_name_with_flags(ID, RequestNameFlags::DO_NOT_QUEUE)
+            .await
+        {
+            Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => {
+                Some(Servicio { conexion, tx, rx })
+            }
+            Err(zbus::Error::NameTaken) => {
+                conexion
+                    .call_method(
+                        Some(ID),
+                        RUTA,
+                        Some(INTERFAZ),
+                        "Abrir",
+                        &(enlace.unwrap_or("")),
+                    )
+                    .await
+                    .ok();
+                std::process::exit(0);
+            }
+            _ => None,
         }
-        Err(zbus::Error::NameTaken) => {
-            conexion
-                .call_method(
-                    Some(ID),
-                    RUTA,
-                    Some(INTERFAZ),
-                    "Abrir",
-                    &(enlace.unwrap_or("")),
-                )
-                .ok();
-            std::process::exit(0);
-        }
-        _ => None,
-    }
+    })
 }
 
 /// Atiende los enlaces que lleguen y publica el proveedor de búsqueda de GNOME.
@@ -79,9 +85,13 @@ pub fn conectar(servicio: Servicio, cx: &mut App) {
         enlaces: tx.clone(),
         titulos: Mutex::default(),
     };
-    conexion.object_server().at(RUTA_BUSQUEDA, buscador).ok();
-    let portal = conexion.inner().clone();
+    let portal = conexion.clone();
     cx.background_spawn(async move {
+        portal
+            .object_server()
+            .at(RUTA_BUSQUEDA, buscador)
+            .await
+            .ok();
         if let Err(e) = atajo_global(portal, tx).await {
             eprintln!("Atajo global no disponible: {e}");
         }
@@ -135,19 +145,24 @@ pub fn insignia(no_leidas: usize, cx: &App) {
     let Some(Bus(conexion)) = cx.try_global::<Bus>() else {
         return;
     };
-    let propiedades = HashMap::from([
-        ("count", Value::from(no_leidas as i64)),
-        ("count-visible", Value::from(no_leidas > 0)),
-    ]);
-    conexion
-        .emit_signal(
-            None::<&str>,
-            RUTA,
-            "com.canonical.Unity.LauncherEntry",
-            "Update",
-            &(format!("application://{ID}.desktop"), propiedades),
-        )
-        .ok();
+    let conexion = conexion.clone();
+    cx.background_spawn(async move {
+        let propiedades = HashMap::from([
+            ("count", Variant::from(no_leidas as i64)),
+            ("count-visible", Variant::from(no_leidas > 0)),
+        ]);
+        conexion
+            .emit_signal(
+                None::<&str>,
+                RUTA,
+                "com.canonical.Unity.LauncherEntry",
+                "Update",
+                &(format!("application://{ID}.desktop"), propiedades),
+            )
+            .await
+            .ok();
+    })
+    .detach();
 }
 
 /// Tareas y notas personales para la búsqueda de GNOME (`org.gnome.Shell.SearchProvider2`).
@@ -227,7 +242,7 @@ impl Buscador {
         self.buscar(terms).await
     }
 
-    fn get_result_metas(&self, ids: Vec<String>) -> Vec<HashMap<String, Value<'static>>> {
+    fn get_result_metas(&self, ids: Vec<String>) -> Vec<HashMap<String, Variant<'static>>> {
         let titulos = self.titulos.lock().unwrap_or_else(|e| e.into_inner());
         ids.into_iter()
             .filter_map(|id| {
@@ -237,10 +252,10 @@ impl Buscador {
                     _ => ("Tarea", "object-select-symbolic"),
                 };
                 Some(HashMap::from([
-                    ("id".to_string(), Value::from(id)),
-                    ("name".to_string(), Value::from(titulo)),
-                    ("description".to_string(), Value::from(tipo)),
-                    ("gicon".to_string(), Value::from(icono)),
+                    ("id".to_string(), Variant::from(id)),
+                    ("name".to_string(), Variant::from(titulo)),
+                    ("description".to_string(), Variant::from(tipo)),
+                    ("gicon".to_string(), Variant::from(icono)),
                 ]))
             })
             .collect()

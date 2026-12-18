@@ -22,11 +22,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import type { TipoBloqueMenu } from "./contextoMenuEditor";
 
 export type FormatoTextoMenu =
-	| "negrita"
-	| "cursiva"
-	| "tachado"
-	| "codigo"
-	| "limpiar";
+	"negrita" | "cursiva" | "tachado" | "codigo" | "limpiar";
 
 export type AccionTablaMenu =
 	| "filaArriba"

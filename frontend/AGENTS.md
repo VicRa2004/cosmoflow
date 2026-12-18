@@ -5,6 +5,7 @@
 ## Operación en el Monorepo
 
 - **Instalar dependencias:** Siempre desde la raíz con pnpm y versión exacta:
+
   ```bash
   pnpm add -E <paquete> --filter frontend
   pnpm add -E -D <paquete> --filter frontend
@@ -134,12 +135,14 @@ Viven en `frontend/.agents/skills/` (TanStack Query/Router/Form/Table, Tailwind 
 ## Reglas de Desarrollo en Frontend
 
 ### 1. Separación Estricta de Responsabilidades
+
 - **Vistas / Páginas (`pages/`):** Solo componen layout y componentes. Prohibido ejecutar peticiones `axios` o `fetch` directamente dentro de las páginas o componentes visuales.
 - **Server State (`hooks/`):** Toda interacción de lectura o mutación hacia el backend debe vivir en un custom hook de TanStack Query (`use<Feature>Query.ts`, `use<Feature>Mutation.ts`).
 - **Formularios (`components/`):** Utilizan TanStack Form con validación de Zod en componentes específicos (`<Feature>Form.tsx`).
 - **Estado Global (`core/auth/`):** Zustand se utiliza **únicamente** para el estado de autenticación/sesión y preferencias de interfaz transversales. **Prohibido replicar datos del servidor en Zustand**.
 
 ### 2. Diseño Preventivo y Límite de Tamaño de Archivos
+
 - Mantener los archivos bajo las **250-300 líneas de código**.
 - Si un componente crece, aplicar división preventiva:
   - Extraer componentes de presentación a archivos separados.
@@ -148,12 +151,14 @@ Viven en `frontend/.agents/skills/` (TanStack Query/Router/Form/Table, Tailwind 
   - Reutilizar primitivas de `core/components/ui/`.
 
 ### 3. Manejo Defensivo de Errores
+
 - **Validación con Zod:** Todo formulario y entrada de datos debe validarse con esquemas Zod antes de ser enviada al backend.
 - **Tipado Estricto:** Prohibido el uso de `any`. Usar `unknown`, interfaces explícitas y guards de tipo.
 - **Notificaciones al Usuario:** Usar `sonner` (`toast.error(...)`, `toast.success(...)`) para retroalimentación clara y no intrusiva.
 - **Interceptores de Axios:** El refresco del token de acceso vía refresh token vive de forma transparente en `core/api/client.ts` y es de una sola petición en vuelo (el backend rota el refresh token; reenviarlo en paralelo revoca la sesión). Si la renovación falla, se limpia la sesión y se redirige a `/login`.
 
 ### 4. Estilos y Componentes de UI
+
 - Usar Tailwind CSS v4 y la utilidad `cn(...)` para combinar clases condicionales.
 - No crear estilos CSS tradicionales en hojas externas salvo reglas globales indispensables en `index.css`.
 - Los componentes de `core/components/ui/` deben ser accesibles, recibir `className` opcional y propagar props nativas de HTML de forma segura.
@@ -165,13 +170,16 @@ Viven en `frontend/.agents/skills/` (TanStack Query/Router/Form/Table, Tailwind 
 - **Acciones de fila y borrados:** las acciones de una fila van en `AccionesFila` (de `Table.tsx`; aparecen con hover/foco, siempre en táctil). Todo botón que inicia un borrado usa `variant="dangerGhost"`; `danger` (rose sólido) solo confirma en `ConfirmDialog`.
 
 ### 5. Layout, navegación y permisos
+
 - **Shell:** `MainLayout` = `Sidebar` (`fixed`, no se desplaza con la página; colapsable a iconos en escritorio, se recuerda en `localStorage`; cajón `<dialog>` en móvil) + `Navbar` (migas grupo › sección, `SelectorTema` y `MenuUsuario` con perfil y cerrar sesión, un `popover` nativo).
 - **Menú:** un módulo nuevo añade su enlace en `core/components/layout/navegacion.ts` (grupo, ruta, icono Lucide y `permiso` `recurso:leer`). Los grupos sin enlaces visibles no se muestran.
 - **Ocultar lo que no se puede usar:** `const { puede } = usePermisos()` (`core/auth/usePermisos.ts`, lee `GET /api/permisos/mios`) y `{puede("tareas:crear") && <Button …/>}`. Mientras carga responde `false`; sin el módulo `autorizacion` (404) todo está permitido. Es solo interfaz: la seguridad la pone el backend (403).
 - **Cabecera de página:** `EncabezadoPagina` (título, descripción y acciones/filtros a la derecha) en lugar de `<h1>` suelto. Sin icono decorativo ni texto encima del título.
 
 ### 6. Formularios
+
 - `useAppForm` (`core/components/form/useAppForm.ts`) en lugar de `useForm`: trae los campos ya cableados (valor, `onBlur`, error de Zod tras tocar el campo, `aria-invalid`/`aria-describedby`, id único).
+
   ```tsx
   const form = useAppForm({ defaultValues, validators: { onSubmit: schema }, onSubmit });
   <form.AppForm>
@@ -185,6 +193,7 @@ Viven en `frontend/.agents/skills/` (TanStack Query/Router/Form/Table, Tailwind 
 - Un CRUD nuevo no se escribe a mano: `pnpm gen:module <nombre>` genera también su frontend (ver skill `crear-modulo` del backend).
 
 ### 7. Errores de render
+
 - Errores dentro de una ruta: `DefaultErrorComponent` (con el layout intacto y «Reintentar»). Rutas inexistentes: `DefaultNotFoundComponent`. Ambos en `core/router/RouteFallbacks.tsx`.
 - Fuera de las rutas (providers, el propio router): `core/components/ErrorBoundary.tsx`, sin hooks del router ni primitivas.
 

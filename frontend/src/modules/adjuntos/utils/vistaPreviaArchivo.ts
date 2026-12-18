@@ -2,13 +2,7 @@ import { unzipSync } from "fflate";
 import type { ArchivoDto } from "../api/adjuntosApi";
 
 export type TipoVistaPrevia =
-	| "imagen"
-	| "pdf"
-	| "markdown"
-	| "tabla"
-	| "texto"
-	| "zip"
-	| "no_soportado";
+	"imagen" | "pdf" | "markdown" | "tabla" | "texto" | "zip" | "no_soportado";
 
 export interface EntradaZip {
 	nombre: string;

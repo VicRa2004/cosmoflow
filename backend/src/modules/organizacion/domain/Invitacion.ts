@@ -2,10 +2,7 @@ import { Entity } from "@/core/shared/domain/Entity";
 import { EntityId } from "@/core/shared/domain/EntityId";
 
 export type EstadoInvitacion =
-	| "pendiente"
-	| "aceptada"
-	| "rechazada"
-	| "cancelada";
+	"pendiente" | "aceptada" | "rechazada" | "cancelada";
 
 interface DatosInvitacion {
 	organizacionId: number;

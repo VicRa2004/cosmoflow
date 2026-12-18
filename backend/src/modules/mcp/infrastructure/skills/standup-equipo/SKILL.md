@@ -1,4 +1,5 @@
 ---
+
 name: standup-equipo
 description: Prepara el standup de un equipo de Cosmoflow - qué terminó, en qué está y qué bloquea a cada miembro. Úsala cuando el usuario pida el standup, el estado o el avance de un equipo.
 ---

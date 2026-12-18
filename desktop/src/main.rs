@@ -100,12 +100,17 @@ fn main() {
                 app_id: Some("com.cosmoflow.desktop".into()),
                 ..TitleBar::window_options()
             };
-            let (ventana, _) = gpui_kit::open_window(opciones, cx, |window, cx| {
+            let tarea = gpui_kit::open_window(opciones, cx, |window, cx| {
                 cx.new(|cx| app::CosmoflowApp::new(window, cx))
+            });
+            cx.spawn(async move |cx| {
+                let (ventana, _) = tarea.await.expect("no se pudo abrir la ventana");
+                cx.update(|cx| {
+                    cx.set_global(sistema::VentanaPrincipal(ventana));
+                    cx.activate(true);
+                });
             })
-            .expect("no se pudo abrir la ventana");
-            cx.set_global(sistema::VentanaPrincipal(ventana));
-            cx.activate(true);
+            .detach();
         });
 }
 

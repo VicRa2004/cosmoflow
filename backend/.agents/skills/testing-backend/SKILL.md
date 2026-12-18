@@ -1,4 +1,5 @@
 ---
+
 name: testing-backend
 description: "Convenciones de tests del backend con bun:test: ubicación de los specs, tests unitarios de casos de uso con mocks y E2E de rutas HTTP contra Postgres real (DATABASE_URL_TEST, pnpm test:e2e). Úsala al escribir, ejecutar o depurar tests en backend/."
 ---
@@ -48,45 +49,49 @@ import { CrearUsuarioUseCase } from "./CrearUsuarioUseCase";
 import { UserAlreadyExistsError } from "../../domain/error/UserAlreadyExistsError";
 
 const mockUsuarioRepository = {
-  buscarPorEmail: mock(),
-  save: mock(),
+	buscarPorEmail: mock(),
+	save: mock(),
 };
 
 describe("CrearUsuarioUseCase", () => {
-  let useCase: CrearUsuarioUseCase;
+	let useCase: CrearUsuarioUseCase;
 
-  beforeEach(() => {
-    mockUsuarioRepository.buscarPorEmail.mockReset();
-    mockUsuarioRepository.save.mockReset();
-    useCase = new CrearUsuarioUseCase(mockUsuarioRepository as any);
-  });
+	beforeEach(() => {
+		mockUsuarioRepository.buscarPorEmail.mockReset();
+		mockUsuarioRepository.save.mockReset();
+		useCase = new CrearUsuarioUseCase(mockUsuarioRepository as any);
+	});
 
-  it("lanza UserAlreadyExistsError si el email ya existe", async () => {
-    mockUsuarioRepository.buscarPorEmail.mockResolvedValue({
-      id: "1",
-      email: "test@test.com",
-    });
+	it("lanza UserAlreadyExistsError si el email ya existe", async () => {
+		mockUsuarioRepository.buscarPorEmail.mockResolvedValue({
+			id: "1",
+			email: "test@test.com",
+		});
 
-    await expect(
-      useCase.ejecutar({ email: "test@test.com", password: "123", rolId: "USUARIO" }),
-    ).rejects.toThrow(UserAlreadyExistsError);
+		await expect(
+			useCase.ejecutar({
+				email: "test@test.com",
+				password: "123",
+				rolId: "USUARIO",
+			}),
+		).rejects.toThrow(UserAlreadyExistsError);
 
-    expect(mockUsuarioRepository.save).not.toHaveBeenCalled();
-  });
+		expect(mockUsuarioRepository.save).not.toHaveBeenCalled();
+	});
 
-  it("crea el usuario y devuelve el DTO", async () => {
-    mockUsuarioRepository.buscarPorEmail.mockResolvedValue(null);
-    mockUsuarioRepository.save.mockResolvedValue(undefined);
+	it("crea el usuario y devuelve el DTO", async () => {
+		mockUsuarioRepository.buscarPorEmail.mockResolvedValue(null);
+		mockUsuarioRepository.save.mockResolvedValue(undefined);
 
-    const result = await useCase.ejecutar({
-      email: "new@test.com",
-      password: "123",
-      rolId: "USUARIO",
-    });
+		const result = await useCase.ejecutar({
+			email: "new@test.com",
+			password: "123",
+			rolId: "USUARIO",
+		});
 
-    expect(result.email).toBe("new@test.com");
-    expect(mockUsuarioRepository.save).toHaveBeenCalledTimes(1);
-  });
+		expect(result.email).toBe("new@test.com");
+		expect(mockUsuarioRepository.save).toHaveBeenCalledTimes(1);
+	});
 });
 ```
 
@@ -101,6 +106,7 @@ describe("CrearUsuarioUseCase", () => {
 
 1. Define en `backend/.env` una BD **distinta** de la de desarrollo (se borra entera en cada ejecución;
    el script se niega si coincide con `DATABASE_URL`). Prisma la crea si no existe:
+
    ```bash
    DATABASE_URL_TEST="postgresql://cosmoflow:cambia_esta_password@localhost:5433/cosmoflow_db_test?schema=public"
    ```
@@ -127,19 +133,21 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { api, crearUsuario, login, vaciarUsuarios } from "@/test/e2e";
 
 describe("Usuarios (e2e)", () => {
-  let token: string;
+	let token: string;
 
-  beforeAll(async () => {
-    await vaciarUsuarios();
-    await crearUsuario("admin@e2e.dev", "ADMIN");
-    token = await login("admin@e2e.dev");
-  });
+	beforeAll(async () => {
+		await vaciarUsuarios();
+		await crearUsuario("admin@e2e.dev", "ADMIN");
+		token = await login("admin@e2e.dev");
+	});
 
-  it("sin permiso → 403", async () => {
-    await crearUsuario("nobody@e2e.dev");
-    const res = await api("/api/usuarios", { token: await login("nobody@e2e.dev") });
-    expect(res.status).toBe(403);
-  });
+	it("sin permiso → 403", async () => {
+		await crearUsuario("nobody@e2e.dev");
+		const res = await api("/api/usuarios", {
+			token: await login("nobody@e2e.dev"),
+		});
+		expect(res.status).toBe(403);
+	});
 });
 ```
 

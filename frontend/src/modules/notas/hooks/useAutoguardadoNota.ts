@@ -9,11 +9,7 @@ import { type NotaFormValues, notaFormSchema } from "../schemas/notaSchemas";
 const ESPERA_AUTOGUARDADO_MS = 1000;
 
 export type EstadoGuardado =
-	| "guardado"
-	| "pendiente"
-	| "guardando"
-	| "error"
-	| "invalido";
+	"guardado" | "pendiente" | "guardando" | "error" | "invalido";
 
 interface UseAutoguardadoNotaParams {
 	inicial?: NotaDto;
