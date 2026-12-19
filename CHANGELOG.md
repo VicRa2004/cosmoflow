@@ -24,6 +24,9 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 ### Seguridad
 - Parches de vulnerabilidades de producción en dependencias del monorepo.
 
+### Corregido
+- Tiempo real: al recargar la página, la conexión nueva podía dejar de recibir avisos a los pocos segundos.
+
 ## [0.18.0] - 2026-12-07
 
 ### Añadido
