@@ -1,6 +1,8 @@
 import { apiClient } from "@/core/api/client";
-import type { paths } from "@/core/api/schema.gen";
+import type { PerfilPropioDto, paths } from "@/core/api/schema.gen";
 import type { Usuario } from "@/core/auth/types";
+
+export type { PerfilPropioDto };
 
 export interface ObtenerUsuariosParams {
 	pagina?: number;
@@ -38,6 +40,20 @@ export const usuariosApi = {
 
 	async eliminarAvatar(): Promise<Usuario> {
 		const response = await apiClient.delete<Usuario>("/avatares");
+		return response.data;
+	},
+
+	async obtenerPerfil(): Promise<PerfilPropioDto> {
+		const response = await apiClient.get<PerfilPropioDto>("/perfil");
+		return response.data;
+	},
+
+	async actualizarPerfil(
+		fechaNacimiento: string | null,
+	): Promise<PerfilPropioDto> {
+		const response = await apiClient.put<PerfilPropioDto>("/perfil", {
+			fechaNacimiento,
+		});
 		return response.data;
 	},
 };

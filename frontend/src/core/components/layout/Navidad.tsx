@@ -91,8 +91,19 @@ function Luces() {
 	);
 }
 
+/** Indica si hoy corresponde saludo de fiestas y aún no se mostró en este navegador. */
+export function saludoFiestasPendiente(fecha: Date): boolean {
+	const hoy = fiestaDeHoy(fecha);
+	if (!hoy) return false;
+	try {
+		return !localStorage.getItem(`saludo-fiestas-${hoy.clave}`);
+	} catch {
+		return true;
+	}
+}
+
 /** «¡Felices fiestas!» la primera vez que entra en Navidad o Año Nuevo. */
-function SaludoFiestas() {
+function SaludoFiestas({ onCerrado }: { onCerrado?: () => void }) {
 	const ref = useRef<HTMLDialogElement>(null);
 	const [fiesta] = useState(() => {
 		const hoy = fiestaDeHoy(new Date());
@@ -121,6 +132,7 @@ function SaludoFiestas() {
 		<dialog
 			ref={ref}
 			aria-labelledby="saludo-fiestas"
+			onClose={onCerrado}
 			onClick={(e) => e.target === ref.current && cerrar()}
 			className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-borde bg-superficie px-8 py-10 text-center text-tinta shadow-flotante backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm motion-reduce:animate-none"
 			style={{
@@ -160,13 +172,17 @@ function SaludoFiestas() {
 }
 
 /** Nieve, luces y saludo; solo en temporada y si la preferencia está activa. */
-export function DecoracionNavidena() {
+export function DecoracionNavidena({
+	onSaludoCerrado,
+}: {
+	onSaludoCerrado?: () => void;
+}) {
 	if (!useDecoracionNavidena()) return null;
 	return (
 		<>
 			<Luces />
 			<Nieve />
-			<SaludoFiestas />
+			<SaludoFiestas onCerrado={onSaludoCerrado} />
 		</>
 	);
 }

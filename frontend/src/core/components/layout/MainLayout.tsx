@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { cn } from "@/core/utils/cn";
 import { useAplicarPreferencias } from "@/modules/configuracion/hooks/usePreferencias";
 import { useTareasEnVivo } from "@/modules/tareas/hooks/useTareasEnVivo";
+import { SaludoCumpleanos } from "./Cumpleanos";
 import { DecoracionNavidena } from "./Navidad";
 import { Navbar } from "./Navbar";
 import { PaletaComandos } from "./PaletaComandos";
@@ -20,6 +21,7 @@ function leerColapsado() {
 export function MainLayout({ children }: { children: ReactNode }) {
 	const [colapsado, setColapsado] = useState(leerColapsado);
 	const [paleta, setPaleta] = useState(false);
+	const [fiestasCerrado, setFiestasCerrado] = useState(false);
 	const cajon = useRef<HTMLDialogElement>(null);
 	useAplicarPreferencias();
 	useTareasEnVivo();
@@ -75,7 +77,8 @@ export function MainLayout({ children }: { children: ReactNode }) {
 				</main>
 			</div>
 			<PaletaComandos abierta={paleta} setAbierta={setPaleta} />
-			<DecoracionNavidena />
+			<DecoracionNavidena onSaludoCerrado={() => setFiestasCerrado(true)} />
+			<SaludoCumpleanos fiestasCerrado={fiestasCerrado} />
 		</div>
 	);
 }

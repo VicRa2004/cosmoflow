@@ -12,6 +12,7 @@ import { Camera, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/core/components/ui/Button";
 import { useAvatarMutation } from "../hooks/useAvatarMutation";
+import { FechaNacimientoFila } from "./FechaNacimientoFila";
 
 export function PerfilUsuarioCard() {
 	const usuario = useAuthStore((state) => state.usuario);
@@ -116,6 +117,7 @@ export function PerfilUsuarioCard() {
 							)}
 						</dd>
 					</div>
+					<FechaNacimientoFila />
 				</dl>
 			</CardContent>
 		</Card>
