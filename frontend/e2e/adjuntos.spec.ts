@@ -23,7 +23,7 @@ async function probarFlujoAdjunto(
 	});
 
 	await expect(
-		seccion.getByRole("heading", { name: "Archivos adjuntos (1)" }),
+		seccion.getByRole("heading", { name: /Archivos adjuntos\s*\(1\)/ }),
 	).toBeVisible();
 	await expect(seccion.getByText(nombreArchivo, { exact: true })).toBeVisible();
 	await expect(
@@ -48,7 +48,7 @@ async function probarFlujoAdjunto(
 	// Persistencia tras recargar.
 	await page.reload();
 	await expect(
-		seccion.getByRole("heading", { name: "Archivos adjuntos (1)" }),
+		seccion.getByRole("heading", { name: /Archivos adjuntos\s*\(1\)/ }),
 	).toBeVisible();
 	await expect(seccion.getByText(nombreArchivo, { exact: true })).toBeVisible();
 

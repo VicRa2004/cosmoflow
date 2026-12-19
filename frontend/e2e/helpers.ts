@@ -1,13 +1,59 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 const TOKEN_HEX = /^[a-f0-9]{64}$/i;
+
+type EstadoSesionGuardado = Awaited<
+	ReturnType<ReturnType<Page["context"]>["storageState"]>
+>;
+
+function rutaCacheSesion(email: string): string | null {
+	const rutaLog = process.env.PLAYWRIGHT_CORREOS_LOG;
+	if (!rutaLog) return null;
+	const slug = email.toLowerCase().replace(/[^a-z0-9]/g, "_");
+	return join(dirname(rutaLog), `sesion-${slug}.json`);
+}
+
+async function restaurarSesionDesdeCache(
+	page: Page,
+	rutaCache: string,
+): Promise<boolean> {
+	if (!existsSync(rutaCache)) return false;
+	try {
+		const estado = JSON.parse(
+			readFileSync(rutaCache, "utf8"),
+		) as EstadoSesionGuardado;
+		if (estado.cookies.length > 0) {
+			await page.context().addCookies(estado.cookies);
+		}
+		const items = estado.origins[0]?.localStorage ?? [];
+		if (items.length === 0) return false;
+
+		await page.goto("/login");
+		await page.evaluate((entradas) => {
+			for (const { name, value } of entradas) {
+				window.localStorage.setItem(name, value);
+			}
+		}, items);
+		await page.goto("/dashboard");
+		await expect(page).toHaveURL(/\/dashboard/);
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 export async function iniciarSesion(
 	page: Page,
 	email: string,
 	password = "SecurePass123!",
 ): Promise<void> {
+	const rutaCache = rutaCacheSesion(email);
+	if (rutaCache && (await restaurarSesionDesdeCache(page, rutaCache))) {
+		return;
+	}
+
 	await page.goto("/login");
 	await page.getByLabel("Correo electrónico").fill(email);
 	await page.getByLabel("Contraseña").fill(password);
@@ -15,6 +61,11 @@ export async function iniciarSesion(
 
 	await expect(page).not.toHaveURL(/\/login$/);
 	await expect(page).toHaveURL(/\/dashboard/);
+
+	if (rutaCache) {
+		const estado = await page.context().storageState();
+		writeFileSync(rutaCache, JSON.stringify(estado), "utf8");
+	}
 }
 
 export async function crearTareaPersonal(
