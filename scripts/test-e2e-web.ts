@@ -1,5 +1,14 @@
-import { existsSync, readFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 
 const RAIZ = path.resolve(import.meta.dirname, "..");
@@ -79,7 +88,63 @@ function ejecutarSync(
 		env,
 		stdio: ["inherit", "inherit", "inherit"],
 	});
-	if (exitCode !== 0) process.exit(exitCode);
+	if (exitCode !== 0) {
+		process.exitCode = exitCode;
+		throw new Error(
+			`El comando "${cmd.join(" ")}" falló con código ${exitCode}`,
+		);
+	}
+}
+
+/** Reenvía stdout del backend a consola y registra los tokens de invitación con su destinatario. */
+async function capturarSalidaBackend(
+	stream: ReadableStream<Uint8Array>,
+	rutaLog: string,
+): Promise<void> {
+	const reader = stream.getReader();
+	const decoder = new TextDecoder("utf-8");
+	let lineaPendiente = "";
+	let destinatarioActual = "";
+
+	const procesarLinea = (linea: string) => {
+		const mPara = linea.match(/\[Mailer\]\s+Para:\s*([^\s]+)/i);
+		if (mPara?.[1]) {
+			destinatarioActual = mPara[1].trim().toLowerCase();
+		}
+		for (const m of linea.matchAll(/\/invitacion\?token=([a-f0-9]{64})/gi)) {
+			const token = m[1]?.toLowerCase();
+			if (token) {
+				appendFileSync(
+					rutaLog,
+					`${JSON.stringify({ email: destinatarioActual, token })}\n`,
+					"utf8",
+				);
+				destinatarioActual = "";
+			}
+		}
+	};
+
+	const procesarFragmento = (texto: string) => {
+		const lineas = (lineaPendiente + texto).split(/\r?\n/);
+		lineaPendiente = lineas.pop() ?? "";
+		for (const linea of lineas) {
+			procesarLinea(linea);
+		}
+	};
+
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			process.stdout.write(value);
+			procesarFragmento(decoder.decode(value, { stream: true }));
+		}
+		const resto = decoder.decode();
+		if (resto) procesarFragmento(resto);
+		if (lineaPendiente) procesarLinea(lineaPendiente);
+	} finally {
+		reader.releaseLock();
+	}
 }
 
 async function main() {
@@ -93,54 +158,80 @@ async function main() {
 		process.exit(1);
 	}
 
-	const envBackend: Record<string, string | undefined> = {
-		...process.env,
-		DATABASE_URL: dbUrl,
-		NODE_ENV: "test",
-	};
+	const dirTmp = mkdtempSync(path.join(os.tmpdir(), "cosmoflow-e2e-"));
+	const dirUploadsTmp = path.join(dirTmp, "uploads");
+	mkdirSync(dirUploadsTmp, { recursive: true });
+	const archivoCorreosLog = path.join(dirTmp, "correos.log");
+	writeFileSync(archivoCorreosLog, "", "utf8");
 
-	const prismaBin = path.join(
-		BACKEND_DIR,
-		"node_modules/prisma/build/index.js",
-	);
-	ejecutarSync(
-		["bun", prismaBin, "migrate", "deploy"],
-		BACKEND_DIR,
-		envBackend,
-	);
-	ejecutarSync(["bun", "prisma/seed-demo.ts"], BACKEND_DIR, envBackend);
-
-	const puertoBackend = await puertoLibre();
-	const puertoFrontend = await puertoLibre();
-	const urlBackend = `http://localhost:${puertoBackend}`;
-	const urlFrontend = `http://localhost:${puertoFrontend}`;
-
-	const backend = Bun.spawn(["bun", "src/index.ts"], {
-		cwd: BACKEND_DIR,
-		env: {
-			...envBackend,
-			PORT: String(puertoBackend),
-			CORS_ORIGIN: urlFrontend,
-			APP_URL: urlFrontend,
-		},
-		stdout: "inherit",
-		stderr: "inherit",
-	});
-
-	const frontend = Bun.spawn(
-		["pnpm", "exec", "vite", "--port", String(puertoFrontend), "--strictPort"],
-		{
-			cwd: FRONTEND_DIR,
-			env: {
-				...process.env,
-				VITE_API_URL: urlBackend,
-			},
-			stdout: "inherit",
-			stderr: "inherit",
-		},
-	);
+	let backend: ReturnType<typeof Bun.spawn> | undefined;
+	let frontend: ReturnType<typeof Bun.spawn> | undefined;
+	let lecturaStdout: Promise<void> | undefined;
 
 	try {
+		const envBackend: Record<string, string | undefined> = {
+			...process.env,
+			DATABASE_URL: dbUrl,
+			NODE_ENV: "test",
+			SMTP_HOST: "",
+			RESEND_API_KEY: "",
+			S3_BUCKET: "",
+			STORAGE_DIR: dirUploadsTmp,
+		};
+
+		const prismaBin = path.join(
+			BACKEND_DIR,
+			"node_modules/prisma/build/index.js",
+		);
+		ejecutarSync(
+			["bun", prismaBin, "migrate", "deploy"],
+			BACKEND_DIR,
+			envBackend,
+		);
+		ejecutarSync(["bun", "prisma/seed-demo.ts"], BACKEND_DIR, envBackend);
+
+		const puertoBackend = await puertoLibre();
+		const puertoFrontend = await puertoLibre();
+		const urlBackend = `http://localhost:${puertoBackend}`;
+		const urlFrontend = `http://localhost:${puertoFrontend}`;
+
+		const procBackend = Bun.spawn(["bun", "src/index.ts"], {
+			cwd: BACKEND_DIR,
+			env: {
+				...envBackend,
+				PORT: String(puertoBackend),
+				CORS_ORIGIN: urlFrontend,
+				APP_URL: urlFrontend,
+			},
+			stdout: "pipe",
+			stderr: "inherit",
+		});
+		backend = procBackend;
+		lecturaStdout = capturarSalidaBackend(
+			procBackend.stdout,
+			archivoCorreosLog,
+		);
+
+		frontend = Bun.spawn(
+			[
+				"pnpm",
+				"exec",
+				"vite",
+				"--port",
+				String(puertoFrontend),
+				"--strictPort",
+			],
+			{
+				cwd: FRONTEND_DIR,
+				env: {
+					...process.env,
+					VITE_API_URL: urlBackend,
+				},
+				stdout: "inherit",
+				stderr: "inherit",
+			},
+		);
+
 		await Promise.all([
 			esperarHttp(`${urlBackend}/health`, "backend"),
 			esperarHttp(`${urlFrontend}/login`, "frontend"),
@@ -151,16 +242,34 @@ async function main() {
 			env: {
 				...process.env,
 				PLAYWRIGHT_BASE_URL: urlFrontend,
+				PLAYWRIGHT_CORREOS_LOG: archivoCorreosLog,
 			},
 			stdio: ["inherit", "inherit", "inherit"],
 		});
 
 		const codigo = await playwright.exited;
 		process.exitCode = codigo;
+	} catch (err) {
+		console.error(err instanceof Error ? err.message : err);
+		if (!process.exitCode) process.exitCode = 1;
 	} finally {
-		frontend.kill();
-		backend.kill();
-		await Promise.allSettled([frontend.exited, backend.exited]);
+		frontend?.kill();
+		backend?.kill();
+		await Promise.allSettled([
+			frontend?.exited,
+			backend?.exited,
+			lecturaStdout,
+		]);
+		try {
+			rmSync(dirTmp, {
+				recursive: true,
+				force: true,
+				maxRetries: 5,
+				retryDelay: 100,
+			});
+		} catch (err) {
+			console.warn(`No se pudo eliminar ${dirTmp}:`, err);
+		}
 	}
 }
 
