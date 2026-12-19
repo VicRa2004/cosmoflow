@@ -1,0 +1,147 @@
+// @vitest-environment happy-dom
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { crearQueryClientTest, crearWrapperQuery } from "@/test/renderConQuery";
+import type { NotaDto } from "../api/notasApi";
+import { notasKeys } from "../hooks/useNotasQuery";
+
+const { mocksNotasApi } = vi.hoisted(() => ({
+	mocksNotasApi: {
+		obtenerUno: vi.fn(),
+		actualizar: vi.fn(),
+		crear: vi.fn(),
+		enlacesEntrantes: vi.fn(),
+	},
+}));
+
+vi.mock("../api/notasApi", () => ({ notasApi: mocksNotasApi }));
+vi.mock("../hooks/useCarpetas", () => ({
+	useCarpetasQuery: () => ({ data: [] }),
+}));
+vi.mock("@tanstack/react-router", () => ({
+	useRouter: () => ({ history: { back: vi.fn() } }),
+	useNavigate: () => vi.fn(),
+	useCanGoBack: () => false,
+	useBlocker: () => ({ status: "idle", reset: vi.fn(), proceed: vi.fn() }),
+}));
+vi.mock("@/modules/tags/components/SelectorTags", () => ({
+	SelectorTags: () => null,
+}));
+vi.mock("@/modules/adjuntos/components/ArchivosAdjuntos", () => ({
+	ArchivosAdjuntos: () => null,
+}));
+vi.mock("../components/BarraSuperiorNota", () => ({
+	BarraSuperiorNota: () => null,
+}));
+vi.mock("@/modules/adjuntos/components/EditorMarkdown", async () => {
+	const { useFieldContext } = await import("@/core/components/form/contextos");
+	return {
+		EditorMarkdown: ({ label }: { label: string }) => {
+			const campo = useFieldContext<string>();
+			return (
+				<textarea
+					aria-label={label}
+					value={campo.state.value}
+					onChange={(e) => campo.handleChange(e.target.value)}
+				/>
+			);
+		},
+	};
+});
+
+import { NotaEditorPage } from "./NotaEditorPage";
+
+const notaBase: NotaDto = {
+	id: 1,
+	titulo: "Título inicial",
+	contenido: "Contenido inicial",
+	color: null,
+	isFijada: false,
+	tagIds: [],
+	carpetaId: null,
+	organizacionId: null,
+	proyectoId: null,
+	createdAt: "2026-12-01T10:00:00.000Z",
+	updatedAt: "2026-12-01T10:00:00.000Z",
+};
+
+describe("NotaEditorPage ante invalidaciones SSE", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocksNotasApi.enlacesEntrantes.mockResolvedValue([]);
+	});
+
+	it("no pisa cambios sin guardar ni mueve el cursor cuando se invalida notasKeys.all", async () => {
+		mocksNotasApi.obtenerUno.mockResolvedValueOnce(notaBase);
+		const queryClient = crearQueryClientTest();
+
+		render(<NotaEditorPage id={1} />, {
+			wrapper: crearWrapperQuery(queryClient),
+		});
+
+		const inputTitulo = (await screen.findByLabelText(
+			"Título",
+		)) as HTMLInputElement;
+		const editor = screen.getByLabelText("Contenido") as HTMLTextAreaElement;
+
+		expect(inputTitulo.value).toBe("Título inicial");
+		expect(editor.value).toBe("Contenido inicial");
+
+		fireEvent.change(inputTitulo, { target: { value: "Mi borrador local" } });
+		fireEvent.change(editor, { target: { value: "Texto sin guardar aquí" } });
+		editor.focus();
+		editor.setSelectionRange(6, 6);
+
+		// Otro cliente actualiza la nota y dispara un SSE que invalida `notasKeys.all`.
+		mocksNotasApi.obtenerUno.mockResolvedValueOnce({
+			...notaBase,
+			titulo: "Título remoto nuevo",
+			contenido: "Contenido remoto que no debe pisar",
+			updatedAt: "2026-12-01T10:05:00.000Z",
+		});
+
+		await act(async () => {
+			await queryClient.invalidateQueries({ queryKey: notasKeys.all });
+		});
+
+		await waitFor(() => {
+			expect(mocksNotasApi.obtenerUno).toHaveBeenCalledTimes(2);
+		});
+
+		expect(inputTitulo.value).toBe("Mi borrador local");
+		expect(editor.value).toBe("Texto sin guardar aquí");
+		expect(editor.selectionStart).toBe(6);
+		expect(editor.selectionEnd).toBe(6);
+	});
+
+	it("no rompe el editor si el refetch en segundo plano falla", async () => {
+		mocksNotasApi.obtenerUno.mockResolvedValueOnce(notaBase);
+		const queryClient = crearQueryClientTest();
+
+		render(<NotaEditorPage id={1} />, {
+			wrapper: crearWrapperQuery(queryClient),
+		});
+
+		const editor = (await screen.findByLabelText(
+			"Contenido",
+		)) as HTMLTextAreaElement;
+		fireEvent.change(editor, { target: { value: "Cambio local seguro" } });
+
+		mocksNotasApi.obtenerUno.mockRejectedValueOnce(new Error("Fallo de red"));
+		await act(async () => {
+			await queryClient.invalidateQueries({ queryKey: notasKeys.all });
+		});
+
+		await waitFor(() => {
+			expect(mocksNotasApi.obtenerUno).toHaveBeenCalledTimes(2);
+		});
+
+		expect(editor.value).toBe("Cambio local seguro");
+	});
+});
