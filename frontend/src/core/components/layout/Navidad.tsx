@@ -78,7 +78,7 @@ function Luces() {
 							rx="3.2"
 							ry="4.5"
 							fill={color}
-							className="motion-reduce:animate-none"
+							className="motion-reduce:animate-none!"
 							style={{
 								filter: `drop-shadow(0 0 3px ${color})`,
 								animation: `luz-brillar 1.6s ease-in-out ${(i % 3) * 0.5}s infinite`,
@@ -134,7 +134,7 @@ function SaludoFiestas({ onCerrado }: { onCerrado?: () => void }) {
 			aria-labelledby="saludo-fiestas"
 			onClose={onCerrado}
 			onClick={(e) => e.target === ref.current && cerrar()}
-			className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-borde bg-superficie px-8 py-10 text-center text-tinta shadow-flotante backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm motion-reduce:animate-none"
+			className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-borde bg-superficie px-8 py-10 text-center text-tinta shadow-flotante backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm motion-reduce:animate-none!"
 			style={{
 				animation: "saludo-tarjeta 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2)",
 			}}
@@ -144,7 +144,7 @@ function SaludoFiestas({ onCerrado }: { onCerrado?: () => void }) {
 					<span
 						key={emoji}
 						aria-hidden
-						className="inline-block motion-reduce:animate-none"
+						className="inline-block motion-reduce:animate-none!"
 						style={{
 							animation: `saludo-flotar 2.4s ease-in-out ${i * 0.3}s infinite`,
 						}}
