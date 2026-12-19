@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import {
 	act,
+	cleanup,
 	fireEvent,
 	render,
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crearQueryClientTest, crearWrapperQuery } from "@/test/renderConQuery";
 import type { NotaDto } from "../api/notasApi";
 import { notasKeys } from "../hooks/useNotasQuery";
@@ -55,6 +56,7 @@ vi.mock("@/modules/adjuntos/components/EditorMarkdown", async () => {
 	};
 });
 
+import { invalidarRecurso } from "@/core/hooks/useEventosEnVivo";
 import { NotaEditorPage } from "./NotaEditorPage";
 
 const notaBase: NotaDto = {
@@ -75,6 +77,10 @@ describe("NotaEditorPage ante invalidaciones SSE", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocksNotasApi.enlacesEntrantes.mockResolvedValue([]);
+	});
+
+	afterEach(() => {
+		cleanup();
 	});
 
 	it("no pisa cambios sin guardar ni mueve el cursor cuando se invalida notasKeys.all", async () => {
@@ -143,5 +149,41 @@ describe("NotaEditorPage ante invalidaciones SSE", () => {
 		});
 
 		expect(editor.value).toBe("Cambio local seguro");
+	});
+
+	it("sin tocar el formulario, un aviso SSE de notas no refresca ni dispara autoguardado (eco)", async () => {
+		let bd = { ...notaBase };
+		mocksNotasApi.obtenerUno.mockImplementation(async () => ({ ...bd }));
+		const puts: string[] = [];
+		mocksNotasApi.actualizar.mockImplementation(
+			async (_id: number, d: Partial<NotaDto>) => {
+				puts.push(String(d.contenido));
+				bd = { ...bd, ...d };
+				return bd;
+			},
+		);
+		const queryClient = crearQueryClientTest();
+		render(<NotaEditorPage id={1} />, {
+			wrapper: crearWrapperQuery(queryClient),
+		});
+		await screen.findByLabelText("Contenido");
+
+		// A guarda X1; B recibe el aviso SSE de notas.
+		bd = { ...bd, contenido: "A: X1" };
+		await act(async () => {
+			invalidarRecurso(queryClient, "notas");
+		});
+		// A sigue escribiendo y guarda X2 antes de que dispare el autoguardado (1 s).
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 500));
+		});
+		bd = { ...bd, contenido: "A: X1 + X2 (lo último)" };
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 1000));
+		});
+
+		expect(mocksNotasApi.obtenerUno).toHaveBeenCalledTimes(1);
+		expect(puts).toEqual([]);
+		expect(bd.contenido).toBe("A: X1 + X2 (lo último)");
 	});
 });

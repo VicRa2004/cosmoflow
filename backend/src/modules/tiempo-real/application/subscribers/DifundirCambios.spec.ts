@@ -92,14 +92,6 @@ describe("DifundirCambios (notificaciones, notas y recordatorios)", () => {
 		});
 		expect(enviar).toHaveBeenLastCalledWith([1, 2], { recurso: "notas" });
 
-		await emitir("nota.actualizada", {
-			notaId: 3,
-			usuarioId: 9,
-			organizacionId: 20,
-			organizacionAnteriorId: 10,
-		});
-		expect(enviar).toHaveBeenLastCalledWith([3, 4, 1, 2], { recurso: "notas" });
-
 		await emitir("nota.movidas", {
 			organizacionAnteriorId: 10,
 			usuarioIds: [8],

@@ -55,7 +55,11 @@ export function invalidarRecurso(
 			queryClient.invalidateQueries({ queryKey: notificacionesKeys.bandeja });
 			break;
 		case "notas":
-			queryClient.invalidateQueries({ queryKey: notasKeys.all });
+			// No refrescar el detalle abierto en el editor: evitaría el eco del autoguardado.
+			queryClient.invalidateQueries({
+				queryKey: notasKeys.all,
+				predicate: (query) => query.queryKey[1] !== "detalle",
+			});
 			break;
 		case "recordatorios":
 			queryClient.invalidateQueries({ queryKey: recordatoriosKeys.all });

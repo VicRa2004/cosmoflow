@@ -12,7 +12,7 @@ export function NotaLecturaPage({ id }: { id: number }) {
 	const router = useRouter();
 	const navigate = useNavigate();
 	const puedeVolver = useCanGoBack();
-	const { data: nota, error } = useNotaQuery(id);
+	const { data: nota, error } = useNotaQuery(id, "lectura");
 	const { data: enlaces = [] } = useEnlacesEntrantesQuery(id);
 	// Vuelve a donde se abrió; si se entró por URL, a la carpeta de la nota.
 	const volver = () =>

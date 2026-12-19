@@ -17,7 +17,6 @@ const EVENTOS_NOTA = [
 interface PayloadNota {
 	usuarioId: number;
 	organizacionId: number | null;
-	organizacionAnteriorId?: number | null;
 }
 
 interface PayloadNotasMovidas {
@@ -27,7 +26,8 @@ interface PayloadNotasMovidas {
 
 /**
  * Avisa a quien puede ver la nota (o carpeta): personal → dueño; compartida →
- * miembros de su organización. Al mover entre sitios, avisa a antes y después.
+ * miembros de su organización. Cuando un proyecto se elimina (`nota.movidas`),
+ * avisa tanto a los miembros de la organización anterior como a los dueños.
  */
 export class DifundirCambiosNotas {
 	constructor(
@@ -39,17 +39,11 @@ export class DifundirCambiosNotas {
 	suscribir(): void {
 		for (const nombre of EVENTOS_NOTA) {
 			this.eventBus.subscribe(nombre, async (event) => {
-				const { usuarioId, organizacionId, organizacionAnteriorId } =
-					event.data as PayloadNota;
-				const destino = await this.destinatariosDe(organizacionId, usuarioId);
-				if (organizacionAnteriorId !== undefined) {
-					const anteriores = await this.destinatariosDe(
-						organizacionAnteriorId,
-						usuarioId,
-					);
-					this.canal.enviar([...destino, ...anteriores], { recurso: "notas" });
-					return;
-				}
+				const { usuarioId, organizacionId } = event.data as PayloadNota;
+				const destino =
+					organizacionId !== null
+						? await this.destinatarios.deOrganizacion(organizacionId)
+						: [usuarioId];
 				this.canal.enviar(destino, { recurso: "notas" });
 			});
 		}
@@ -62,14 +56,5 @@ export class DifundirCambiosNotas {
 			);
 			this.canal.enviar([...anteriores, ...usuarioIds], { recurso: "notas" });
 		});
-	}
-
-	private async destinatariosDe(
-		organizacionId: number | null,
-		usuarioId: number,
-	): Promise<number[]> {
-		return organizacionId !== null
-			? this.destinatarios.deOrganizacion(organizacionId)
-			: [usuarioId];
 	}
 }

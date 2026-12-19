@@ -17,11 +17,7 @@ export class NotaActualizadaEvent implements DomainEvent {
 	eventName = "nota.actualizada";
 	occurredOn = new Date();
 
-	constructor(
-		public readonly data: DatosEventoNota & {
-			organizacionAnteriorId?: number | null;
-		},
-	) {}
+	constructor(public readonly data: DatosEventoNota) {}
 }
 
 export class NotaEliminadaEvent implements DomainEvent {

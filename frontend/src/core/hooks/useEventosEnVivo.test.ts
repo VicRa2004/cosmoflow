@@ -94,6 +94,35 @@ describe("useEventosEnVivo", () => {
 			recordatoriosKeys.all,
 			tareasKeys.all,
 		]);
+
+		// La invalidación de notas excluye `notas/detalle` (editor), pero sí incluye el resto.
+		const llamadasNotas = invalidateSpy.mock.calls
+			.map(([arg]) => arg)
+			.filter(
+				(arg) =>
+					JSON.stringify(arg?.queryKey) === JSON.stringify(notasKeys.all),
+			);
+		expect(llamadasNotas).toHaveLength(2);
+		for (const llamada of llamadasNotas) {
+			const predicate = llamada?.predicate;
+			expect(predicate).toBeTypeOf("function");
+			expect(predicate?.({ queryKey: notasKeys.detalle(1) } as never)).toBe(
+				false,
+			);
+			expect(predicate?.({ queryKey: notasKeys.lists() } as never)).toBe(true);
+			expect(predicate?.({ queryKey: notasKeys.explorador() } as never)).toBe(
+				true,
+			);
+			expect(predicate?.({ queryKey: notasKeys.enlaces(1) } as never)).toBe(
+				true,
+			);
+			expect(predicate?.({ queryKey: notasKeys.versiones(1) } as never)).toBe(
+				true,
+			);
+			expect(predicate?.({ queryKey: notasKeys.lectura(1) } as never)).toBe(
+				true,
+			);
+		}
 		unmount();
 	});
 
