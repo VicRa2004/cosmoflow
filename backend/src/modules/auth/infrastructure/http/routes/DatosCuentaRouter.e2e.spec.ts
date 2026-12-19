@@ -12,6 +12,10 @@ describe("Datos de la cuenta (e2e)", () => {
 	beforeAll(async () => {
 		await vaciarUsuarios();
 		ana = await crearUsuario("ana.baja@e2e.dev", "USUARIO");
+		await prisma.usuario.update({
+			where: { id: ana.id },
+			data: { fechaNacimiento: new Date("1995-04-12") },
+		});
 		const bea = await crearUsuario("bea.baja@e2e.dev", "USUARIO");
 		org = await prisma.organizacion.create({
 			data: {
@@ -47,10 +51,11 @@ describe("Datos de la cuenta (e2e)", () => {
 		token = await login("ana.baja@e2e.dev");
 	});
 
-	it("exporta las tareas, notas y recordatorios que creó", async () => {
+	it("exporta perfil, tareas, notas y recordatorios que creó", async () => {
 		const res = await api("/api/cuenta/exportacion", { token });
 		expect(res.status).toBe(200);
 		const datos = await res.json();
+		expect(datos.perfil).toEqual({ fechaNacimiento: "1995-04-12" });
 		expect(datos.tareas.map((t: { titulo: string }) => t.titulo)).toEqual([
 			"Compartida",
 			"Personal",
@@ -119,6 +124,7 @@ describe("Datos de la cuenta (e2e)", () => {
 		expect(fila).toMatchObject({
 			nombre: "Usuario eliminado",
 			isActivo: false,
+			fechaNacimiento: null,
 		});
 		expect(fila.deletedAt).not.toBeNull();
 

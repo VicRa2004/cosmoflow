@@ -28,9 +28,11 @@ model Usuario {
   googleId          String?   @unique @map("usr_google_id") @db.VarChar(255)
 
   /// Clave del avatar en el almacenamiento de archivos
-  avatar    String?   @map("usr_avatar") @db.VarChar(255)
+  avatar          String?   @map("usr_avatar") @db.VarChar(255)
+  /// Fecha de nacimiento opcional (solo día civil, privada del propio usuario)
+  fechaNacimiento DateTime? @map("usr_fecha_nacimiento") @db.Date
   /// Borrado lógico: los repositorios ignoran las filas con fecha
-  deletedAt DateTime? @map("deleted_at")
+  deletedAt       DateTime? @map("deleted_at")
 
   // Relaciones N-a-N gestionadas por tablas intermedias explícitas
   roles                    UsuarioRol[]
