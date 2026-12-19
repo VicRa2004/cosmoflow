@@ -36,8 +36,9 @@ export function EliminarCuentaPage() {
 						Tus tareas, notas, carpetas, tags, plantillas e imágenes personales.
 					</li>
 					<li>
-						Tu foto de perfil, sesiones, tokens, dispositivos de notificaciones,
-						notificaciones, preferencias e integraciones.
+						Tu foto de perfil, fecha de nacimiento, sesiones, tokens,
+						dispositivos de notificaciones, notificaciones, preferencias e
+						integraciones.
 					</li>
 					<li>Tu pertenencia a organizaciones, equipos y proyectos.</li>
 					<li>Tu nombre y tu correo, que queda libre para otra cuenta.</li>
