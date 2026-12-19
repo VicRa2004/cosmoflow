@@ -7,6 +7,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 ## [Unreleased]
 
 ### Añadido
+- Tiempo real (SSE) extendido en API y web a **notificaciones**, **notas** y **recordatorios** mediante una única conexión e invalidación selectiva por recurso.
 - Sidebar web con organizaciones desplegables, proyectos fijados (hasta 5 visibles), selector de organización y popover de secciones en modo colapsado.
 - Páginas propias para **Organización** (resumen, notas, tareas, menú lateral y pestañas píldora) y **Proyecto** (vistas Lista, Tablero, Calendario y Línea de tiempo con arrastre).
 - Métricas de tareas en API y web (**Mis métricas** y apartado de **Métricas** por organización) con marcas de inicio, revisión y fin.
@@ -22,6 +23,9 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 
 ### Seguridad
 - Parches de vulnerabilidades de producción en dependencias del monorepo.
+
+### Corregido
+- Tiempo real: al recargar la página, la conexión nueva podía dejar de recibir avisos a los pocos segundos.
 
 ## [0.18.0] - 2026-12-07
 

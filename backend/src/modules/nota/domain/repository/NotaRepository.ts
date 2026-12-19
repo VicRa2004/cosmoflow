@@ -79,5 +79,7 @@ export interface NotaRepository {
 	/** Borrado lógico (`deletedAt`). */
 	eliminar: (id: number) => Promise<void>;
 	/** Al eliminar el proyecto, sus notas pasan a quien las creó, sin los tags de la organización ni carpeta. */
-	hacerPersonales: (proyectoId: number) => Promise<void>;
+	hacerPersonales: (
+		proyectoId: number,
+	) => Promise<{ organizacionId: number; usuarioIds: number[] } | null>;
 }

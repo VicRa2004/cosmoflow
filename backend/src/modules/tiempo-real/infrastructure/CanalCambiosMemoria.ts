@@ -16,7 +16,13 @@ export class CanalCambiosMemoria implements CanalCambios {
 		this.conexiones.set(usuarioId, delUsuario);
 		return () => {
 			delUsuario.delete(escribir);
-			if (delUsuario.size === 0) this.conexiones.delete(usuarioId);
+			// La baja puede repetirse cuando el usuario ya tiene un conjunto nuevo.
+			if (
+				delUsuario.size === 0 &&
+				this.conexiones.get(usuarioId) === delUsuario
+			) {
+				this.conexiones.delete(usuarioId);
+			}
 		};
 	}
 

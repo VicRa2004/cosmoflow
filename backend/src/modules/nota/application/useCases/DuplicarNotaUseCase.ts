@@ -1,3 +1,5 @@
+import type { EventBus } from "@/core/shared/domain/events/EventBus";
+import { NotaCreadaEvent } from "../../domain/event/NotaEventos";
 import { Nota } from "../../domain/Nota";
 import type { NotaRepository } from "../../domain/repository/NotaRepository";
 import type { NotaDto } from "../dtos/NotaDto";
@@ -12,6 +14,7 @@ export class DuplicarNotaUseCase {
 	constructor(
 		private readonly notaRepository: NotaRepository,
 		private readonly proyectos: ProyectosNota,
+		private readonly eventBus: EventBus,
 	) {}
 
 	async ejecutar(usuarioId: number, id: number): Promise<NotaDto> {
@@ -30,6 +33,14 @@ export class DuplicarNotaUseCase {
 			},
 			original.getProyecto(),
 		);
-		return NotaMapper.toDto(await this.notaRepository.crear(copia));
+		const creada = await this.notaRepository.crear(copia);
+		await this.eventBus.publish(
+			new NotaCreadaEvent({
+				notaId: creada.getId(),
+				usuarioId: creada.getUsuarioId(),
+				organizacionId: creada.getProyecto()?.organizacionId ?? null,
+			}),
+		);
+		return NotaMapper.toDto(creada);
 	}
 }

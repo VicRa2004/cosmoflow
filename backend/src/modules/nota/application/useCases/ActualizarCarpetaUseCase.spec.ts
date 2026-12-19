@@ -33,18 +33,24 @@ const preparar = () => {
 	const proyectos = new ProyectosNota({} as never, {
 		contexto: mock(async () => null),
 	});
+	const eventBus = {
+		publish: mock(async () => {}),
+		publishAll: mock(async () => {}),
+	};
 	return {
 		repo,
+		eventBus,
 		useCase: new ActualizarCarpetaUseCase(
 			repo as never,
 			new CarpetasNota(repo as never, proyectos),
+			eventBus,
 		),
 	};
 };
 
 describe("ActualizarCarpetaUseCase", () => {
 	it("renombra, cambia icono y color y la mueve", async () => {
-		const { useCase } = preparar();
+		const { useCase, eventBus } = preparar();
 		const dto = await useCase.ejecutar(USUARIO, 3, {
 			nombre: "Viajes",
 			icono: "✈️",
@@ -57,6 +63,12 @@ describe("ActualizarCarpetaUseCase", () => {
 			color: "#f59e0b",
 			padreId: 4,
 		});
+		expect(eventBus.publish).toHaveBeenCalledWith(
+			expect.objectContaining({
+				eventName: "nota.carpetaCambiada",
+				data: { carpetaId: 3, usuarioId: USUARIO, organizacionId: null },
+			}),
+		);
 	});
 
 	it("no la mete dentro de sí misma ni de una descendiente", async () => {

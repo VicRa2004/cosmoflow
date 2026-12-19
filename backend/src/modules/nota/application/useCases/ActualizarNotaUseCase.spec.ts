@@ -15,12 +15,18 @@ const preparar = (nota: Nota | null, tagsValidos = true) => {
 		esCarpetaDe: mock(async () => false),
 		actualizar: mock(async (n: Nota) => n),
 	};
+	const eventBus = {
+		publish: mock(async () => {}),
+		publishAll: mock(async () => {}),
+	};
 	return {
 		repo,
+		eventBus,
 		useCase: new ActualizarNotaUseCase(
 			repo as never,
 			new ProyectosNota(repo as never, { contexto: mock(async () => null) }),
 			{ antesDeCambiar: mock(async () => {}) } as never,
+			eventBus,
 		),
 	};
 };
@@ -35,9 +41,15 @@ const existente = () =>
 
 describe("ActualizarNotaUseCase", () => {
 	it("actualiza solo los campos enviados", async () => {
-		const { useCase } = preparar(existente());
+		const { useCase, eventBus } = preparar(existente());
 		const dto = await useCase.ejecutar(USUARIO, 1, { titulo: "Nuevo" });
 		expect(dto).toMatchObject({ titulo: "Nuevo", contenido: "x" });
+		expect(eventBus.publish).toHaveBeenCalledWith(
+			expect.objectContaining({
+				eventName: "nota.actualizada",
+				data: { notaId: 1, usuarioId: USUARIO, organizacionId: null },
+			}),
+		);
 	});
 
 	it("rechaza tags que no son del usuario", async () => {

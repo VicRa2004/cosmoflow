@@ -274,17 +274,40 @@ export class PrismaNotaRepository implements NotaRepository {
 		});
 	}
 
-	async hacerPersonales(proyectoId: number): Promise<void> {
-		await prisma.$transaction([
-			prisma.notaTag.deleteMany({ where: { nota: { proyectoId } } }),
-			prisma.nota.updateMany({
+	async hacerPersonales(
+		proyectoId: number,
+	): Promise<{ organizacionId: number; usuarioIds: number[] } | null> {
+		const [notas, carpetas] = await prisma.$transaction(async (tx) => {
+			const n = await tx.nota.findMany({
+				where: { proyectoId },
+				select: { organizacionId: true, usuarioId: true },
+			});
+			const c = await tx.carpetaNota.findMany({
+				where: { proyectoId, deletedAt: null },
+				select: { organizacionId: true, usuarioId: true },
+			});
+			await tx.notaTag.deleteMany({ where: { nota: { proyectoId } } });
+			await tx.nota.updateMany({
 				where: { proyectoId },
 				data: { organizacionId: null, proyectoId: null, carpetaId: null },
-			}),
-			prisma.carpetaNota.updateMany({
+			});
+			await tx.carpetaNota.updateMany({
 				where: { proyectoId, deletedAt: null },
 				data: { deletedAt: new Date() },
-			}),
-		]);
+			});
+			return [n, c];
+		});
+		const organizacionId =
+			notas.find((n) => n.organizacionId !== null)?.organizacionId ??
+			carpetas.find((c) => c.organizacionId !== null)?.organizacionId ??
+			null;
+		if (organizacionId === null) return null;
+		const usuarioIds = [
+			...new Set([
+				...notas.map((n) => n.usuarioId),
+				...carpetas.map((c) => c.usuarioId),
+			]),
+		];
+		return { organizacionId, usuarioIds };
 	}
 }
