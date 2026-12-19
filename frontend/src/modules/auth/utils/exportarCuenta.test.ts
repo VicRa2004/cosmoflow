@@ -32,6 +32,7 @@ describe("tareasCsv", () => {
 describe("archivosExportacion", () => {
 	it("pone las notas en notas/ con sus carpetas y las tareas en JSON y CSV", () => {
 		const archivos = archivosExportacion({
+			perfil: { fechaNacimiento: "1995-04-12" },
 			tareas: [tarea],
 			notas: [
 				{
@@ -50,10 +51,14 @@ describe("archivosExportacion", () => {
 		});
 		expect(Object.keys(archivos).sort()).toEqual([
 			"notas/Personal/Diario.md",
+			"perfil.json",
 			"recordatorios.json",
 			"tareas.csv",
 			"tareas.json",
 		]);
+		expect(
+			JSON.parse(strFromU8(archivos["perfil.json"] as Uint8Array)),
+		).toEqual({ fechaNacimiento: "1995-04-12" });
 		expect(
 			JSON.parse(strFromU8(archivos["tareas.json"] as Uint8Array)),
 		).toEqual([tarea]);

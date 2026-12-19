@@ -44,6 +44,7 @@ export interface RecordatorioExportado {
 }
 
 export interface DatosExportados {
+	perfil: { fechaNacimiento: string | null };
 	tareas: TareaExportada[];
 	notas: NotaExportada[];
 	carpetas: { id: number; nombre: string; padreId: number | null }[];

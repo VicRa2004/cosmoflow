@@ -460,6 +460,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener los datos privados del propio perfil */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Perfil propio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PerfilPropioDto"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Solo con sesión, no con un token personal */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Actualizar o borrar la fecha de nacimiento propia */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        fechaNacimiento: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Perfil propio actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PerfilPropioDto"];
+                    };
+                };
+                /** @description Fecha inválida, anterior a 1900 o futura */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Solo con sesión, no con un token personal */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -13092,6 +13200,13 @@ export interface components {
             /** @description Id de la petición (sólo en errores 5xx), para reportarlo */
             requestId?: string;
         };
+        PerfilPropioDto: {
+            /**
+             * Format: date
+             * @example 1995-04-12
+             */
+            fechaNacimiento: string | null;
+        };
         AuthResponse: {
             /** @example eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... */
             accessToken: string;
@@ -13121,6 +13236,10 @@ export interface components {
             codigosRestantes: number;
         };
         DatosExportados: {
+            perfil: {
+                /** Format: date */
+                fechaNacimiento: string | null;
+            };
             tareas: {
                 id: number;
                 titulo: string;
@@ -14022,6 +14141,7 @@ export interface components {
 }
 export type UsuarioDto = components['schemas']['UsuarioDto'];
 export type ErrorResponse = components['schemas']['ErrorResponse'];
+export type PerfilPropioDto = components['schemas']['PerfilPropioDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
 export type DosPasosRequerido = components['schemas']['DosPasosRequerido'];
 export type SesionDto = components['schemas']['SesionDto'];
