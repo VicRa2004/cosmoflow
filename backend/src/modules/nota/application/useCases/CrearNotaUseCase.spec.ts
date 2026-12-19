@@ -27,21 +27,33 @@ const preparar = ({ tagsValidos = true, esMiembro = true } = {}) => {
 				: null,
 		),
 	};
+	const eventBus = {
+		publish: mock(async () => {}),
+		publishAll: mock(async () => {}),
+	};
 	return {
 		repo,
+		eventBus,
 		useCase: new CrearNotaUseCase(
 			repo as never,
 			new ProyectosNota(repo as never, proyectos),
+			eventBus,
 		),
 	};
 };
 
 describe("CrearNotaUseCase", () => {
 	it("crea la nota del usuario con contenido vacío por defecto", async () => {
-		const { useCase, repo } = preparar();
+		const { useCase, repo, eventBus } = preparar();
 		const dto = await useCase.ejecutar(USUARIO, { titulo: "Ideas" });
 		expect(dto).toMatchObject({ id: 1, titulo: "Ideas", contenido: "" });
 		expect(repo.sonTagsDe).not.toHaveBeenCalled();
+		expect(eventBus.publish).toHaveBeenCalledWith(
+			expect.objectContaining({
+				eventName: "nota.creada",
+				data: { notaId: 1, usuarioId: USUARIO, organizacionId: null },
+			}),
+		);
 	});
 
 	it("rechaza tags que no son del usuario", async () => {

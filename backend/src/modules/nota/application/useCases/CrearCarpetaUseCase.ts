@@ -1,4 +1,6 @@
+import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import { CarpetaNota } from "../../domain/CarpetaNota";
+import { CarpetaNotaCambiadaEvent } from "../../domain/event/NotaEventos";
 import type { CarpetaNotaRepository } from "../../domain/repository/CarpetaNotaRepository";
 import type { CarpetaDto, CrearCarpetaDto } from "../dtos/CarpetaDto";
 import { CarpetaMapper } from "../mappers/CarpetaMapper";
@@ -11,6 +13,7 @@ export class CrearCarpetaUseCase {
 		private readonly carpetaRepository: CarpetaNotaRepository,
 		private readonly proyectos: ProyectosNota,
 		private readonly carpetas: CarpetasNota,
+		private readonly eventBus: EventBus,
 	) {}
 
 	async ejecutar(
@@ -22,6 +25,14 @@ export class CrearCarpetaUseCase {
 			: null;
 		const carpeta = CarpetaNota.crear(usuarioId, campos, proyecto);
 		await this.carpetas.validarPadre(carpeta);
-		return CarpetaMapper.toDto(await this.carpetaRepository.crear(carpeta));
+		const creada = await this.carpetaRepository.crear(carpeta);
+		await this.eventBus.publish(
+			new CarpetaNotaCambiadaEvent({
+				carpetaId: creada.getId(),
+				usuarioId: creada.getUsuarioId(),
+				organizacionId: creada.getProyecto()?.organizacionId ?? null,
+			}),
+		);
+		return CarpetaMapper.toDto(creada);
 	}
 }

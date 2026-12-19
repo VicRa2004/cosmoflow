@@ -56,6 +56,7 @@ export class DespacharRecordatorios {
 						occurredOn: ahora,
 						data: {
 							recordatorioId: actual.getId(),
+							usuarioId: actual.getUsuarioId(),
 							ocurrenciaIso: ocurrenciaDisparada.toISOString(),
 							titulo: datos.titulo,
 							descripcion: datos.descripcion,

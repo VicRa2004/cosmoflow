@@ -13128,7 +13128,7 @@ export interface paths {
         };
         /**
          * Cambios en tiempo real (SSE)
-         * @description Stream `text/event-stream` del usuario autenticado. Cada evento `cambio` trae `{ recurso }` (hoy solo `tareas`) cuando cambia algo que puede ver; el cliente vuelve a pedir ese recurso. Un comentario cada 25 s mantiene viva la conexión.
+         * @description Stream `text/event-stream` del usuario autenticado. Cada evento `cambio` trae `{ recurso }` (`tareas`, `notificaciones`, `notas` o `recordatorios`) cuando cambia algo que puede ver; el cliente vuelve a pedir ese recurso. Un comentario cada 25 s mantiene viva la conexión.
          */
         get: {
             parameters: {

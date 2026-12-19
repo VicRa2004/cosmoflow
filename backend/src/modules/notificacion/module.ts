@@ -59,7 +59,7 @@ const fcm =
 // Sin estado: `mount` y `onStart` crean el suyo con los canales activos.
 const crearNotificador = (container: DependencyContainer) =>
 	new Notificador(repo, [
-		new AppCanal(bandeja),
+		new AppCanal(bandeja, container.get(TOKENS.EventBus)),
 		new CorreoCanal(container.get(TOKENS.Mailer)),
 		...(bot ? [new TelegramCanal(bot)] : []),
 		...(fcm ? [new MovilCanal(fcm, dispositivos)] : []),
@@ -100,8 +100,11 @@ export const notificacionModule: AppModule = {
 		});
 		const bandejaController = new BandejaNotificacionController({
 			obtener: new ObtenerNotificacionesUseCase(bandeja),
-			marcarLeida: new MarcarNotificacionLeidaUseCase(bandeja),
-			marcarTodasLeidas: new MarcarTodasNotificacionesLeidasUseCase(bandeja),
+			marcarLeida: new MarcarNotificacionLeidaUseCase(bandeja, eventBus),
+			marcarTodasLeidas: new MarcarTodasNotificacionesLeidasUseCase(
+				bandeja,
+				eventBus,
+			),
 		});
 		app.route(
 			"/api/notificaciones",

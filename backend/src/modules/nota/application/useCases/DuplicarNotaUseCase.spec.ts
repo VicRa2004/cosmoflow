@@ -41,12 +41,23 @@ describe("DuplicarNotaUseCase", () => {
 			})),
 		};
 
+		const eventBus = {
+			publish: mock(async () => {}),
+			publishAll: mock(async () => {}),
+		};
 		const useCase = new DuplicarNotaUseCase(
 			repo as never,
 			new ProyectosNota(repo as never, proyectos),
+			eventBus,
 		);
 
 		const copia = await useCase.ejecutar(USUARIO, 4);
+		expect(eventBus.publish).toHaveBeenCalledWith(
+			expect.objectContaining({
+				eventName: "nota.creada",
+				data: { notaId: 5, usuarioId: USUARIO, organizacionId: 10 },
+			}),
+		);
 
 		expect(copia).toMatchObject({
 			id: 5,

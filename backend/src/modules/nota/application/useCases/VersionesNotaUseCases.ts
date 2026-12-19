@@ -1,3 +1,5 @@
+import type { EventBus } from "@/core/shared/domain/events/EventBus";
+import { NotaActualizadaEvent } from "../../domain/event/NotaEventos";
 import { VersionNotaNoEncontradaError } from "../../domain/error/VersionNotaNoEncontradaError";
 import type { NotaRepository } from "../../domain/repository/NotaRepository";
 import type {
@@ -49,6 +51,7 @@ export class RestaurarVersionNotaUseCase {
 		private readonly versiones: NotaVersionRepository,
 		private readonly historial: HistorialNota,
 		private readonly proyectos: ProyectosNota,
+		private readonly eventBus: EventBus,
 	) {}
 
 	async ejecutar(
@@ -62,6 +65,14 @@ export class RestaurarVersionNotaUseCase {
 		const cambios = { titulo: version.titulo, contenido: version.contenido };
 		await this.historial.antesDeCambiar(nota, cambios, true);
 		nota.actualizar(cambios);
-		return NotaMapper.toDto(await this.notaRepository.actualizar(nota));
+		const actualizada = await this.notaRepository.actualizar(nota);
+		await this.eventBus.publish(
+			new NotaActualizadaEvent({
+				notaId: actualizada.getId(),
+				usuarioId: actualizada.getUsuarioId(),
+				organizacionId: actualizada.getProyecto()?.organizacionId ?? null,
+			}),
+		);
+		return NotaMapper.toDto(actualizada);
 	}
 }

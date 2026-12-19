@@ -1,3 +1,8 @@
+import type { EventBus } from "@/core/shared/domain/events/EventBus";
+import {
+	datosEventoRecordatorio,
+	RecordatorioCreadoEvent,
+} from "../../domain/event/RecordatorioEventos";
 import { Recordatorio } from "../../domain/Recordatorio";
 import type { RecordatorioRepository } from "../../domain/repository/RecordatorioRepository";
 import type { CrearRecordatorioDto } from "../dtos/CrearRecordatorioDto";
@@ -10,6 +15,7 @@ export class CrearRecordatorioUseCase {
 		private readonly repo: RecordatorioRepository,
 		private readonly acceso: AccesoRecordatorio,
 		private readonly zonaPorDefecto: string,
+		private readonly eventBus: EventBus,
 	) {}
 
 	async ejecutar(
@@ -43,6 +49,9 @@ export class CrearRecordatorioUseCase {
 		);
 
 		const creado = await this.repo.crear(recordatorio);
+		await this.eventBus.publish(
+			new RecordatorioCreadoEvent(datosEventoRecordatorio(creado)),
+		);
 		return RecordatorioMapper.toDto(creado, true);
 	}
 }
