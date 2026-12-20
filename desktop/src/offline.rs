@@ -87,6 +87,13 @@ pub fn ruta_entidad(ruta: &str) -> Option<(&'static str, Option<i64>)> {
     }
 }
 
+/// `/notas/5/versiones`, `/tareas/5/comentarios`…: sus ids no son de la entidad de la ruta.
+fn es_subruta(ruta: &str) -> bool {
+    let camino = ruta.split('?').next().unwrap_or(ruta);
+    let mut partes = camino.trim_matches('/').split('/').skip(1);
+    partes.next().is_some_and(|id| id.parse::<i64>().is_ok()) && partes.next().is_some()
+}
+
 /// Respuestas que no se guardan: las búsquedas, y lo que cuelga de una nota (versiones, enlaces
 /// entrantes) o la nota suelta, que al buscar una nota por id se confundirían con ella o
 /// taparían otra copia más reciente.
@@ -292,7 +299,7 @@ impl Estado {
             .respuestas
             .iter()
             // El índice no trae el contenido: editar sobre él lo borraría.
-            .filter(|(r, _)| r.starts_with(&prefijo) && *r != "/notas/indice")
+            .filter(|(r, _)| r.starts_with(&prefijo) && *r != "/notas/indice" && !es_subruta(r))
             .find_map(|(_, v)| {
                 let mut v = v.clone();
                 if id_de(&v) == Some(id) {
@@ -324,6 +331,9 @@ impl Estado {
 
     /// Pinta la cola sobre una respuesta guardada (listado o elemento suelto).
     pub fn aplicar_cola(&self, ruta: &str, mut valor: Value) -> Value {
+        if es_subruta(ruta) {
+            return valor;
+        }
         let camino = ruta.split('?').next().unwrap_or(ruta);
         let Some(entidad) = ENTIDADES
             .into_iter()
@@ -571,6 +581,47 @@ mod tests {
         assert_eq!(ruta_entidad("/tareas/pendientes?limite=1"), None);
         assert_eq!(ruta_entidad("/tareas/5/comentarios"), None);
         assert_eq!(ruta_entidad("/tags"), None);
+    }
+
+    #[test]
+    fn la_cola_no_toca_las_subrutas_aunque_coincidan_los_ids() {
+        let mut e = Estado::default();
+        e.guardar_respuesta(
+            "/notas?limite=100",
+            &json!({ "datos": [{ "id": 5, "titulo": "Nota" }, { "id": 6, "titulo": "Otra" }] }),
+        );
+        encolar(&mut e, "PUT", "/notas/5", json!({ "titulo": "Editada" })).unwrap();
+        encolar(&mut e, "DELETE", "/notas/6", Value::Null).unwrap();
+
+        let versiones = json!([{ "id": 5, "titulo": "Vieja" }, { "id": 6, "titulo": "Más vieja" }]);
+        for ruta in ["/notas/9/versiones", "/notas/9/enlaces-entrantes?x=1"] {
+            assert_eq!(e.aplicar_cola(ruta, versiones.clone()), versiones);
+        }
+        let version = json!({ "id": 5, "titulo": "Vieja" });
+        assert_eq!(
+            e.aplicar_cola("/notas/9/versiones/5", version.clone()),
+            version
+        );
+        // La nota suelta y los listados sí la reciben.
+        assert_eq!(e.aplicar_cola("/notas/5", version)["titulo"], "Editada");
+        assert_eq!(
+            e.leer("/notas?limite=100").unwrap()["datos"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn un_comentario_guardado_no_se_confunde_con_una_tarea() {
+        let mut e = Estado::default();
+        e.guardar_respuesta(
+            "/tareas/9/comentarios",
+            &json!([{ "id": 5, "contenido": "Hola" }]),
+        );
+        assert!(e.item("tareas", 5).is_none());
+        assert!(encolar(&mut e, "DELETE", "/tareas/5", Value::Null).is_none());
     }
 
     #[test]

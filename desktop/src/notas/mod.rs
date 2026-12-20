@@ -30,8 +30,8 @@ use crate::modelos::{Carpeta, Nota, NotaIndice, Pagina, Referencia, Tag};
 
 use datos::{
     OpcionCarpeta, construir_cuerpo_actualizar, construir_cuerpo_crear, extracto_nota,
-    formatear_fecha, nota_coincide_filtros, opciones_carpeta, ordenar_notas, ruta_listado,
-    validar_titulo,
+    formatear_fecha, hay_cambios, nota_coincide_filtros, opciones_carpeta, ordenar_notas,
+    ruta_listado, validar_titulo,
 };
 use wikilinks::{convertir_wikilinks, titulo_de_wikilink};
 
@@ -318,9 +318,45 @@ impl NotasView {
         };
     }
 
+    /// Hay una edición abierta con algo sin guardar.
+    fn edicion_con_cambios(&self, cx: &App) -> bool {
+        let nota = match self.modo {
+            ModoEditor::Lectura => return false,
+            ModoEditor::Crear => None,
+            ModoEditor::Editar(id) => match self.buscar_nota(id) {
+                // Sin la original no se puede comparar: se protege lo escrito.
+                None => return true,
+                nota => nota,
+            },
+        };
+        let carpeta_id = nota
+            .and_then(|n| self.carpeta_desconocida(n.id))
+            .or_else(|| {
+                let select = self.editor_carpeta_select.read(cx);
+                select.selected_value().copied().flatten()
+            });
+        hay_cambios(
+            &self.editor_titulo.read(cx).value(),
+            &self.editor_contenido.read(cx).value(),
+            carpeta_id,
+            &self.editor_tags,
+            nota,
+        )
+    }
+
     /// Abre una nota que puede no estar en la lista (búsqueda global, enlaces, cuadrícula).
+    /// Con cambios sin guardar no navega: avisa.
     pub fn abrir_por_id(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if self.guardando {
+            return;
+        }
+        if self.edicion_con_cambios(cx) {
+            window.push_notification(
+                Notification::warning(
+                    "Tienes cambios sin guardar. Guarda o cancela la edición para abrir otra nota.",
+                ),
+                cx,
+            );
             return;
         }
         if self.abierta.as_ref().is_some_and(|n| n.id != id) {
@@ -426,7 +462,8 @@ impl NotasView {
         cx.notify();
     }
 
-    /// Añade una nota recién creada y la abre, aunque no cumpla los filtros.
+    /// Añade una nota recién creada y la abre, aunque no cumpla los filtros; si entretanto se
+    /// empezó a editar otra, solo la añade.
     fn incorporar_creada(&mut self, nota: Nota, window: &mut Window, cx: &mut Context<Self>) {
         if nota.proyecto_id.is_none() {
             self.indice.push(NotaIndice::from(&nota));
@@ -438,11 +475,13 @@ impl NotasView {
                 self.total += 1;
             }
         }
-        self.mostrar_nota(nota, window, cx);
+        if self.modo == ModoEditor::Lectura {
+            self.mostrar_nota(nota, window, cx);
+        }
+        cx.notify();
     }
 
     fn mostrar_nota(&mut self, nota: Nota, window: &mut Window, cx: &mut Context<Self>) {
-        self.modo = ModoEditor::Lectura;
         self.seleccion = Some(nota.id);
         self.abriendo = None;
         self.abierta = Some(nota);
@@ -470,9 +509,10 @@ impl NotasView {
                 .background_spawn(async move { api.get::<Pagina<Nota>>(&ruta) })
                 .await;
             this.update_in(cx, |this, window, cx| match r {
+                // Se empezó a editar mientras llegaba: abrirla perdería lo escrito.
+                Ok(_) if this.modo != ModoEditor::Lectura => {}
                 Ok(p) => match p.datos.into_iter().next() {
-                    Some(nota) if !this.guardando => this.mostrar_nota(nota, window, cx),
-                    Some(_) => {}
+                    Some(nota) => this.mostrar_nota(nota, window, cx),
                     None => this.ofrecer_crear(titulo, proyecto_id, window, cx),
                 },
                 Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
@@ -722,6 +762,7 @@ impl NotasView {
                         this.guardando = false;
                         match r {
                             Ok(creada) => {
+                                this.modo = ModoEditor::Lectura;
                                 this.incorporar_creada(creada, window, cx);
                             }
                             Err(e) => window.push_notification(Notification::error(e.mensaje), cx),

@@ -181,6 +181,25 @@ pub fn construir_cuerpo_actualizar(
     })
 }
 
+/// Si el formulario difiere de la nota que se edita. `None`: se está creando, y solo cuenta lo
+/// escrito (la carpeta viene puesta).
+pub fn hay_cambios(
+    titulo: &str,
+    contenido: &str,
+    carpeta_id: Option<i64>,
+    tag_ids: &[i64],
+    nota: Option<&Nota>,
+) -> bool {
+    let Some(n) = nota else {
+        return !titulo.trim().is_empty() || !contenido.trim().is_empty() || !tag_ids.is_empty();
+    };
+    let tags = |ids: &[i64]| ids.iter().copied().collect::<HashSet<_>>();
+    titulo != n.titulo
+        || contenido != n.contenido
+        || carpeta_id != n.carpeta_id
+        || tags(tag_ids) != tags(&n.tag_ids)
+}
+
 /// Ordena fijadas primero y luego por fecha de actualización descendente.
 pub fn ordenar_notas(notas: &mut [Nota]) {
     notas.sort_by(|a, b| {
@@ -296,6 +315,34 @@ mod tests {
             updated_at: String::new(),
             carpeta_id,
         }
+    }
+
+    #[test]
+    fn hay_cambios_al_editar_compara_cada_campo() {
+        let n = Nota {
+            titulo: "T".into(),
+            contenido: "c".into(),
+            carpeta_id: Some(1),
+            tag_ids: vec![1, 2],
+            ..Nota::default()
+        };
+        let n = Some(&n);
+        assert!(
+            !hay_cambios("T", "c", Some(1), &[2, 1], n),
+            "el orden de tags da igual"
+        );
+        assert!(hay_cambios("T2", "c", Some(1), &[1, 2], n));
+        assert!(hay_cambios("T", "", Some(1), &[1, 2], n));
+        assert!(hay_cambios("T", "c", None, &[1, 2], n));
+        assert!(hay_cambios("T", "c", Some(1), &[1], n));
+    }
+
+    #[test]
+    fn hay_cambios_al_crear_solo_si_se_escribio_algo() {
+        assert!(!hay_cambios(" ", "", Some(1), &[], None));
+        assert!(hay_cambios("T", "", None, &[], None));
+        assert!(hay_cambios("", "c", None, &[], None));
+        assert!(hay_cambios("", "", None, &[3], None));
     }
 
     #[test]
