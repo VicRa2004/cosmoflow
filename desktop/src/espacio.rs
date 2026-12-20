@@ -9,7 +9,6 @@ use gpui_kit::component::{
     ActiveTheme,
     badge::Badge,
     button::ButtonVariants as _,
-    command::{Command, CommandGroup, CommandItem, CommandState},
     kbd::Kbd,
     menu::{DropdownMenu as _, PopupMenuItem},
     notification::Notification,
@@ -23,7 +22,8 @@ use crate::inicio::InicioView;
 use crate::modelos::Usuario;
 use crate::notas::NotasView;
 use crate::notificaciones::{EventoNotificaciones, NotificacionesView};
-use crate::organizaciones::OrganizacionesView;
+use crate::organizaciones::{DetalleOrg, OrganizacionesView};
+use crate::paleta::Paleta;
 use crate::papelera::PapeleraView;
 use crate::perfil::{EventoPerfil, PerfilView};
 use crate::plantillas::PlantillasView;
@@ -113,7 +113,7 @@ pub enum EventoEspacio {
 }
 impl EventEmitter<EventoEspacio> for Espacio {}
 
-type Comando = Rc<dyn Fn(&mut Espacio, &mut Window, &mut Context<Espacio>)>;
+pub type Comando = Rc<dyn Fn(&mut Espacio, &mut Window, &mut Context<Espacio>)>;
 
 pub struct Espacio {
     usuario: Usuario,
@@ -462,17 +462,33 @@ impl Espacio {
         match enlace {
             Enlace::NuevaTarea => self.nueva_tarea(window, cx),
             Enlace::TareaRapida => crate::tarea_rapida::abrir(cx),
-            Enlace::Tarea(id) => {
-                self.ir(Seccion::Tareas, cx);
-                self.tareas(window, cx)
-                    .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
-            }
-            Enlace::Nota(id) => {
-                self.ir(Seccion::Notas, cx);
-                self.notas(window, cx)
-                    .update(cx, |v, cx| v.seleccionar(id, window, cx));
-            }
+            Enlace::Tarea(id) => self.abrir_tarea(id, window, cx),
+            Enlace::Nota(id) => self.abrir_nota(id, window, cx),
         }
+    }
+
+    pub fn abrir_tarea(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.ir(Seccion::Tareas, cx);
+        self.tareas(window, cx)
+            .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+    }
+
+    pub fn abrir_nota(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.ir(Seccion::Notas, cx);
+        self.notas(window, cx)
+            .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+    }
+
+    pub fn abrir_en_organizacion(
+        &mut self,
+        org_id: i64,
+        detalle: DetalleOrg,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ir(Seccion::Organizaciones, cx);
+        self.organizaciones(window, cx)
+            .update(cx, |v, cx| v.abrir_detalle(org_id, detalle, window, cx));
     }
 
     fn nueva_nota(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -603,37 +619,7 @@ impl Espacio {
     }
 
     fn abrir_paleta(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let estado = cx.new(|cx| CommandState::new(window, cx));
-        let estado_foco = estado.clone();
-        let comandos = Self::comandos();
-        let espacio = cx.entity().downgrade();
-        window.open_dialog(cx, move |dialog, _, _| {
-            let comandos = comandos.clone();
-            let espacio = espacio.clone();
-            // Los comandos se ejecutan en on_confirm: el diálogo no está dentro del árbol
-            // del espacio, así que una Action despachada desde aquí no le llegaría.
-            let grupo = CommandGroup::new().label("Comandos").items(
-                comandos
-                    .iter()
-                    .map(|(t, i, _)| CommandItem::new().label(*t).icon(*i)),
-            );
-            dialog.w(px(480.)).p_0().close_button(false).child(
-                Command::new(&estado)
-                    .group(grupo)
-                    .placeholder("Escribe un comando…")
-                    .max_h(px(360.))
-                    .on_cancel(|window, cx| window.close_dialog(cx))
-                    .on_confirm(move |indice, window, cx| {
-                        window.close_dialog(cx);
-                        if let Some((_, _, comando)) = comandos.get(indice.row) {
-                            let comando = comando.clone();
-                            espacio.update(cx, |e, cx| comando(e, window, cx)).ok();
-                        }
-                    }),
-            )
-        });
-        // `open_dialog` enfoca el propio diálogo; sin esto las flechas no llegan a la paleta.
-        estado_foco.update(cx, |s, cx| s.focus(window, cx));
+        Paleta::abrir(cx.entity().downgrade(), Self::comandos(), window, cx);
     }
 }
 

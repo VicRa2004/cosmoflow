@@ -33,6 +33,8 @@ pub struct Preferencias {
     tema: Option<Tema>,
     /// Ancho en px del panel con tamaño de cada grupo redimensionable, por id del grupo.
     paneles: BTreeMap<String, f32>,
+    /// Notas como cuadrícula de carpetas en lugar de lista.
+    notas_en_carpetas: bool,
 }
 impl Global for Preferencias {}
 
@@ -113,6 +115,15 @@ fn aplicar_tema(tema: Option<Tema>, window: Option<&mut Window>, cx: &mut App) {
 pub fn cambiar_tema(tema: Option<Tema>, window: &mut Window, cx: &mut App) {
     aplicar_tema(tema, Some(window), cx);
     cx.global_mut::<Preferencias>().tema = tema;
+    guardar(cx);
+}
+
+pub fn notas_en_carpetas(cx: &App) -> bool {
+    cx.global::<Preferencias>().notas_en_carpetas
+}
+
+pub fn cambiar_notas_en_carpetas(valor: bool, cx: &mut App) {
+    cx.global_mut::<Preferencias>().notas_en_carpetas = valor;
     guardar(cx);
 }
 

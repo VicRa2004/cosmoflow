@@ -13,6 +13,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - Métricas de tareas en API y web (**Mis métricas** y apartado de **Métricas** por organización) con marcas de inicio, revisión y fin.
 - Pestaña **Todas** en Pendientes (web, móvil y escritorio) para separar lo asignado directamente del resto de tareas visibles.
 - Cliente de escritorio: modo sin conexión, adjuntos, vista tablero, acciones en lote, comentarios editables con menciones `@`, actividad paginada y mover tarea.
+- Cliente de escritorio: búsqueda global en la paleta (`Ctrl+K`), notas en cuadrícula de carpetas con arrastrar para mover, historial de versiones y enlaces `[[Título]]` con las notas que enlazan a cada una.
 - Decoración navideña configurable en la web (nieve, luces, gorro y saludo de fiestas).
 - Fecha de nacimiento opcional y privada en el perfil web, con felicitación animada el día del cumpleaños.
 

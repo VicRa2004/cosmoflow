@@ -318,6 +318,7 @@ impl Api {
             "/tareas?asignadas=true&estado=en_revision&limite=100",
             "/tareas?limite=100",
             "/notas?limite=100",
+            "/notas/indice",
             "/carpetas",
             "/tags?limite=100",
             "/plantillas",

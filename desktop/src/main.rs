@@ -19,6 +19,7 @@ mod notas;
 mod notificaciones;
 mod offline;
 mod organizaciones;
+mod paleta;
 mod papelera;
 mod perfil;
 mod plantillas;

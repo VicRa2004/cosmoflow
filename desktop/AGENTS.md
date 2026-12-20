@@ -36,7 +36,8 @@ desktop/
     ├── modelos.rs      # DTOs del backend (solo los campos usados)
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos
-    ├── espacio.rs      # sidebar, atajos y paleta de comandos (Ctrl/Cmd+K)
+    ├── espacio.rs      # sidebar, atajos y navegación entre secciones
+    ├── paleta.rs       # paleta (Ctrl/Cmd+K): comandos y búsqueda global (`GET /api/busqueda`) de tareas, notas, proyectos y equipos
     ├── tarea_rapida.rs # ventanita «Tarea rápida» (solo título) que abre el atajo global
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
     ├── conversacion_tarea.rs # comentarios (respuestas, editar los propios, menciones `@`) y actividad paginada bajo el detalle de tarea (Pendientes y Tareas)
@@ -44,6 +45,7 @@ desktop/
     ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles) en <config del SO>/cosmoflow/preferencias.json
     ├── sistema/        # integración con el SO: avisos nativos con botones (Completar, Posponer un día), enlaces `cosmoflow://` e insignia
     │   └── linux.rs    # D-Bus: instancia única, `.desktop` propio, búsqueda de GNOME, insignia del dock
+    ├── notas/          # lista o cuadrícula de carpetas con arrastre (`explorador.rs`), `historial.rs` (versiones) y `wikilinks.rs` (`[[Título]]`; las notas que enlazan salen en el detalle)
     └── <capacidad>.rs  # una vista por capacidad (inicio = Pendientes, tareas, notas/, calendario, recordatorios, organizaciones/, notificaciones, tags, plantillas, papelera, perfil)
 ```
 
@@ -68,6 +70,7 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 Equivalente a `mobile/lib/core/offline`, pero dentro de `Api`, transparente para las vistas:
 
 - **Lecturas:** cada `GET` correcto se guarda (hasta 300 rutas; las búsquedas no). Sin red se sirve lo guardado; una búsqueda sin red filtra el listado guardado. Al entrar y al recuperar la red, `Api::precargar` descarga las rutas por defecto de cada sección.
+- **Solo con red:** la búsqueda global, abrir una nota por id, su historial, sus enlaces entrantes y seguir un wikilink. No se guardan `/notas/{id}…` ni sus subrutas: sus ids se confundirían con los de las notas al pintar la cola encima. La cuadrícula sí funciona (`/notas/indice`), pero ese índice no trae contenido.
 - **Escrituras:** sin red, `POST /tareas|/notas|/carpetas` y `PUT`/`DELETE` de `/<entidad>/{id}` **personales** se encolan (compactadas como en móvil) y se pintan encima de las lecturas. Lo creado sin red tiene id negativo hasta sincronizar. Lo de organización, equipo o proyecto sigue necesitando red.
 - **Sincronización:** `Api::sincronizar` envía la cola en orden (con `Idempotency-Key`), traduce ids locales (`carpetaId`, `padreId`, `dependeDeId`) y se detiene ante red/401/409/5xx; otros 4xx descartan el cambio; un `PUT` con 404 vuelve a crear el elemento. `Espacio` lo intenta cada 10 s, al hacer otro cambio con red y desde el indicador de la barra superior o la paleta («Sincronizar cambios sin conexión»).
 - **Sesión:** si al arrancar el refresh no llega al servidor, entra con el último usuario guardado; el token se renueva en la primera petición con red.

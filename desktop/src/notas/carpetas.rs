@@ -59,16 +59,16 @@ impl NotasView {
                             .cloned();
                         v.dialogo_carpeta(actual, w, cx)
                     }))
-                    .item(accion(
-                        "Eliminar carpeta",
-                        IconName::Trash,
-                        NotasView::confirmar_eliminar_carpeta,
-                    ))
+                    .item(accion("Eliminar carpeta", IconName::Trash, |v, w, cx| {
+                        if let Some(id) = v.filtro_carpeta {
+                            v.confirmar_eliminar_carpeta(id, w, cx);
+                        }
+                    }))
             })
     }
 
     /// `None` = crear (dentro de la carpeta filtrada); `Some` = renombrar.
-    fn dialogo_carpeta(
+    pub(super) fn dialogo_carpeta(
         &mut self,
         carpeta: Option<Carpeta>,
         window: &mut Window,
@@ -153,10 +153,12 @@ impl NotasView {
         .detach();
     }
 
-    fn confirmar_eliminar_carpeta(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.filtro_carpeta else {
-            return;
-        };
+    pub(super) fn confirmar_eliminar_carpeta(
+        &mut self,
+        id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let vista = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let vista = vista.clone();
@@ -187,7 +189,14 @@ impl NotasView {
                 .await;
             this.update_in(cx, |this, window, cx| match r {
                 Ok(()) => {
-                    this.filtro_carpeta = None;
+                    // Su contenido sube a la carpeta superior.
+                    if this.filtro_carpeta == Some(id) {
+                        this.filtro_carpeta = this
+                            .carpetas
+                            .iter()
+                            .find(|c| c.id == id)
+                            .and_then(|c| c.padre_id);
+                    }
                     this.cargar(window, cx);
                 }
                 Err(e) => window.push_notification(

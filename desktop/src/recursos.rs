@@ -28,6 +28,7 @@ icon_assets!(
         Hexagon,
         Kanban,
         Key,
+        LayoutGrid,
         LayoutTemplate,
         List,
         ListChecks,

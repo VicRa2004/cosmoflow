@@ -6,7 +6,7 @@ use gpui_kit::SharedString;
 use gpui_kit::component::select::SelectItem;
 use serde_json::json;
 
-use crate::modelos::{Carpeta, Nota};
+use crate::modelos::{Carpeta, Nota, NotaIndice};
 
 /// Opción del selector de carpetas (incluye la opción nula inicial).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +57,53 @@ pub fn carpetas_en_arbol(carpetas: &[Carpeta]) -> Vec<(&Carpeta, usize)> {
         }
     }
     salida
+}
+
+/// Carpetas desde la raíz hasta `id` (incluida); vacío en la raíz o si no existe.
+pub fn cadena_de(id: Option<i64>, carpetas: &[Carpeta]) -> Vec<&Carpeta> {
+    let mut cadena = vec![];
+    let mut actual = id;
+    // El límite corta un ciclo, imposible en datos sanos.
+    while let Some(c) = actual.and_then(|id| carpetas.iter().find(|c| c.id == id))
+        && cadena.len() < 100
+    {
+        cadena.push(c);
+        actual = c.padre_id;
+    }
+    cadena.reverse();
+    cadena
+}
+
+/// Una carpeta no puede entrar en sí misma ni en una descendiente.
+pub fn carpeta_cabe_en(id: i64, destino: Option<i64>, carpetas: &[Carpeta]) -> bool {
+    !cadena_de(destino, carpetas).iter().any(|c| c.id == id)
+}
+
+/// Subcarpetas (por nombre) y notas (fijadas primero y por título) que se ven al abrir
+/// `carpeta_id`. Lo que está en una carpeta desconocida se ve en la raíz.
+pub fn contenido_de<'a>(
+    carpeta_id: Option<i64>,
+    carpetas: &'a [Carpeta],
+    notas: &'a [NotaIndice],
+) -> (Vec<&'a Carpeta>, Vec<&'a NotaIndice>) {
+    let conocidas: HashSet<i64> = carpetas.iter().map(|c| c.id).collect();
+    let dentro = |padre: Option<i64>| padre.filter(|id| conocidas.contains(id)) == carpeta_id;
+    let mut subcarpetas: Vec<_> = carpetas.iter().filter(|c| dentro(c.padre_id)).collect();
+    subcarpetas.sort_by_cached_key(|c| c.nombre.to_lowercase());
+    let mut notas: Vec<_> = notas.iter().filter(|n| dentro(n.carpeta_id)).collect();
+    notas.sort_by_cached_key(|n| (!n.is_fijada, n.titulo.to_lowercase()));
+    (subcarpetas, notas)
+}
+
+/// «Vacía», «1 elemento»… según las subcarpetas y notas directas de la carpeta.
+pub fn etiqueta_elementos(id: i64, carpetas: &[Carpeta], notas: &[NotaIndice]) -> String {
+    let total = carpetas.iter().filter(|c| c.padre_id == Some(id)).count()
+        + notas.iter().filter(|n| n.carpeta_id == Some(id)).count();
+    match total {
+        0 => "Vacía".into(),
+        1 => "1 elemento".into(),
+        n => format!("{n} elementos"),
+    }
 }
 
 /// Construye las opciones para el `Select` de carpetas con una opción inicial `None`.
@@ -132,6 +179,25 @@ pub fn construir_cuerpo_actualizar(
         "carpetaId": carpeta_id,
         "tagIds": tag_ids,
     })
+}
+
+/// Si el formulario difiere de la nota que se edita. `None`: se está creando, y solo cuenta lo
+/// escrito (la carpeta viene puesta).
+pub fn hay_cambios(
+    titulo: &str,
+    contenido: &str,
+    carpeta_id: Option<i64>,
+    tag_ids: &[i64],
+    nota: Option<&Nota>,
+) -> bool {
+    let Some(n) = nota else {
+        return !titulo.trim().is_empty() || !contenido.trim().is_empty() || !tag_ids.is_empty();
+    };
+    let tags = |ids: &[i64]| ids.iter().copied().collect::<HashSet<_>>();
+    titulo != n.titulo
+        || contenido != n.contenido
+        || carpeta_id != n.carpeta_id
+        || tags(tag_ids) != tags(&n.tag_ids)
 }
 
 /// Ordena fijadas primero y luego por fecha de actualización descendente.
@@ -239,6 +305,97 @@ mod tests {
             .map(|(c, nivel)| (c.id, nivel))
             .collect();
         assert_eq!(arbol, vec![(1, 0), (2, 1), (3, 0), (4, 0), (5, 0), (6, 0)]);
+    }
+
+    fn indice(id: i64, titulo: &str, carpeta_id: Option<i64>, is_fijada: bool) -> NotaIndice {
+        NotaIndice {
+            id,
+            titulo: titulo.into(),
+            is_fijada,
+            updated_at: String::new(),
+            carpeta_id,
+        }
+    }
+
+    #[test]
+    fn hay_cambios_al_editar_compara_cada_campo() {
+        let n = Nota {
+            titulo: "T".into(),
+            contenido: "c".into(),
+            carpeta_id: Some(1),
+            tag_ids: vec![1, 2],
+            ..Nota::default()
+        };
+        let n = Some(&n);
+        assert!(
+            !hay_cambios("T", "c", Some(1), &[2, 1], n),
+            "el orden de tags da igual"
+        );
+        assert!(hay_cambios("T2", "c", Some(1), &[1, 2], n));
+        assert!(hay_cambios("T", "", Some(1), &[1, 2], n));
+        assert!(hay_cambios("T", "c", None, &[1, 2], n));
+        assert!(hay_cambios("T", "c", Some(1), &[1], n));
+    }
+
+    #[test]
+    fn hay_cambios_al_crear_solo_si_se_escribio_algo() {
+        assert!(!hay_cambios(" ", "", Some(1), &[], None));
+        assert!(hay_cambios("T", "", None, &[], None));
+        assert!(hay_cambios("", "c", None, &[], None));
+        assert!(hay_cambios("", "", None, &[3], None));
+    }
+
+    #[test]
+    fn cadena_de_va_de_la_raiz_a_la_carpeta_y_corta_ciclos() {
+        let carpetas = vec![
+            carpeta(1, "Trabajo", None),
+            carpeta(2, "Proyectos", Some(1)),
+            carpeta(4, "Ciclo A", Some(5)),
+            carpeta(5, "Ciclo B", Some(4)),
+        ];
+        let ids = |id| -> Vec<i64> { cadena_de(id, &carpetas).iter().map(|c| c.id).collect() };
+        assert_eq!(ids(Some(2)), [1, 2]);
+        assert!(ids(None).is_empty() && ids(Some(99)).is_empty());
+        assert_eq!(ids(Some(4)).len(), 100);
+    }
+
+    #[test]
+    fn una_carpeta_no_cabe_en_si_misma_ni_en_sus_descendientes() {
+        let carpetas = vec![
+            carpeta(1, "a", None),
+            carpeta(2, "b", Some(1)),
+            carpeta(3, "c", Some(2)),
+            carpeta(4, "d", None),
+        ];
+        assert!(!carpeta_cabe_en(1, Some(1), &carpetas));
+        assert!(!carpeta_cabe_en(1, Some(3), &carpetas));
+        assert!(carpeta_cabe_en(1, Some(4), &carpetas));
+        assert!(carpeta_cabe_en(3, Some(1), &carpetas));
+        assert!(carpeta_cabe_en(3, None, &carpetas));
+    }
+
+    #[test]
+    fn contenido_de_ordena_y_lleva_lo_huerfano_a_la_raiz() {
+        let carpetas = vec![
+            carpeta(1, "viajes", None),
+            carpeta(2, "Casa", None),
+            carpeta(3, "Sub", Some(1)),
+            carpeta(4, "Huérfana", Some(99)),
+        ];
+        let notas = vec![
+            indice(1, "b", None, false),
+            indice(2, "A", None, false),
+            indice(3, "z", None, true),
+            indice(4, "dentro", Some(1), false),
+            indice(5, "c huérfana", Some(99), false),
+        ];
+        let (c, n) = contenido_de(None, &carpetas, &notas);
+        assert_eq!(c.iter().map(|c| c.id).collect::<Vec<_>>(), [2, 4, 1]);
+        assert_eq!(n.iter().map(|n| n.id).collect::<Vec<_>>(), [3, 2, 1, 5]);
+        let (c, n) = contenido_de(Some(1), &carpetas, &notas);
+        assert_eq!((c.len(), n.len()), (1, 1));
+        assert_eq!(etiqueta_elementos(1, &carpetas, &notas), "2 elementos");
+        assert_eq!(etiqueta_elementos(3, &carpetas, &notas), "Vacía");
     }
 
     #[test]
