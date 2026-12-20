@@ -117,6 +117,14 @@ class _FakeBackendAdapter implements HttpClientAdapter {
           'isAdmin': true,
           'roles': const <Map<String, dynamic>>[],
         },
+        <String, dynamic>{
+          'usuarioId': 2,
+          'nombre': 'Carlos Ruiz',
+          'email': 'carlos@acme.com',
+          'avatarUrl': null,
+          'isAdmin': false,
+          'roles': const <Map<String, dynamic>>[],
+        },
       ]);
     }
     if (options.method == 'GET' && options.path == '/tareas/99') {
@@ -129,6 +137,7 @@ class _FakeBackendAdapter implements HttpClientAdapter {
         'organizacionId': 10,
         'equipoId': 20,
         'responsableIds': <int>[1],
+        'asignadoPor': <String, int>{'1': 2},
         'tagIds': const <int>[],
         'subtareas': const <Map<String, dynamic>>[],
       });
@@ -332,7 +341,10 @@ void main() {
       expect(find.text('Acme Corp · Backend'), findsOneWidget);
       // Responsable resuelto con nombre real y AvatarUsuario
       expect(find.text('Ana García'), findsOneWidget);
-      expect(find.byType(AvatarUsuario), findsOneWidget);
+      // Asignador resuelto con nombre real y AvatarUsuario
+      expect(find.text('Asignada por'), findsOneWidget);
+      expect(find.text('Carlos Ruiz'), findsOneWidget);
+      expect(find.byType(AvatarUsuario), findsNWidgets(2));
     },
   );
 
@@ -375,6 +387,7 @@ void main() {
       expect(find.text('Personal'), findsNothing);
       expect(find.text('Ubicación'), findsNothing);
       expect(find.text('Responsables'), findsNothing);
+      expect(find.text('Asignada por'), findsNothing);
     },
   );
 
@@ -417,8 +430,23 @@ void main() {
       expect(find.text('Equipo · Backend'), findsOneWidget);
       expect(find.text('Acme Corp · Backend'), findsOneWidget);
       expect(find.text('Ana García'), findsOneWidget);
+      expect(find.text('Asignada por'), findsNothing);
       expect(find.text('…'), findsWidgets);
       expect(find.text('Usuario #999'), findsNothing);
     },
   );
+
+  test('TareaDto parsea y serializa asignadoPor correctamente', () {
+    final tarea = TareaDto.fromJson(<String, dynamic>{
+      'id': 5,
+      'titulo': 'Con asignador',
+      'contenido': '',
+      'estado': 'pendiente',
+      'prioridad': 'media',
+      'responsableIds': <int>[1, 3],
+      'asignadoPor': <String, int>{'1': 2, '3': 2},
+    });
+    expect(tarea.asignadoPor, <int, int>{1: 2, 3: 2});
+    expect(tarea.toJson()['asignadoPor'], <String, int>{'1': 2, '3': 2});
+  });
 }
