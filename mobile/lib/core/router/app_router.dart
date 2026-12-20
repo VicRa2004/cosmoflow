@@ -14,6 +14,7 @@ import '../../modules/notas/api/notas_api.dart';
 import '../../modules/notas/pages/nota_detalle_page.dart';
 import '../../modules/notas/pages/nota_editor_page.dart';
 import '../../modules/notas/pages/notas_page.dart';
+import '../../modules/notas/pages/wikilink_page.dart';
 import '../../modules/notificaciones/api/notificaciones_api.dart';
 import '../../modules/notificaciones/pages/notificaciones_page.dart';
 import '../../modules/notificaciones/pages/notificaciones_preferencias_page.dart';
@@ -31,6 +32,7 @@ import '../../modules/papelera/api/papelera_api.dart';
 import '../../modules/papelera/pages/papelera_page.dart';
 import '../../modules/perfil/api/perfil_api.dart';
 import '../../modules/perfil/pages/calendario_suscripcion_page.dart';
+import '../../modules/perfil/pages/conexiones_page.dart';
 import '../../modules/perfil/pages/dos_pasos_page.dart';
 import '../../modules/perfil/pages/perfil_page.dart';
 import '../../modules/perfil/pages/sesiones_activas_page.dart';
@@ -292,6 +294,13 @@ GoRouter crearAppRouter({
         ),
       ),
       GoRoute(
+        path: '/perfil/conexiones',
+        builder: (context, state) => ConexionesPage(
+          perfilApi: perfilApi,
+          cargarAlIniciar: cargarDatosIniciales,
+        ),
+      ),
+      GoRoute(
         path: '/tags',
         builder: (context, state) => TagsPage(
           sesionStore: sesionStore,
@@ -414,6 +423,17 @@ GoRouter crearAppRouter({
         builder: (context, state) => NotaEditorPage(
           notasApi: notasApi,
           args: state.extra as NotaEditorArgs? ?? const NotaEditorArgs(),
+        ),
+      ),
+      GoRoute(
+        path: '/notas/enlace',
+        builder: (context, state) => WikilinkPage(
+          titulo: state.uri.queryParameters['titulo'] ?? '',
+          proyectoId: int.tryParse(
+            state.uri.queryParameters['proyectoId'] ?? '',
+          ),
+          sesionStore: sesionStore,
+          notasApi: notasApi,
         ),
       ),
       GoRoute(

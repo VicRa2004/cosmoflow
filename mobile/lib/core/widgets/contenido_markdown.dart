@@ -5,15 +5,23 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/adjuntos_api.dart';
 import '../theme/colores_noche_indigo.dart';
 import '../theme/tema_app.dart';
+import '../utils/wikilinks.dart';
 import 'adjunto_imagen.dart';
 
 /// Contenido Markdown de tareas y notas con la tipografía del tema.
-/// Los enlaces http(s) y mailto se abren fuera de la app.
+/// Los enlaces http(s) y mailto se abren fuera de la app; los `[[wikilinks]]`
+/// delegan en [onTapWikilink].
 class ContenidoMarkdown extends StatelessWidget {
-  const ContenidoMarkdown({super.key, required this.texto, this.adjuntosApi});
+  const ContenidoMarkdown({
+    super.key,
+    required this.texto,
+    this.adjuntosApi,
+    this.onTapWikilink,
+  });
 
   final String texto;
   final AdjuntosApi? adjuntosApi;
+  final ValueChanged<String>? onTapWikilink;
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +59,17 @@ class ContenidoMarkdown extends StatelessWidget {
       ),
     );
     return MarkdownBody(
-      data: texto,
+      data: convertirWikilinks(texto),
       selectable: true,
       styleSheet: hoja,
-      onTapLink: (_, href, _) => abrirEnlace(context, href),
+      onTapLink: (_, href, _) {
+        if (href != null && href.startsWith('wikilink:')) {
+          final titulo = tituloDeWikilink(href);
+          if (titulo.isNotEmpty) onTapWikilink?.call(titulo);
+          return;
+        }
+        abrirEnlace(context, href);
+      },
       imageBuilder: (uri, title, alt) {
         final ruta = uri.toString();
         if (adjuntosApi != null && ruta.startsWith('/api/adjuntos/')) {

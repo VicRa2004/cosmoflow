@@ -7,6 +7,7 @@ import 'package:cosmoflow_mobile/core/auth/sesion_store.dart';
 import 'package:cosmoflow_mobile/core/auth/usuario_sesion.dart';
 import 'package:cosmoflow_mobile/core/theme/tema_app.dart';
 import 'package:cosmoflow_mobile/modules/dashboard/pages/dashboard_page.dart';
+import 'package:cosmoflow_mobile/modules/organizaciones/api/organizaciones_api.dart';
 import 'package:cosmoflow_mobile/modules/organizaciones/services/contexto_organizacion_cache.dart';
 import 'package:cosmoflow_mobile/modules/tareas/acciones_tarea.dart';
 import 'package:cosmoflow_mobile/modules/tareas/api/tareas_api.dart';
@@ -199,6 +200,56 @@ class _FakeTareasPendientesAdapter implements HttpClientAdapter {
       return _okJson(actual);
     }
 
+    if (options.method == 'GET' && options.path == '/organizaciones/10') {
+      return _okJson(<String, dynamic>{
+        'id': 10,
+        'nombre': 'Acme',
+        'slug': 'acme',
+      });
+    }
+
+    if (options.method == 'GET' &&
+        options.path == '/organizaciones/10/equipos') {
+      return _okJson(<Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 20,
+          'organizacionId': 10,
+          'nombre': 'Diseño',
+          'miembroIds': <int>[7, 99],
+        },
+      ]);
+    }
+
+    if (options.method == 'GET' &&
+        options.path == '/organizaciones/10/proyectos') {
+      return _okJson(<Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 30,
+          'organizacionId': 10,
+          'nombre': 'App móvil',
+          'miembroIds': <int>[7, 99],
+        },
+      ]);
+    }
+
+    if (options.method == 'GET' &&
+        options.path == '/organizaciones/10/miembros') {
+      return _okJson(<Map<String, dynamic>>[
+        <String, dynamic>{
+          'usuarioId': 7,
+          'nombre': 'Ana',
+          'email': 'ana@dev.com',
+          'rol': 'miembro',
+        },
+        <String, dynamic>{
+          'usuarioId': 99,
+          'nombre': 'Carlos',
+          'email': 'carlos@dev.com',
+          'rol': 'admin',
+        },
+      ]);
+    }
+
     return ResponseBody.fromString('{"error":"No encontrado"}', 404);
   }
 
@@ -329,7 +380,11 @@ void main() {
 
       await tester.pumpWidget(
         _envolver(
-          DashboardPage(sesionStore: sesion, tareasApi: api),
+          DashboardPage(
+            sesionStore: sesion,
+            tareasApi: api,
+            organizacionesApi: OrganizacionesApi(apiClient: apiClient),
+          ),
           ancho: 360,
           escalaTexto: 1.3,
         ),
@@ -384,6 +439,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Revisar PR de notificaciones'), findsOneWidget);
+      expect(find.text('Acme · App móvil'), findsOneWidget);
+      expect(find.text('Carlos'), findsOneWidget);
       expect(find.text('Devolver'), findsOneWidget);
       expect(find.text('Aprobar'), findsOneWidget);
 
@@ -400,6 +457,19 @@ void main() {
 
       expect(find.text('Informe trimestral enviado'), findsOneWidget);
       expect(find.text('Diseñar pantalla de perfil'), findsOneWidget);
+      expect(find.text('Acme · Diseño'), findsNWidgets(2));
+      expect(find.text('Ana'), findsNWidgets(2));
+      expect(find.text('En revisión'), findsNWidgets(2));
+      final botonesEnRevision = tester
+          .widgetList<OutlinedButton>(
+            find.ancestor(
+              of: find.text('En revisión'),
+              matching: find.byType(OutlinedButton),
+            ),
+          )
+          .toList();
+      expect(botonesEnRevision, hasLength(2));
+      expect(botonesEnRevision.every((b) => b.onPressed == null), isTrue);
       expect(find.text('Aprobar'), findsNothing);
       expect(find.text('Devolver'), findsNothing);
       expect(find.text('Entregar'), findsNothing);

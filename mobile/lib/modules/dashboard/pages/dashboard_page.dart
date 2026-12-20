@@ -52,6 +52,7 @@ class _DashboardPageState extends State<DashboardPage> {
   List<TareaDto> _esperando = const <TareaDto>[];
   List<TareaDto> _todas = const <TareaDto>[];
   Map<int, UbicacionTarea> _ubicaciones = const <int, UbicacionTarea>{};
+  Map<int, List<String>> _responsables = const <int, List<String>>{};
   int _totalPorHacer = 0;
   int _totalPorRevisar = 0;
   int _totalEsperando = 0;
@@ -128,8 +129,20 @@ class _DashboardPageState extends State<DashboardPage> {
           ...resultados[2].datos,
           ...resultados[3].datos,
         ];
+        final enRevision = <TareaDto>[
+          ...resultados[1].datos,
+          ...resultados[2].datos,
+        ];
         final mapa = await cache.resolverParaTareas(todas);
-        if (mounted) setState(() => _ubicaciones = mapa);
+        final mapaResponsables = await cache.resolverResponsablesParaTareas(
+          enRevision,
+        );
+        if (mounted) {
+          setState(() {
+            _ubicaciones = mapa;
+            _responsables = mapaResponsables;
+          });
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -347,6 +360,7 @@ class _DashboardPageState extends State<DashboardPage> {
             ListaRevision(
               tareas: _porRevisar,
               ubicaciones: _ubicaciones,
+              responsables: _responsables,
               cargando: _isCargando,
               mensajeError: _mensajeError,
               puedeActualizar: puedeActualizar,
@@ -363,6 +377,7 @@ class _DashboardPageState extends State<DashboardPage> {
             ListaRevision(
               tareas: _esperando,
               ubicaciones: _ubicaciones,
+              responsables: _responsables,
               cargando: _isCargando,
               mensajeError: _mensajeError,
               puedeActualizar: puedeActualizar,

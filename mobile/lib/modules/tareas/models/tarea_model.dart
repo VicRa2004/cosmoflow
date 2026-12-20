@@ -99,6 +99,7 @@ class TareaDto {
     this.isFijada = false,
     this.tagIds = const <int>[],
     this.responsableIds = const <int>[],
+    this.asignadoPor = const <int, int>{},
     this.revisorIds = const <int>[],
     this.subtareas = const <SubtareaDto>[],
     this.organizacionId,
@@ -120,6 +121,7 @@ class TareaDto {
   final bool isFijada;
   final List<int> tagIds;
   final List<int> responsableIds;
+  final Map<int, int> asignadoPor;
   final List<int> revisorIds;
   final List<SubtareaDto> subtareas;
   final int? organizacionId;
@@ -145,6 +147,7 @@ class TareaDto {
     bool? isFijada,
     List<int>? tagIds,
     List<int>? responsableIds,
+    Map<int, int>? asignadoPor,
     List<int>? revisorIds,
     List<SubtareaDto>? subtareas,
     Object? organizacionId = _sinCambioTarea,
@@ -170,6 +173,7 @@ class TareaDto {
       isFijada: isFijada ?? this.isFijada,
       tagIds: tagIds ?? this.tagIds,
       responsableIds: responsableIds ?? this.responsableIds,
+      asignadoPor: asignadoPor ?? this.asignadoPor,
       revisorIds: revisorIds ?? this.revisorIds,
       subtareas: subtareas ?? this.subtareas,
       organizacionId: identical(organizacionId, _sinCambioTarea)
@@ -203,6 +207,9 @@ class TareaDto {
     'isFijada': isFijada,
     'tagIds': tagIds,
     'responsableIds': responsableIds,
+    'asignadoPor': <String, int>{
+      for (final entry in asignadoPor.entries) '${entry.key}': entry.value,
+    },
     'revisorIds': revisorIds,
     'subtareas': subtareas.map((s) => s.toJson()).toList(growable: false),
     'organizacionId': organizacionId,
@@ -236,6 +243,19 @@ class TareaDto {
       return const <int>[];
     }
 
+    Map<int, int> parsearAsignadoPor(dynamic valor) {
+      if (valor is! Map) return const <int, int>{};
+      final mapa = <int, int>{};
+      valor.forEach((k, v) {
+        final responsableId = k is num ? k.toInt() : int.tryParse('$k');
+        final asignadorId = v is num ? v.toInt() : int.tryParse('$v');
+        if (responsableId != null && asignadorId != null) {
+          mapa[responsableId] = asignadorId;
+        }
+      });
+      return mapa;
+    }
+
     final rawSubtareas = json['subtareas'];
     final listaSubtareas = rawSubtareas is List
         ? rawSubtareas
@@ -256,6 +276,7 @@ class TareaDto {
       isFijada: json['isFijada'] as bool? ?? false,
       tagIds: parsearListaIds(json['tagIds']),
       responsableIds: parsearListaIds(json['responsableIds']),
+      asignadoPor: parsearAsignadoPor(json['asignadoPor']),
       revisorIds: parsearListaIds(json['revisorIds']),
       subtareas: listaSubtareas,
       organizacionId: (json['organizacionId'] as num?)?.toInt(),

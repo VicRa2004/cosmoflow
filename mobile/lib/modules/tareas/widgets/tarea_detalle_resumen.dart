@@ -181,6 +181,7 @@ class ResumenPropiedadesTarea extends StatelessWidget {
     super.key,
     required this.tarea,
     required this.responsables,
+    this.asignadoPor = const <({String nombre, String? avatarUrl})>[],
     this.ubicacion,
     this.tareaPrincipal,
     this.onAbrirPrincipal,
@@ -188,6 +189,7 @@ class ResumenPropiedadesTarea extends StatelessWidget {
 
   final TareaDto tarea;
   final List<({String nombre, String? avatarUrl})> responsables;
+  final List<({String nombre, String? avatarUrl})> asignadoPor;
   final UbicacionTarea? ubicacion;
   final TareaDto? tareaPrincipal;
   final VoidCallback? onAbrirPrincipal;
@@ -301,6 +303,36 @@ class ResumenPropiedadesTarea extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       r.nombre,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      if (tarea.isCompartida && asignadoPor.isNotEmpty)
+        _FilaPropiedadCompacta(
+          icono: LucideIcons.userCheck,
+          etiqueta: 'Asignada por',
+          contenido: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.end,
+            children: <Widget>[
+              for (final a in asignadoPor)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    AvatarUsuario(
+                      nombre: a.nombre,
+                      avatarUrl: a.avatarUrl,
+                      tamano: 22,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      a.nombre,
                       style: textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                       ),

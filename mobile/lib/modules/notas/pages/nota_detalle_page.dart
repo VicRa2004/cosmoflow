@@ -13,10 +13,12 @@ import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../api/notas_api.dart';
 import '../models/nota_model.dart';
+import '../widgets/enlaces_entrantes_section.dart';
 import '../widgets/mover_a_carpeta_sheet.dart';
+import 'historial_nota_page.dart';
 import 'nota_editor_page.dart';
 
-enum _MenuNotaDetalle { mover, duplicar, eliminar }
+enum _MenuNotaDetalle { historial, mover, duplicar, eliminar }
 
 /// `/notas/:id`: lectura editorial limpia estilo Obsidian / Apple Notes.
 class NotaDetallePage extends StatefulWidget {
@@ -39,7 +41,10 @@ class NotaDetallePage extends StatefulWidget {
 
 class _NotaDetallePageState extends State<NotaDetallePage> {
   late NotaDto? _nota = widget.args.nota;
+  List<EnlaceEntranteDto> _enlacesEntrantes = const <EnlaceEntranteDto>[];
   String? _mensajeError;
+
+  bool get _tieneRed => widget.notasApi.conectividad?.tieneRed ?? true;
 
   @override
   void initState() {
@@ -51,11 +56,48 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
     try {
       final nota = await widget.notasApi.obtenerUno(widget.id);
       if (mounted) setState(() => _nota = nota);
+      if (!nota.esLocal && _tieneRed) {
+        _cargarEnlacesEntrantes(nota.id);
+      }
     } catch (_) {
       if (mounted && _nota == null) {
         setState(() => _mensajeError = 'No se pudo cargar la nota.');
       }
     }
+  }
+
+  Future<void> _cargarEnlacesEntrantes(int notaId) async {
+    try {
+      final enlaces = await widget.notasApi.obtenerEnlacesEntrantes(notaId);
+      if (mounted) setState(() => _enlacesEntrantes = enlaces);
+    } catch (_) {}
+  }
+
+  Future<void> _abrirHistorial(NotaDto nota) async {
+    final restaurada = await Navigator.of(context).push<NotaDto>(
+      MaterialPageRoute<NotaDto>(
+        builder: (_) => HistorialNotaPage(
+          notaId: nota.id,
+          notasApi: widget.notasApi,
+          puedeRestaurar: widget.sesionStore.puede('notas:actualizar'),
+        ),
+      ),
+    );
+    if (restaurada != null && mounted) {
+      setState(() => _nota = restaurada);
+      if (!restaurada.esLocal && _tieneRed) {
+        _cargarEnlacesEntrantes(restaurada.id);
+      }
+    }
+  }
+
+  Future<void> _abrirWikilink(NotaDto nota, String titulo) async {
+    final query = <String, String>{
+      'titulo': titulo,
+      if (nota.proyectoId != null) 'proyectoId': '${nota.proyectoId}',
+    };
+    final uri = Uri(path: '/notas/enlace', queryParameters: query);
+    await context.push<void>(uri.toString());
   }
 
   Future<void> _editar(NotaDto nota) async {
@@ -164,7 +206,9 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
     final puedeActualizar = store.puede('notas:actualizar');
     final puedeCrear = store.puede('notas:crear');
     final puedeEliminar = store.puede('notas:eliminar');
-    final tieneMenu = puedeActualizar || puedeCrear || puedeEliminar;
+    final puedeHistorial = nota != null && !nota.esLocal && _tieneRed;
+    final tieneMenu =
+        puedeHistorial || puedeActualizar || puedeCrear || puedeEliminar;
 
     return Scaffold(
       backgroundColor: colores.superficie,
@@ -190,11 +234,17 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
             PopupMenuButton<_MenuNotaDetalle>(
               icon: const Icon(LucideIcons.ellipsisVertical),
               onSelected: (accion) => switch (accion) {
+                _MenuNotaDetalle.historial => _abrirHistorial(nota),
                 _MenuNotaDetalle.mover => _mover(nota),
                 _MenuNotaDetalle.duplicar => _duplicar(nota),
                 _MenuNotaDetalle.eliminar => _eliminar(nota),
               },
               itemBuilder: (_) => <PopupMenuEntry<_MenuNotaDetalle>>[
+                if (puedeHistorial)
+                  const PopupMenuItem<_MenuNotaDetalle>(
+                    value: _MenuNotaDetalle.historial,
+                    child: Text('Historial de versiones'),
+                  ),
                 if (puedeActualizar)
                   const PopupMenuItem<_MenuNotaDetalle>(
                     value: _MenuNotaDetalle.mover,
@@ -279,9 +329,26 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
         const SizedBox(height: 18),
         Divider(color: colores.borde, height: 1),
         const SizedBox(height: 18),
-        ContenidoMarkdown(texto: nota.contenido),
-        if (!nota.esLocal &&
-            (widget.notasApi.conectividad?.tieneRed ?? true)) ...<Widget>[
+        ContenidoMarkdown(
+          texto: nota.contenido,
+          adjuntosApi: AdjuntosApi(apiClient: widget.notasApi.apiClient),
+          onTapWikilink: (titulo) => _abrirWikilink(nota, titulo),
+        ),
+        if (_enlacesEntrantes.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 24),
+          EnlacesEntrantesSection(
+            enlaces: _enlacesEntrantes,
+            onAbrir: (enlace) => context.push<void>(
+              '/notas/${enlace.id}',
+              extra: NotaEditorArgs(
+                tags: widget.args.tags,
+                carpetas: widget.args.carpetas,
+                proyectoId: widget.args.proyectoId ?? nota.proyectoId,
+              ),
+            ),
+          ),
+        ],
+        if (!nota.esLocal && _tieneRed) ...<Widget>[
           const SizedBox(height: 24),
           ArchivosAdjuntos(
             recurso: 'notas',
