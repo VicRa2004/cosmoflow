@@ -41,6 +41,7 @@ class NotasApi {
     int pagina = 1,
     int limite = 100,
     String? busqueda,
+    String? titulo,
     int? tagId,
     int? carpetaId,
     bool? fijada,
@@ -50,6 +51,20 @@ class NotasApi {
     final usarLocal = proyectoId == null && local != null && uid != null;
 
     if (usarLocal && _sinRed) {
+      if (titulo != null && titulo.trim().isNotEmpty) {
+        final todas = await local!.listarNotas(uid, pagina: 1, limite: 500);
+        final objetivo = titulo.trim().toLowerCase();
+        final coincidencias = todas.datos
+            .where((n) => n.titulo.trim().toLowerCase() == objetivo)
+            .take(limite)
+            .toList(growable: false);
+        return PaginaNotas(
+          datos: coincidencias,
+          pagina: 1,
+          totalPaginas: 1,
+          totalElementos: coincidencias.length,
+        );
+      }
       return local!.listarNotas(
         uid,
         pagina: pagina,
@@ -64,6 +79,9 @@ class NotasApi {
     final query = <String, dynamic>{'pagina': pagina, 'limite': limite};
     if (busqueda != null && busqueda.trim().isNotEmpty) {
       query['busqueda'] = busqueda.trim();
+    }
+    if (titulo != null && titulo.trim().isNotEmpty) {
+      query['titulo'] = titulo.trim();
     }
     if (tagId != null) query['tagId'] = tagId;
     if (carpetaId != null) query['carpetaId'] = carpetaId;
@@ -81,6 +99,7 @@ class NotasApi {
       );
       final sinFiltros =
           busqueda == null &&
+          titulo == null &&
           tagId == null &&
           carpetaId == null &&
           fijada != true &&
@@ -529,6 +548,53 @@ class NotasApi {
       }
       rethrow;
     }
+  }
+
+  /// Backlinks: notas del mismo ámbito que enlazan a esta (`GET /api/notas/{id}/enlaces-entrantes`).
+  Future<List<EnlaceEntranteDto>> obtenerEnlacesEntrantes(int id) async {
+    final response = await apiClient.dio.get<List<dynamic>>(
+      '/notas/$id/enlaces-entrantes',
+    );
+    conectividad?.marcarConRed();
+    return (response.data ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(EnlaceEntranteDto.fromJson)
+        .toList(growable: false);
+  }
+
+  /// Historial de versiones anteriores sin contenido (`GET /api/notas/{id}/versiones`).
+  Future<List<VersionNotaIndiceDto>> obtenerVersiones(int id) async {
+    final response = await apiClient.dio.get<List<dynamic>>(
+      '/notas/$id/versiones',
+    );
+    conectividad?.marcarConRed();
+    return (response.data ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(VersionNotaIndiceDto.fromJson)
+        .toList(growable: false);
+  }
+
+  /// Contenido completo de una versión anterior (`GET /api/notas/{id}/versiones/{versionId}`).
+  Future<VersionNotaDto> obtenerVersion(int id, int versionId) async {
+    final response = await apiClient.dio.get<Map<String, dynamic>>(
+      '/notas/$id/versiones/$versionId',
+    );
+    conectividad?.marcarConRed();
+    return VersionNotaDto.fromJson(response.data!);
+  }
+
+  /// Restaura una versión anterior (`POST /api/notas/{id}/versiones/{versionId}/restaurar`).
+  Future<NotaDto> restaurarVersion(int id, int versionId) async {
+    final response = await apiClient.dio.post<Map<String, dynamic>>(
+      '/notas/$id/versiones/$versionId/restaurar',
+    );
+    conectividad?.marcarConRed();
+    final dto = NotaDto.fromJson(response.data!);
+    final uid = _uid;
+    if (local != null && uid != null && dto.proyectoId == null) {
+      await local!.almacen.guardarNota(uid, dto);
+    }
+    return dto;
   }
 
   /// Lee el orden preferido de notas desde `/api/preferencias`.

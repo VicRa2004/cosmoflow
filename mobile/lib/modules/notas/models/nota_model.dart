@@ -149,3 +149,62 @@ class PaginaNotas {
     );
   }
 }
+
+/// Nota que enlaza a la nota actual mediante `[[wikilink]]` (`GET /api/notas/{id}/enlaces-entrantes`).
+class EnlaceEntranteDto {
+  const EnlaceEntranteDto({required this.id, required this.titulo});
+
+  final int id;
+  final String titulo;
+
+  factory EnlaceEntranteDto.fromJson(Map<String, dynamic> json) =>
+      EnlaceEntranteDto(
+        id: (json['id'] as num).toInt(),
+        titulo: json['titulo'] as String? ?? '',
+      );
+}
+
+/// Entrada del historial de una nota sin contenido (`GET /api/notas/{id}/versiones`).
+class VersionNotaIndiceDto {
+  const VersionNotaIndiceDto({
+    required this.id,
+    required this.titulo,
+    required this.editadaEn,
+  });
+
+  final int id;
+  final String titulo;
+  final DateTime editadaEn;
+
+  factory VersionNotaIndiceDto.fromJson(Map<String, dynamic> json) =>
+      VersionNotaIndiceDto(
+        id: (json['id'] as num).toInt(),
+        titulo: json['titulo'] as String? ?? '',
+        editadaEn:
+            DateTime.tryParse(json['editadaEn'] as String? ?? '') ??
+            DateTime.now(),
+      );
+}
+
+/// Detalle completo de una versión anterior (`GET /api/notas/{id}/versiones/{versionId}`).
+class VersionNotaDto {
+  const VersionNotaDto({
+    required this.id,
+    required this.titulo,
+    required this.editadaEn,
+    required this.contenido,
+  });
+
+  final int id;
+  final String titulo;
+  final DateTime editadaEn;
+  final String contenido;
+
+  factory VersionNotaDto.fromJson(Map<String, dynamic> json) => VersionNotaDto(
+    id: (json['id'] as num).toInt(),
+    titulo: json['titulo'] as String? ?? '',
+    editadaEn:
+        DateTime.tryParse(json['editadaEn'] as String? ?? '') ?? DateTime.now(),
+    contenido: json['contenido'] as String? ?? '',
+  );
+}

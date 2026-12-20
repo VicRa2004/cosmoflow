@@ -420,6 +420,13 @@ class _PerfilPageState extends State<PerfilPage> {
                 onTap: () => context.push('/perfil/sesiones'),
               ),
               _FilaPerfil(
+                icono: LucideIcons.bot,
+                colorIcono: colores.indigoMarca,
+                fondoIcono: colores.indigoSuave,
+                titulo: 'Tokens y conexiones MCP',
+                onTap: () => context.push('/perfil/conexiones'),
+              ),
+              _FilaPerfil(
                 icono: LucideIcons.keyRound,
                 titulo: 'Cambiar contraseña',
                 onTap: _abrirCambiarPassword,
