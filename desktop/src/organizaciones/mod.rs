@@ -57,6 +57,13 @@ impl PestanaOrg {
     }
 }
 
+/// Lo que se abre dentro de una organización.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DetalleOrg {
+    Proyecto(i64),
+    Equipo(i64),
+}
+
 struct DetalleCargado {
     org: Organizacion,
     proyectos: Vec<Proyecto>,
@@ -240,6 +247,30 @@ impl OrganizacionesView {
         if self.seleccion != Some(org_id) {
             self.seleccion = Some(org_id);
             self.limpiar_detalle();
+        }
+        self.cargar(window, cx);
+    }
+
+    /// Abre un proyecto o equipo desde fuera de la sección (búsqueda global).
+    pub fn abrir_detalle(
+        &mut self,
+        org_id: i64,
+        detalle: DetalleOrg,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Con un filtro escrito, la organización podría no salir en la lista.
+        // shortcut: la lista trae las 50 más recientes; paginarla si alguien pertenece a más.
+        self.busqueda
+            .update(cx, |e, cx| e.set_value(String::new(), window, cx));
+        self.seleccion = Some(org_id);
+        self.limpiar_detalle();
+        match detalle {
+            DetalleOrg::Proyecto(id) => self.proyecto_activo = Some(id),
+            DetalleOrg::Equipo(id) => {
+                self.pestana = PestanaOrg::Equipos;
+                self.equipo_activo = Some(id);
+            }
         }
         self.cargar(window, cx);
     }

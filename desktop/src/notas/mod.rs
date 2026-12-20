@@ -1,8 +1,12 @@
-//! Notas: lista ordenada con fijadas arriba, filtros por carpeta y tags,
-//! menú contextual y detalle/editor completo en Markdown.
+//! Notas: lista ordenada con fijadas arriba o cuadrícula de carpetas (`explorador.rs`), filtros
+//! por carpeta y tags, menú contextual y detalle/editor completo en Markdown, con wikilinks,
+//! enlaces entrantes e historial de versiones.
 
 mod carpetas;
 mod datos;
+mod explorador;
+mod historial;
+mod wikilinks;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
@@ -22,13 +26,14 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
-use crate::modelos::{Carpeta, Nota, Pagina, Tag};
+use crate::modelos::{Carpeta, Nota, NotaIndice, Pagina, Referencia, Tag};
 
 use datos::{
     OpcionCarpeta, construir_cuerpo_actualizar, construir_cuerpo_crear, extracto_nota,
     formatear_fecha, nota_coincide_filtros, opciones_carpeta, ordenar_notas, ruta_listado,
     validar_titulo,
 };
+use wikilinks::{convertir_wikilinks, titulo_de_wikilink};
 
 actions!(cosmoflow, [EditarNota, GuardarNota, CancelarEdicion]);
 
@@ -65,7 +70,19 @@ pub struct NotasView {
     carpetas: Vec<Carpeta>,
     notas: Vec<Nota>,
     total: i64,
+    /// Cuadrícula de carpetas en vez de lista (preferencia local).
+    vista_carpetas: bool,
+    /// Todas las notas personales, sin contenido, para la cuadrícula.
+    indice: Vec<NotaIndice>,
     seleccion: Option<i64>,
+    /// La seleccionada, pedida por id: puede no estar en `notas` (búsqueda global, wikilinks,
+    /// cuadrícula o una nota de proyecto). Si está, manda sobre la copia de `notas`.
+    abierta: Option<Nota>,
+    /// Nota cuya carga está en curso.
+    abriendo: Option<i64>,
+    /// Notas que enlazan a `enlaces_de` con `[[…]]`.
+    enlaces: Vec<Referencia>,
+    enlaces_de: Option<i64>,
     cargando: bool,
     error: Option<SharedString>,
     /// Descarta respuestas de una carga anterior si llegó una nueva petición entretanto.
@@ -147,7 +164,13 @@ impl NotasView {
             carpetas: vec![],
             notas: vec![],
             total: 0,
+            vista_carpetas: crate::preferencias::notas_en_carpetas(cx),
+            indice: vec![],
             seleccion: None,
+            abierta: None,
+            abriendo: None,
+            enlaces: vec![],
+            enlaces_de: None,
             cargando: false,
             error: None,
             revision: 0,
@@ -184,22 +207,16 @@ impl NotasView {
         let busqueda = self.busqueda.read(cx).value().trim().to_string();
         self.ultima_busqueda = busqueda.clone();
         let ruta = ruta_listado(&busqueda, self.filtro_tag, self.filtro_carpeta);
+        let explorando = self.explorando();
 
         cx.spawn_in(window, async move |this, cx| {
-            let (r_notas, r_tags, r_carpetas) = cx
+            let (r_notas, r_indice, r_tags, r_carpetas) = cx
                 .background_spawn(async move {
-                    let notas = api.get::<Pagina<Nota>>(&ruta);
-                    let tags = if cargar_catalogos {
-                        Some(api.get::<Pagina<Tag>>("/tags?limite=100"))
-                    } else {
-                        None
-                    };
-                    let carpetas = if cargar_catalogos {
-                        Some(api.get::<Vec<Carpeta>>("/carpetas"))
-                    } else {
-                        None
-                    };
-                    (notas, tags, carpetas)
+                    let notas = (!explorando).then(|| api.get::<Pagina<Nota>>(&ruta));
+                    let indice = explorando.then(|| api.get::<Vec<NotaIndice>>("/notas/indice"));
+                    let tags = cargar_catalogos.then(|| api.get::<Pagina<Tag>>("/tags?limite=100"));
+                    let carpetas = cargar_catalogos.then(|| api.get::<Vec<Carpeta>>("/carpetas"));
+                    (notas, indice, tags, carpetas)
                 })
                 .await;
 
@@ -218,28 +235,307 @@ impl NotasView {
                     }
                 }
                 if let Some(Ok(carpetas)) = r_carpetas {
+                    // Se empezó a editar (desde la búsqueda global) antes de conocer las carpetas:
+                    // sin esto el selector se quedaría en «Sin carpeta».
+                    let por_elegir = match this.modo {
+                        ModoEditor::Editar(id) => this.carpeta_desconocida(id),
+                        _ => None,
+                    };
                     this.carpetas = carpetas;
                     this.sincronizar_selectores_carpeta(window, cx);
+                    if por_elegir.is_some() {
+                        this.editor_carpeta_select
+                            .update(cx, |s, cx| s.set_selected_value(&por_elegir, window, cx));
+                    }
                 }
 
-                match r_notas {
-                    Ok(p) => {
-                        let seleccion_anterior = this.seleccion;
+                let seleccion_anterior = this.seleccion;
+                match (r_notas, r_indice) {
+                    (Some(Ok(p)), _) => {
                         this.total = p.total_elementos;
                         this.notas = p.datos;
                         ordenar_notas(&mut this.notas);
-                        if !this.notas.iter().any(|n| Some(n.id) == this.seleccion) {
-                            this.seleccion = this.notas.first().map(|n| n.id);
-                        }
-                        if matches!(this.modo, ModoEditor::Editar(id) if Some(id) != this.seleccion)
-                            && this.seleccion != seleccion_anterior
-                        {
-                            this.modo = ModoEditor::Lectura;
-                        }
+                        this.conciliar_seleccion(window, cx);
                     }
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    (_, Some(Ok(indice))) => {
+                        this.indice = indice;
+                        this.conciliar_seleccion(window, cx);
+                    }
+                    (Some(Err(e)), _) | (_, Some(Err(e))) => this.error = Some(e.mensaje.into()),
+                    (None, None) => {}
+                }
+                if matches!(this.modo, ModoEditor::Editar(id) if Some(id) != this.seleccion)
+                    && this.seleccion != seleccion_anterior
+                {
+                    this.modo = ModoEditor::Lectura;
                 }
                 cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Se ve la cuadrícula: buscar o filtrar por tag vuelve a la lista de resultados.
+    fn explorando(&self) -> bool {
+        self.vista_carpetas && self.ultima_busqueda.is_empty() && self.filtro_tag.is_none()
+    }
+
+    fn buscar_nota(&self, id: i64) -> Option<&Nota> {
+        self.abierta.iter().chain(&self.notas).find(|n| n.id == id)
+    }
+
+    /// Carpeta de la nota cuando no está entre las cargadas, que son solo las personales.
+    fn carpeta_desconocida(&self, id: i64) -> Option<i64> {
+        let carpeta_id = self.buscar_nota(id)?.carpeta_id?;
+        (!self.carpetas.iter().any(|c| c.id == carpeta_id)).then_some(carpeta_id)
+    }
+
+    /// Tras recargar: conserva la nota abierta (y la refresca si no vino en la lista) o elige
+    /// la primera.
+    fn conciliar_seleccion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let explorando = self.explorando();
+        match self.seleccion {
+            Some(id) if self.abriendo == Some(id) => {}
+            Some(id) if !explorando && self.notas.iter().any(|n| n.id == id) => {
+                self.abierta = None;
+            }
+            Some(id) if explorando || self.abierta.as_ref().is_some_and(|n| n.id == id) => {
+                self.traer_nota(id, window, cx);
+            }
+            _ => self.elegir_siguiente(),
+        }
+        self.cargar_enlaces(cx);
+    }
+
+    /// La primera de la lista; en la cuadrícula no se abre ninguna sola.
+    fn elegir_siguiente(&mut self) {
+        self.abierta = None;
+        self.seleccion = if self.explorando() {
+            None
+        } else {
+            self.notas.first().map(|n| n.id)
+        };
+    }
+
+    /// Abre una nota que puede no estar en la lista (búsqueda global, enlaces, cuadrícula).
+    pub fn abrir_por_id(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        if self.guardando {
+            return;
+        }
+        if self.abierta.as_ref().is_some_and(|n| n.id != id) {
+            self.abierta = None;
+        }
+        self.seleccion = Some(id);
+        self.modo = ModoEditor::Lectura;
+        self.traer_nota(id, window, cx);
+        self.cargar_enlaces(cx);
+        self.foco.focus(window, cx);
+        cx.notify();
+    }
+
+    fn traer_nota(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.abriendo = Some(id);
+        let api = crate::api(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let r = cx
+                .background_spawn(async move { api.get::<Nota>(&format!("/notas/{id}")) })
+                .await;
+            this.update_in(cx, |this, window, cx| {
+                // Se abrió otra, o ya llegó una versión más nueva al guardar.
+                if this.abriendo != Some(id) {
+                    return;
+                }
+                this.abriendo = None;
+                if this.seleccion != Some(id) {
+                    return;
+                }
+                match r {
+                    Ok(nota) => this.abierta = Some(nota),
+                    // Sin red pero con una copia a la vista: se sigue viendo.
+                    Err(e) if e.estado.is_none() && this.buscar_nota(id).is_some() => {}
+                    Err(e) => {
+                        if this.modo != ModoEditor::Editar(id) {
+                            this.elegir_siguiente();
+                            this.cargar_enlaces(cx);
+                        }
+                        // Un id local deja de existir al sincronizarse: no es un fallo.
+                        if id > 0 {
+                            window.push_notification(Notification::error(e.mensaje), cx);
+                        }
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Notas que enlazan a la abierta. Es un dato secundario: si falla, no se muestra.
+    fn cargar_enlaces(&mut self, cx: &mut Context<Self>) {
+        if self.enlaces_de != self.seleccion {
+            self.enlaces.clear();
+            self.enlaces_de = self.seleccion;
+        }
+        let Some(id) = self.seleccion.filter(|id| *id > 0) else {
+            return;
+        };
+        let api = crate::api(cx);
+        cx.spawn(async move |this, cx| {
+            let r = cx
+                .background_spawn(async move {
+                    api.get::<Vec<Referencia>>(&format!("/notas/{id}/enlaces-entrantes"))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Ok(enlaces) = r
+                    && this.enlaces_de == Some(id)
+                {
+                    this.enlaces = enlaces;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Refleja una nota cambiada (editada, fijada, movida o restaurada) en todas sus copias.
+    fn aplicar_nota(&mut self, nota: Nota, cx: &mut Context<Self>) {
+        if let Some(local) = self.indice.iter_mut().find(|n| n.id == nota.id) {
+            *local = NotaIndice::from(&nota);
+        }
+        if let Some(i) = self.notas.iter().position(|n| n.id == nota.id) {
+            if nota_coincide_filtros(&nota, self.filtro_tag, self.filtro_carpeta) {
+                self.notas[i] = nota.clone();
+                ordenar_notas(&mut self.notas);
+            } else {
+                self.notas.remove(i);
+                self.total = (self.total - 1).max(0);
+            }
+        }
+        if self.abriendo == Some(nota.id) {
+            self.abriendo = None;
+        }
+        if self.seleccion == Some(nota.id) {
+            self.abierta = Some(nota);
+            // Dependen del título, que pudo cambiar.
+            self.cargar_enlaces(cx);
+        }
+        cx.notify();
+    }
+
+    /// Añade una nota recién creada y la abre, aunque no cumpla los filtros.
+    fn incorporar_creada(&mut self, nota: Nota, window: &mut Window, cx: &mut Context<Self>) {
+        if nota.proyecto_id.is_none() {
+            self.indice.push(NotaIndice::from(&nota));
+            if !self.explorando()
+                && nota_coincide_filtros(&nota, self.filtro_tag, self.filtro_carpeta)
+            {
+                self.notas.push(nota.clone());
+                ordenar_notas(&mut self.notas);
+                self.total += 1;
+            }
+        }
+        self.mostrar_nota(nota, window, cx);
+    }
+
+    fn mostrar_nota(&mut self, nota: Nota, window: &mut Window, cx: &mut Context<Self>) {
+        self.modo = ModoEditor::Lectura;
+        self.seleccion = Some(nota.id);
+        self.abriendo = None;
+        self.abierta = Some(nota);
+        self.cargar_enlaces(cx);
+        self.foco.focus(window, cx);
+        cx.notify();
+    }
+
+    /// Destino de un `[[wikilink]]`: la nota con ese título en el mismo ámbito (personales o
+    /// del proyecto) o, si no existe, ofrece crearla.
+    fn abrir_wikilink(
+        &mut self,
+        titulo: String,
+        proyecto_id: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut ruta = format!("/notas?limite=1&titulo={}", crate::api::codificar(&titulo));
+        if let Some(id) = proyecto_id {
+            ruta.push_str(&format!("&proyectoId={id}"));
+        }
+        let api = crate::api(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let r = cx
+                .background_spawn(async move { api.get::<Pagina<Nota>>(&ruta) })
+                .await;
+            this.update_in(cx, |this, window, cx| match r {
+                Ok(p) => match p.datos.into_iter().next() {
+                    Some(nota) if !this.guardando => this.mostrar_nota(nota, window, cx),
+                    Some(_) => {}
+                    None => this.ofrecer_crear(titulo, proyecto_id, window, cx),
+                },
+                Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn ofrecer_crear(
+        &mut self,
+        titulo: String,
+        proyecto_id: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let vista = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            let vista = vista.clone();
+            let nueva = titulo.clone();
+            dialog
+                .title(format!("No hay ninguna nota «{titulo}»"))
+                .child(if proyecto_id.is_some() {
+                    "Se buscó en las notas de este proyecto."
+                } else {
+                    "Se buscó en tus notas personales."
+                })
+                .button_props(
+                    gpui_kit::component::dialog::DialogButtonProps::default()
+                        .ok_text("Crear nota")
+                        .show_cancel(true)
+                        .cancel_text("Cancelar"),
+                )
+                .on_ok(move |_, window, cx| {
+                    vista
+                        .update(cx, |v, cx| {
+                            v.crear_enlazada(nueva.clone(), proyecto_id, window, cx)
+                        })
+                        .ok();
+                    true
+                })
+        });
+    }
+
+    fn crear_enlazada(
+        &mut self,
+        titulo: String,
+        proyecto_id: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut cuerpo = json!({ "titulo": titulo });
+        if let Some(id) = proyecto_id {
+            cuerpo["proyectoId"] = json!(id);
+        }
+        let api = crate::api(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let r = cx
+                .background_spawn(async move { api.post::<Nota>("/notas", cuerpo) })
+                .await;
+            this.update_in(cx, |this, window, cx| match r {
+                Ok(nota) => this.incorporar_creada(nota, window, cx),
+                Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
             })
             .ok();
         })
@@ -316,13 +612,17 @@ impl NotasView {
         cx.notify();
     }
 
-    pub fn seleccionar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+    fn seleccionar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if self.guardando {
             return;
         }
         if self.seleccion != Some(id) || self.modo != ModoEditor::Lectura {
             self.seleccion = Some(id);
             self.modo = ModoEditor::Lectura;
+            // La copia de la lista es la buena al elegir desde ella.
+            self.abierta = None;
+            self.abriendo = None;
+            self.cargar_enlaces(cx);
         }
         self.foco.focus(window, cx);
         cx.notify();
@@ -338,10 +638,14 @@ impl NotasView {
         if self.guardando || self.modo == ModoEditor::Editar(id) {
             return;
         }
-        let Some(nota) = self.notas.iter().find(|n| n.id == id).cloned() else {
+        let Some(nota) = self.buscar_nota(id).cloned() else {
             return;
         };
-        self.seleccion = Some(id);
+        if self.seleccion != Some(id) {
+            self.seleccion = Some(id);
+            self.abierta = None;
+            self.cargar_enlaces(cx);
+        }
         self.editor_titulo
             .update(cx, |e, cx| e.set_value(nota.titulo, window, cx));
         self.editor_contenido
@@ -418,25 +722,7 @@ impl NotasView {
                         this.guardando = false;
                         match r {
                             Ok(creada) => {
-                                this.modo = ModoEditor::Lectura;
-                                if nota_coincide_filtros(
-                                    &creada,
-                                    this.filtro_tag,
-                                    this.filtro_carpeta,
-                                ) {
-                                    let id = creada.id;
-                                    this.notas.insert(0, creada);
-                                    ordenar_notas(&mut this.notas);
-                                    this.total += 1;
-                                    this.seleccion = Some(id);
-                                } else {
-                                    this.cargar_interno(false, window, cx);
-                                    window.push_notification(
-                                        Notification::success("Nota creada."),
-                                        cx,
-                                    );
-                                }
-                                this.foco.focus(window, cx);
+                                this.incorporar_creada(creada, window, cx);
                             }
                             Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
                         }
@@ -447,11 +733,10 @@ impl NotasView {
                 .detach();
             }
             ModoEditor::Editar(id) => {
-                let color_actual = self
-                    .notas
-                    .iter()
-                    .find(|n| n.id == id)
-                    .and_then(|n| n.color.clone());
+                let actual = self.buscar_nota(id);
+                let color_actual = actual.and_then(|n| n.color.clone());
+                // La que el selector no puede mostrar no cambia (p. ej. la de una nota de proyecto).
+                let carpeta_id = self.carpeta_desconocida(id).or(carpeta_id);
                 let cuerpo = construir_cuerpo_actualizar(
                     &titulo,
                     &contenido,
@@ -470,22 +755,7 @@ impl NotasView {
                         match r {
                             Ok(actualizada) => {
                                 this.modo = ModoEditor::Lectura;
-                                if nota_coincide_filtros(
-                                    &actualizada,
-                                    this.filtro_tag,
-                                    this.filtro_carpeta,
-                                ) {
-                                    if let Some(local) =
-                                        this.notas.iter_mut().find(|n| n.id == actualizada.id)
-                                    {
-                                        *local = actualizada;
-                                    }
-                                    ordenar_notas(&mut this.notas);
-                                } else {
-                                    this.notas.retain(|n| n.id != actualizada.id);
-                                    this.total = (this.total - 1).max(0);
-                                    this.seleccion = this.notas.first().map(|n| n.id);
-                                }
+                                this.aplicar_nota(actualizada, cx);
                                 this.foco.focus(window, cx);
                             }
                             Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
@@ -515,13 +785,7 @@ impl NotasView {
                 .await;
             this.update_in(cx, |this, window, cx| {
                 match r {
-                    Ok(actualizada) => {
-                        if let Some(local) = this.notas.iter_mut().find(|n| n.id == actualizada.id)
-                        {
-                            *local = actualizada;
-                        }
-                        ordenar_notas(&mut this.notas);
-                    }
+                    Ok(actualizada) => this.aplicar_nota(actualizada, cx),
                     Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
                 }
                 cx.notify();
@@ -533,10 +797,12 @@ impl NotasView {
 
     fn confirmar_eliminar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let titulo = self
-            .notas
-            .iter()
-            .find(|n| n.id == id)
+            .buscar_nota(id)
             .map(|n| n.titulo.clone())
+            .or_else(|| {
+                let nota = self.indice.iter().find(|n| n.id == id)?;
+                Some(nota.titulo.clone())
+            })
             .unwrap_or_default();
         let mensaje = if titulo.is_empty() {
             "Irá a la papelera; puedes restaurarla desde la web.".to_string()
@@ -572,11 +838,15 @@ impl NotasView {
             this.update_in(cx, |this, window, cx| {
                 match r {
                     Ok(()) => {
-                        this.notas.retain(|n| n.id != id);
-                        this.total = (this.total - 1).max(0);
+                        this.indice.retain(|n| n.id != id);
+                        if let Some(i) = this.notas.iter().position(|n| n.id == id) {
+                            this.notas.remove(i);
+                            this.total = (this.total - 1).max(0);
+                        }
                         if this.seleccion == Some(id) {
                             this.modo = ModoEditor::Lectura;
-                            this.seleccion = this.notas.first().map(|n| n.id);
+                            this.elegir_siguiente();
+                            this.cargar_enlaces(cx);
                         }
                         window.push_notification(
                             Notification::success("Nota enviada a la papelera."),
@@ -610,6 +880,7 @@ impl NotasView {
             None
         };
         let extracto = extracto_nota(&n.contenido, carpeta);
+        let arrastrado = explorador::Arrastrado::nota(n.id, n.carpeta_id, &n.titulo);
         let vista = cx.entity().downgrade();
 
         v_flex()
@@ -662,9 +933,7 @@ impl NotasView {
             })
             .context_menu(move |menu, _, _| {
                 let vista_editar = vista.clone();
-                let vista_fijar = vista.clone();
-                let vista_eliminar = vista.clone();
-                menu.item(
+                let menu = menu.item(
                     PopupMenuItem::new("Editar")
                         .icon(IconName::Pencil)
                         .on_click(move |_, window, cx| {
@@ -672,30 +941,8 @@ impl NotasView {
                                 .update(cx, |v, cx| v.iniciar_edicion_nota(id, window, cx))
                                 .ok();
                         }),
-                )
-                .item(
-                    PopupMenuItem::new(if is_fijada { "Desfijar" } else { "Fijar" })
-                        .icon(if is_fijada {
-                            IconName::PinOff
-                        } else {
-                            IconName::Pin
-                        })
-                        .on_click(move |_, window, cx| {
-                            vista_fijar
-                                .update(cx, |v, cx| v.alternar_fijada(id, !is_fijada, window, cx))
-                                .ok();
-                        }),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new("Eliminar")
-                        .icon(IconName::Delete)
-                        .on_click(move |_, window, cx| {
-                            vista_eliminar
-                                .update(cx, |v, cx| v.confirmar_eliminar(id, window, cx))
-                                .ok();
-                        }),
-                )
+                );
+                explorador::acciones_nota(menu, &arrastrado, is_fijada, &vista)
             })
     }
 
@@ -778,6 +1025,18 @@ impl NotasView {
                             })),
                     )
                     .child(
+                        Button::new("historial-nota")
+                            .icon(IconName::Clock)
+                            .ghost()
+                            .small()
+                            .tooltip("Historial de versiones")
+                            // Creada sin conexión: aún no tiene versiones en el servidor.
+                            .disabled(id < 0)
+                            .on_click(cx.listener(move |_, _, window, cx| {
+                                historial::abrir(id, cx.entity().downgrade(), window, cx);
+                            })),
+                    )
+                    .child(
                         Button::new("eliminar-nota")
                             .icon(IconName::Delete)
                             .ghost()
@@ -818,10 +1077,62 @@ impl NotasView {
                     .child("Sin contenido. Pulsa Editar para escribir.")
                     .into_any_element()
             } else {
-                TextView::markdown(("contenido-nota", id as u64), n.contenido.clone())
-                    .selectable(true)
-                    .into_any_element()
+                let vista = cx.entity().downgrade();
+                let proyecto_id = n.proyecto_id;
+                TextView::markdown(
+                    ("contenido-nota", id as u64),
+                    convertir_wikilinks(&n.contenido),
+                )
+                .selectable(true)
+                .on_link_click(move |url, evento, window, cx| {
+                    if !evento.standard_click() && !evento.is_middle_click() {
+                        return;
+                    }
+                    match titulo_de_wikilink(url) {
+                        Some(titulo) => {
+                            vista
+                                .update(cx, |v, cx| {
+                                    v.abrir_wikilink(titulo, proyecto_id, window, cx)
+                                })
+                                .ok();
+                        }
+                        None => cx.open_url(url),
+                    }
+                })
+                .into_any_element()
             })
+            .when(!self.enlaces.is_empty(), |d| {
+                d.child(self.enlaces_entrantes(cx))
+            })
+    }
+
+    /// «Enlazada desde»: las notas que enlazan a esta con `[[…]]`.
+    fn enlaces_entrantes(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .gap_1()
+            .pt_4()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .text_xs()
+                    .font_medium()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(format!("Enlazada desde ({})", self.enlaces.len())),
+            )
+            .children(self.enlaces.iter().map(|enlace| {
+                let id = enlace.id;
+                h_flex().child(
+                    Button::new(("enlace-entrante", id as u64))
+                        .ghost()
+                        .small()
+                        .icon(IconName::FileText)
+                        .label(enlace.titulo.clone())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.abrir_por_id(id, window, cx);
+                        })),
+                )
+            }))
     }
 
     fn detalle_edicion(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -831,7 +1142,11 @@ impl NotasView {
             (false, true) => "Crear",
             (false, false) => "Guardar",
         };
-        let tiene_metadatos = !self.carpetas.is_empty() || !self.tags.is_empty();
+        // Las carpetas y los tags cargados son los personales: no valen para una de proyecto.
+        let es_de_proyecto = matches!(self.modo, ModoEditor::Editar(id)
+            if self.buscar_nota(id).is_some_and(|n| n.proyecto_id.is_some()));
+        let tiene_metadatos =
+            !es_de_proyecto && (!self.carpetas.is_empty() || !self.tags.is_empty());
 
         v_flex()
             .id("editor-nota")
@@ -936,17 +1251,17 @@ impl NotasView {
 
 impl Render for NotasView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let seleccionada = self
-            .seleccion
-            .and_then(|id| self.notas.iter().find(|n| n.id == id))
-            .cloned();
+        let seleccionada = self.seleccion.and_then(|id| self.buscar_nota(id)).cloned();
+        let explorando = self.explorando();
         let filas: Vec<_> = self
             .notas
             .iter()
             .map(|n| self.fila(n, cx).into_any_element())
             .collect();
 
-        let conteo = if self.total == 1 {
+        let conteo = if explorando {
+            self.resumen_carpeta()
+        } else if self.total == 1 {
             "1 nota".to_string()
         } else {
             format!("{} notas", self.total)
@@ -960,6 +1275,24 @@ impl Render for NotasView {
                     .gap_2()
                     .child(Input::new(&self.busqueda).small().cleanable(true).flex_1())
                     .child(
+                        Button::new("vista-notas")
+                            .icon(if self.vista_carpetas {
+                                IconName::List
+                            } else {
+                                IconName::LayoutGrid
+                            })
+                            .small()
+                            .outline()
+                            .tooltip(if self.vista_carpetas {
+                                "Ver como lista"
+                            } else {
+                                "Ver como carpetas"
+                            })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.alternar_vista(window, cx);
+                            })),
+                    )
+                    .child(
                         Button::new("nueva-nota")
                             .icon(IconName::Plus)
                             .small()
@@ -972,7 +1305,8 @@ impl Render for NotasView {
             .child(
                 h_flex()
                     .gap_2()
-                    .when(!self.carpetas.is_empty(), |fila| {
+                    .when(explorando, |fila| fila.child(self.migas(cx)))
+                    .when(!explorando && !self.carpetas.is_empty(), |fila| {
                         fila.child(
                             Select::new(&self.filtro_carpeta_select)
                                 .small()
@@ -981,7 +1315,7 @@ impl Render for NotasView {
                                 .flex_1(),
                         )
                     })
-                    .when(self.carpetas.is_empty(), |fila| {
+                    .when(!explorando && self.carpetas.is_empty(), |fila| {
                         fila.child(
                             div()
                                 .flex_1()
@@ -1038,6 +1372,7 @@ impl Render for NotasView {
                         (Some(e), _, _) => {
                             d.child(div().p_2().child(Alert::error("error-notas", e.clone())))
                         }
+                        (None, cargando, _) if explorando => d.child(self.cuadricula(cargando, cx)),
                         (None, true, true) => {
                             d.child(div().p_4().flex().justify_center().child(Spinner::new()))
                         }
@@ -1090,6 +1425,11 @@ impl Render for NotasView {
                             d.child(self.detalle_edicion(cx))
                         } else if let Some(n) = seleccionada {
                             d.child(self.detalle_lectura(&n, cx))
+                        } else if self.abriendo.is_some() {
+                            d.flex()
+                                .items_center()
+                                .justify_center()
+                                .child(Spinner::new())
                         } else {
                             d.flex()
                                 .items_center()
