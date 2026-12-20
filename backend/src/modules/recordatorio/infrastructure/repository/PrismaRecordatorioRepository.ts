@@ -6,6 +6,7 @@ import type {
 	RecordatorioFiltros,
 	RecordatorioRepository,
 } from "../../domain/repository/RecordatorioRepository";
+import { filtroOrganizacion, filtroPersonal, visiblePara } from "./visiblePara";
 
 const include = {
 	usuario: { select: { id: true, nombre: true } },
@@ -177,30 +178,12 @@ export class PrismaRecordatorioRepository implements RecordatorioRepository {
 		usuarioId: number,
 		{ pagina, limite, ambito, organizacionId, estado }: RecordatorioFiltros,
 	): Promise<Paginacion<Recordatorio>> {
-		const filtroPersonal: Prisma.RecordatorioWhereInput = {
-			organizacionId: null,
-			usuarioId,
-		};
-		const filtroOrg: Prisma.RecordatorioWhereInput = {
-			organizacionId: organizacionId ?? { not: null },
-			organizacion: {
-				deletedAt: null,
-				miembros: { some: { usuarioId } },
-			},
-			OR: [
-				{ paraTodos: true },
-				{ usuarioId },
-				{ destinatarios: { some: { usuarioId } } },
-				{ organizacion: { miembros: { some: { usuarioId, isAdmin: true } } } },
-			],
-		};
-
 		const filtroAmbito: Prisma.RecordatorioWhereInput =
 			organizacionId !== undefined || ambito === "organizacion"
-				? filtroOrg
+				? filtroOrganizacion(usuarioId, organizacionId)
 				: ambito === "personal"
-					? filtroPersonal
-					: { OR: [filtroPersonal, filtroOrg] };
+					? filtroPersonal(usuarioId)
+					: visiblePara(usuarioId);
 
 		const where: Prisma.RecordatorioWhereInput = {
 			deletedAt: null,

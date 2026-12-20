@@ -50,13 +50,16 @@ ApiClient _crearApiClient(ResponseBody Function(RequestOptions) handler) {
 }
 
 void main() {
-  test('ResultadosBusquedaDto parsea tareas, notas, proyectos y equipos', () {
+  test('ResultadosBusquedaDto parsea tareas, notas, recordatorios, proyectos y equipos', () {
     final res = ResultadosBusquedaDto.fromJson(<String, dynamic>{
       'tareas': <Map<String, dynamic>>[
         <String, dynamic>{'id': 1, 'titulo': 'Preparar demo'},
       ],
       'notas': <Map<String, dynamic>>[
         <String, dynamic>{'id': 2, 'titulo': 'Minuta'},
+      ],
+      'recordatorios': <Map<String, dynamic>>[
+        <String, dynamic>{'id': 5, 'titulo': 'Pagar dominio'},
       ],
       'proyectos': <Map<String, dynamic>>[
         <String, dynamic>{'id': 3, 'nombre': 'App móvil', 'organizacionId': 9},
@@ -67,8 +70,9 @@ void main() {
     });
 
     expect(res.isEmpty, isFalse);
-    expect(res.total, 4);
+    expect(res.total, 5);
     expect(res.tareas.first.titulo, 'Preparar demo');
+    expect(res.recordatorios.first.titulo, 'Pagar dominio');
     expect(res.proyectos.first.organizacionId, 9);
     expect(res.equipos.first.nombre, 'Core');
   });
@@ -88,6 +92,9 @@ void main() {
           ],
           'notas': <Map<String, dynamic>>[
             <String, dynamic>{'id': 5, 'titulo': 'Notas beta'},
+          ],
+          'recordatorios': <Map<String, dynamic>>[
+            <String, dynamic>{'id': 9, 'titulo': 'Recordatorio beta'},
           ],
           'proyectos': <Map<String, dynamic>>[
             <String, dynamic>{
@@ -119,6 +126,13 @@ void main() {
             return const Scaffold(body: Text('Detalle tarea'));
           },
         ),
+        GoRoute(
+          path: '/recordatorios/:id/editar',
+          builder: (_, state) {
+            rutaAbierta = '/recordatorios/${state.pathParameters['id']}/editar';
+            return const Scaffold(body: Text('Editar recordatorio'));
+          },
+        ),
       ],
     );
 
@@ -139,12 +153,14 @@ void main() {
     expect(find.text('Tareas'), findsOneWidget);
     expect(find.text('Lanzar beta'), findsOneWidget);
     expect(find.text('Notas'), findsOneWidget);
+    expect(find.text('Recordatorios'), findsOneWidget);
+    expect(find.text('Recordatorio beta'), findsOneWidget);
     expect(find.text('Proyectos'), findsOneWidget);
     expect(find.text('Equipos'), findsNothing);
 
-    await tester.tap(find.text('Lanzar beta'));
+    await tester.tap(find.text('Recordatorio beta'));
     await tester.pumpAndSettle();
-    expect(rutaAbierta, '/tareas/12');
+    expect(rutaAbierta, '/recordatorios/9/editar');
   });
 
   test('NotificacionAppDto y describirResponsablesNotificacion', () {

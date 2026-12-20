@@ -23,5 +23,6 @@ export const resultadosBusquedaSchema = z
 		notas: z.array(conTitulo),
 		proyectos: z.array(deOrganizacion),
 		equipos: z.array(deOrganizacion),
+		recordatorios: z.array(conTitulo),
 	})
 	.openapi("ResultadosBusquedaDto");

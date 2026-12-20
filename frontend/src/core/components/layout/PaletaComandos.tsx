@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
+	AlarmClock,
 	Building2,
 	FolderKanban,
 	ListTodo,
@@ -32,8 +33,8 @@ interface Comando {
 }
 
 /**
- * Ctrl+K (⌘K): salta a tareas, notas, tags u organizaciones, o crea tareas, notas y tags.
- * Desde 2 caracteres busca también en tareas, notas, proyectos y equipos (búsqueda global).
+ * Ctrl+K (⌘K): salta a tareas, notas, recordatorios, tags u organizaciones, o crea tareas, notas y tags.
+ * Desde 2 caracteres busca también en tareas, notas, recordatorios, proyectos y equipos (búsqueda global).
  */
 export function PaletaComandos({
 	abierta,
@@ -73,9 +74,12 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 		nombre: texto.trim() || undefined,
 		orden: "recientes",
 	});
-	// El backend exige los tres permisos de lectura (los mismos que los listados).
+	// El backend exige los cuatro permisos de lectura (los mismos que los listados).
 	const buscarTodo =
-		puede("tareas:leer") && puede("notas:leer") && verOrganizaciones;
+		puede("tareas:leer") &&
+		puede("notas:leer") &&
+		verOrganizaciones &&
+		puede("recordatorios:leer");
 	const { data: busqueda } = useBusquedaQuery(texto, buscarTodo);
 	// Con menos de 2 caracteres no hay búsqueda: no arrastrar los resultados anteriores.
 	const resultados =
@@ -131,6 +135,13 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 			visible: verOrganizaciones,
 			ejecutar: () => navigate({ to: "/organizaciones" }),
 		},
+		{
+			id: "recordatorios",
+			etiqueta: "Ver recordatorios",
+			icono: AlarmClock,
+			visible: puede("recordatorios:leer"),
+			ejecutar: () => navigate({ to: "/recordatorios" }),
+		},
 	];
 	const filtro = normalizar(texto.trim());
 	const comandos: Comando[] = [
@@ -158,6 +169,12 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 			icono: StickyNote,
 			ejecutar: () =>
 				navigate({ to: "/notas/$id", params: { id: String(n.id) } }),
+		})),
+		...(resultados?.recordatorios ?? []).map((r) => ({
+			id: `recordatorio-${r.id}`,
+			etiqueta: r.titulo,
+			icono: AlarmClock,
+			ejecutar: () => navigate({ to: "/recordatorios", search: { id: r.id } }),
 		})),
 		...(resultados?.proyectos ?? []).map((p) => ({
 			id: `proyecto-${p.id}`,
@@ -195,13 +212,13 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 				// (sin él, la X); el `autoFocus` de React no lo pinta en el DOM.
 				ref={(input) => input?.setAttribute("autofocus", "")}
 				role="combobox"
-				aria-label="Buscar comandos, tareas, notas, proyectos, equipos u organizaciones"
+				aria-label="Buscar comandos, tareas, notas, recordatorios, proyectos, equipos u organizaciones"
 				aria-expanded
 				aria-controls={idLista}
 				aria-activedescendant={
 					comandos[indice] ? `${idLista}-${comandos[indice].id}` : undefined
 				}
-				placeholder="Buscar tareas, notas, proyectos, equipos…"
+				placeholder="Buscar tareas, notas, recordatorios, proyectos, equipos…"
 				value={texto}
 				onChange={(e) => {
 					setTexto(e.target.value);

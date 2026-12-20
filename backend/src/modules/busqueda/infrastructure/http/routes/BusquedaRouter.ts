@@ -12,7 +12,8 @@ import {
 	resultadosBusquedaSchema,
 } from "../schemas/busquedaSchemas";
 
-const permisos = "tareas:leer, notas:leer y organizaciones:leer";
+const permisos =
+	"tareas:leer, notas:leer, organizaciones:leer y recordatorios:leer";
 
 export class BusquedaRouter {
 	public readonly router = new OpenAPIHono();
@@ -30,7 +31,7 @@ export class BusquedaRouter {
 			tags: ["Búsqueda"],
 			security: [{ bearerAuth: [] }],
 			summary:
-				"Búsqueda global en tareas, notas, proyectos y equipos visibles (#52)",
+				"Búsqueda global en tareas, notas, proyectos, equipos y recordatorios visibles (#52)",
 			request: { query: buscarSchema },
 			responses: {
 				200: jsonResponse(resultadosBusquedaSchema, "Hasta 5 de cada tipo"),
@@ -46,6 +47,7 @@ export class BusquedaRouter {
 			guard.handle("tareas", "leer"),
 			guard.handle("notas", "leer"),
 			guard.handle("organizaciones", "leer"),
+			guard.handle("recordatorios", "leer"),
 			controller.ejecutar,
 		);
 	}

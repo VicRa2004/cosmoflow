@@ -7,7 +7,7 @@ class BusquedaApi {
 
   final ApiClient apiClient;
 
-  /// Busca en tareas, notas, proyectos y equipos (mínimo 2 caracteres).
+  /// Busca en tareas, notas, recordatorios, proyectos y equipos (mínimo 2 caracteres).
   Future<ResultadosBusquedaDto> buscar(String consulta) async {
     final response = await apiClient.dio.get<Map<String, dynamic>>(
       '/busqueda',

@@ -9,7 +9,6 @@ use gpui_kit::component::{
     ActiveTheme,
     badge::Badge,
     button::ButtonVariants as _,
-    command::{Command, CommandGroup, CommandItem, CommandState},
     kbd::Kbd,
     menu::{DropdownMenu as _, PopupMenuItem},
     notification::Notification,
@@ -88,7 +87,7 @@ pub fn registrar_atajos(cx: &mut App) {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Seccion {
+pub(crate) enum Seccion {
     Inicio,
     Tareas,
     Notas,
@@ -113,7 +112,7 @@ pub enum EventoEspacio {
 }
 impl EventEmitter<EventoEspacio> for Espacio {}
 
-type Comando = Rc<dyn Fn(&mut Espacio, &mut Window, &mut Context<Espacio>)>;
+pub(crate) type Comando = Rc<dyn Fn(&mut Espacio, &mut Window, &mut Context<Espacio>)>;
 
 pub struct Espacio {
     usuario: Usuario,
@@ -294,11 +293,15 @@ impl Espacio {
             .clone()
     }
 
-    fn tareas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<TareasView> {
+    pub(crate) fn tareas(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<TareasView> {
         Self::vista(&mut self.tareas, window, cx, TareasView::new)
     }
 
-    fn notas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<NotasView> {
+    pub(crate) fn notas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<NotasView> {
         Self::vista(&mut self.notas, window, cx, NotasView::new)
     }
 
@@ -322,7 +325,7 @@ impl Espacio {
         Self::vista(&mut self.plantillas, window, cx, PlantillasView::new)
     }
 
-    fn recordatorios(
+    pub(crate) fn recordatorios(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -367,7 +370,7 @@ impl Espacio {
         perfil
     }
 
-    fn ir(&mut self, seccion: Seccion, cx: &mut Context<Self>) {
+    pub(crate) fn ir(&mut self, seccion: Seccion, cx: &mut Context<Self>) {
         if seccion != self.seccion {
             self.historial.push(self.seccion);
             if self.historial.len() > MAX_HISTORIAL {
@@ -603,37 +606,19 @@ impl Espacio {
     }
 
     fn abrir_paleta(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let estado = cx.new(|cx| CommandState::new(window, cx));
-        let estado_foco = estado.clone();
-        let comandos = Self::comandos();
         let espacio = cx.entity().downgrade();
+        let paleta =
+            cx.new(|cx| crate::paleta::PaletaView::new(espacio, Self::comandos(), window, cx));
+        let foco_input = paleta.read(cx).input().clone();
         window.open_dialog(cx, move |dialog, _, _| {
-            let comandos = comandos.clone();
-            let espacio = espacio.clone();
-            // Los comandos se ejecutan en on_confirm: el diálogo no está dentro del árbol
-            // del espacio, así que una Action despachada desde aquí no le llegaría.
-            let grupo = CommandGroup::new().label("Comandos").items(
-                comandos
-                    .iter()
-                    .map(|(t, i, _)| CommandItem::new().label(*t).icon(*i)),
-            );
-            dialog.w(px(480.)).p_0().close_button(false).child(
-                Command::new(&estado)
-                    .group(grupo)
-                    .placeholder("Escribe un comando…")
-                    .max_h(px(360.))
-                    .on_cancel(|window, cx| window.close_dialog(cx))
-                    .on_confirm(move |indice, window, cx| {
-                        window.close_dialog(cx);
-                        if let Some((_, _, comando)) = comandos.get(indice.row) {
-                            let comando = comando.clone();
-                            espacio.update(cx, |e, cx| comando(e, window, cx)).ok();
-                        }
-                    }),
-            )
+            dialog
+                .w(px(520.))
+                .p_0()
+                .close_button(false)
+                .child(paleta.clone())
         });
         // `open_dialog` enfoca el propio diálogo; sin esto las flechas no llegan a la paleta.
-        estado_foco.update(cx, |s, cx| s.focus(window, cx));
+        foco_input.update(cx, |s, cx| s.focus(window, cx));
     }
 }
 

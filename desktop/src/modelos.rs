@@ -481,6 +481,34 @@ pub struct PreferenciaNotificacion {
     pub personalizado: bool,
 }
 
+/// Resultado con título (tareas, notas y recordatorios) de `GET /api/busqueda`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultadoTitulo {
+    pub id: i64,
+    pub titulo: String,
+}
+
+/// Resultado de proyecto o equipo (pertenece a una organización) de `GET /api/busqueda`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultadoOrganizacion {
+    pub id: i64,
+    pub nombre: String,
+    pub organizacion_id: i64,
+}
+
+/// Respuesta de `GET /api/busqueda?q=`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ResultadosBusqueda {
+    pub tareas: Vec<ResultadoTitulo>,
+    pub notas: Vec<ResultadoTitulo>,
+    pub recordatorios: Vec<ResultadoTitulo>,
+    pub proyectos: Vec<ResultadoOrganizacion>,
+    pub equipos: Vec<ResultadoOrganizacion>,
+}
+
 /// Estado del canal Telegram (`GET /api/notificaciones/telegram`).
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -701,5 +729,25 @@ mod tests {
         let tg: EstadoTelegram = serde_json::from_value(tg_json).unwrap();
         assert!(tg.disponible);
         assert!(!tg.vinculado);
+    }
+
+    #[test]
+    fn decodifica_resultados_busqueda_con_recordatorios() {
+        let json = serde_json::json!({
+            "tareas": [{ "id": 1, "titulo": "Preparar demo" }],
+            "notas": [{ "id": 2, "titulo": "Minuta" }],
+            "recordatorios": [{ "id": 3, "titulo": "Pagar dominio" }],
+            "proyectos": [{ "id": 4, "nombre": "App", "organizacionId": 9 }],
+            "equipos": [{ "id": 5, "nombre": "Core", "organizacionId": 9 }]
+        });
+        let res: ResultadosBusqueda = serde_json::from_value(json).unwrap();
+        assert_eq!(res.tareas.len(), 1);
+        assert_eq!(res.notas.len(), 1);
+        assert_eq!(res.recordatorios.len(), 1);
+        assert_eq!(res.recordatorios[0].id, 3);
+        assert_eq!(res.recordatorios[0].titulo, "Pagar dominio");
+        assert_eq!(res.proyectos.len(), 1);
+        assert_eq!(res.proyectos[0].organizacion_id, 9);
+        assert_eq!(res.equipos.len(), 1);
     }
 }
