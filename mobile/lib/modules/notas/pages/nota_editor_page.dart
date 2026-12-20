@@ -5,18 +5,19 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/offline/aviso_pendientes.dart';
+import '../../../core/offline/operacion_pendiente.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/theme/tema_app.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/confirmar.dart';
-import '../../../core/widgets/contenido_markdown.dart';
+import '../../../core/widgets/editor_markdown.dart';
 import '../../tags/models/tag_model.dart';
 import '../api/notas_api.dart';
 import '../models/carpeta_model.dart';
 import '../models/nota_model.dart';
 import '../widgets/mover_a_carpeta_sheet.dart';
 
-enum _MenuNotaEditor { vistaPrevia, mover, tags, fijar, duplicar, eliminar }
+enum _MenuNotaEditor { mover, tags, fijar, duplicar, eliminar }
 
 /// Datos que la lista pasa al editor (`extra` de GoRouter).
 class NotaEditorArgs {
@@ -71,14 +72,33 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
   bool _volverAGuardar = false;
   bool _huboGuardado = false;
   bool _saliendo = false;
-  bool _vistaPrevia = false;
+  late bool _guardadoLocal = (widget.args.nota?.esLocal ?? false);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.notasApi.cola?.agregarListenerIdResuelto(_alResolverId);
+  }
 
   @override
   void dispose() {
+    widget.notasApi.cola?.quitarListenerIdResuelto(_alResolverId);
     _debounce?.cancel();
     _titulo.dispose();
     _contenido.dispose();
     super.dispose();
+  }
+
+  void _alResolverId(TipoEntidadOffline entidad, int localId, int serverId) {
+    if (!mounted) return;
+    if (entidad == TipoEntidadOffline.nota && _notaId == localId) {
+      setState(() {
+        _notaId = serverId;
+        _guardadoLocal = false;
+      });
+    } else if (entidad == TipoEntidadOffline.carpeta && _carpetaId == localId) {
+      setState(() => _carpetaId = serverId);
+    }
   }
 
   void _marcarCambio({bool inmediato = false}) {
@@ -138,12 +158,17 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
         if (creada != null) {
           _notaId = creada.id;
           _huboGuardado = true;
+          if (mounted && _guardadoLocal != creada.esLocal) {
+            setState(() => _guardadoLocal = creada.esLocal);
+          } else {
+            _guardadoLocal = creada.esLocal;
+          }
         } else if (mounted) {
           avisarSiEncolada(context, creada);
           _huboGuardado = true;
         }
       } else {
-        await widget.notasApi.actualizar(
+        final actualizada = await widget.notasApi.actualizar(
           _notaId!,
           titulo: titulo,
           contenido: _contenido.text,
@@ -153,6 +178,9 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
           carpetaId: _carpetaId,
         );
         _huboGuardado = true;
+        if (mounted && _guardadoLocal != actualizada.esLocal) {
+          setState(() => _guardadoLocal = actualizada.esLocal);
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -327,6 +355,24 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
             ),
           ),
           actions: <Widget>[
+            if (_guardadoLocal ||
+                (widget.notasApi.conectividad != null &&
+                    !widget.notasApi.conectividad!.tieneRed))
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Chip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(
+                    LucideIcons.cloudOff,
+                    size: 14,
+                    color: colores.amberAviso,
+                  ),
+                  label: Text(
+                    'Guardado local',
+                    style: textTheme.labelSmall?.copyWith(color: colores.tinta),
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Material(
@@ -343,9 +389,6 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
                     color: colores.tinta,
                   ),
                   onSelected: (accion) => switch (accion) {
-                    _MenuNotaEditor.vistaPrevia => setState(
-                      () => _vistaPrevia = !_vistaPrevia,
-                    ),
                     _MenuNotaEditor.mover => _moverACarpeta(),
                     _MenuNotaEditor.tags => _editarTags(),
                     _MenuNotaEditor.fijar => _alternarFijada(),
@@ -353,12 +396,6 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
                     _MenuNotaEditor.eliminar => _eliminar(),
                   },
                   itemBuilder: (_) => <PopupMenuEntry<_MenuNotaEditor>>[
-                    PopupMenuItem<_MenuNotaEditor>(
-                      value: _MenuNotaEditor.vistaPrevia,
-                      child: Text(
-                        _vistaPrevia ? 'Seguir editando' : 'Vista previa',
-                      ),
-                    ),
                     if (widget.args.carpetas.isNotEmpty)
                       const PopupMenuItem<_MenuNotaEditor>(
                         value: _MenuNotaEditor.mover,
@@ -399,7 +436,6 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
             children: <Widget>[
               TextField(
                 controller: _titulo,
-                readOnly: _vistaPrevia,
                 autofocus: widget.args.nota == null,
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.next,
@@ -423,30 +459,13 @@ class _NotaEditorPageState extends State<NotaEditorPage> {
                 onChanged: (_) => _marcarCambio(),
               ),
               const SizedBox(height: 8),
-              if (_vistaPrevia)
-                ContenidoMarkdown(texto: _contenido.text)
-              else
-                TextField(
-                  controller: _contenido,
-                  keyboardType: TextInputType.multiline,
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLines: null,
-                  minLines: 16,
-                  style: textTheme.bodyLarge?.copyWith(height: 1.55),
-                  decoration: InputDecoration(
-                    hintText: 'Empieza a escribir…',
-                    hintStyle: textTheme.bodyLarge?.copyWith(
-                      color: colores.tintaTenue.withValues(alpha: 0.65),
-                    ),
-                    filled: false,
-                    isDense: true,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  onChanged: (_) => _marcarCambio(),
-                ),
+              // Mismo editor enriquecido (Crepe) que la web y las tareas.
+              EditorMarkdown(
+                controller: _contenido,
+                hint: 'Empieza a escribir o pulsa «/» para insertar un bloque…',
+                alturaMinima: 320,
+                onCambio: _marcarCambio,
+              ),
             ],
           ),
         ),

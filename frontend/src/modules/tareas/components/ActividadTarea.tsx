@@ -25,7 +25,7 @@ const valorCampo = (campo: string, valor: string | null): string => {
 };
 
 /** Qué hizo, en una frase que sigue al nombre de quien lo hizo. */
-function describir(
+export function describir(
 	{ evento, datos }: EntradaActividad,
 	nombres: Record<string, string>,
 ): string {

@@ -15,6 +15,8 @@ enum OrdenNotas {
   );
 }
 
+const Object _sinCambioCarpeta = Object();
+
 /// DTO de carpeta de notas (`CarpetaDto` en `schema.gen.ts`).
 class CarpetaDto {
   const CarpetaDto({
@@ -36,6 +38,48 @@ class CarpetaDto {
   final int? padreId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  bool get esLocal => id < 0;
+
+  CarpetaDto copyWith({
+    int? id,
+    String? nombre,
+    Object? icono = _sinCambioCarpeta,
+    Object? color = _sinCambioCarpeta,
+    Object? padreId = _sinCambioCarpeta,
+    Object? createdAt = _sinCambioCarpeta,
+    Object? updatedAt = _sinCambioCarpeta,
+  }) {
+    return CarpetaDto(
+      id: id ?? this.id,
+      nombre: nombre ?? this.nombre,
+      icono: identical(icono, _sinCambioCarpeta)
+          ? this.icono
+          : icono as String?,
+      color: identical(color, _sinCambioCarpeta)
+          ? this.color
+          : color as String?,
+      padreId: identical(padreId, _sinCambioCarpeta)
+          ? this.padreId
+          : padreId as int?,
+      createdAt: identical(createdAt, _sinCambioCarpeta)
+          ? this.createdAt
+          : createdAt as DateTime?,
+      updatedAt: identical(updatedAt, _sinCambioCarpeta)
+          ? this.updatedAt
+          : updatedAt as DateTime?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'nombre': nombre,
+    'icono': icono,
+    'color': color,
+    'padreId': padreId,
+    'createdAt': createdAt?.toIso8601String(),
+    'updatedAt': updatedAt?.toIso8601String(),
+  };
 
   factory CarpetaDto.fromJson(Map<String, dynamic> json) => CarpetaDto(
     id: (json['id'] as num).toInt(),

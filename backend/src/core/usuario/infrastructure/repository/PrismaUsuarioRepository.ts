@@ -4,6 +4,10 @@ import type { UsuarioRepository } from "../../domain/repository/UsuarioRepositor
 import { prisma } from "@/core/config/prisma";
 import { Usuario } from "../../domain/Usuario";
 
+/** `@db.Date` llega como medianoche UTC: el día ISO es su parte de fecha. */
+const aDia = (fecha: Date | null) => fecha?.toISOString().slice(0, 10) ?? null;
+const aFecha = (dia: string | null) => (dia ? new Date(dia) : null);
+
 /**
  * Representa la estructura cruda del registro de Prisma.
  * Se define localmente para desacoplar la infraestructura de los tipos auto-generados.
@@ -16,6 +20,7 @@ interface PrismaUsuarioRecord {
 	isActivo: boolean;
 	emailVerificadoEn: Date | null;
 	avatar: string | null;
+	fechaNacimiento: Date | null;
 	roles: {
 		rol: { nombre: string };
 	}[];
@@ -36,6 +41,7 @@ export class PrismaUsuarioRepository implements UsuarioRepository {
 			raw.roles.map(({ rol }) => rol.nombre),
 			raw.emailVerificadoEn !== null,
 			raw.avatar,
+			aDia(raw.fechaNacimiento),
 		);
 	}
 
@@ -139,6 +145,7 @@ export class PrismaUsuarioRepository implements UsuarioRepository {
 				password: data.getPasswordHash(),
 				isActivo: data.getIsActivo(),
 				avatar: data.getAvatar(),
+				fechaNacimiento: aFecha(data.getFechaNacimiento()),
 			},
 			include: { roles: { include: { rol: true } } },
 		});

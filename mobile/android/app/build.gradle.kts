@@ -15,7 +15,7 @@ val keyProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.cosmoflow.cosmoflow_mobile"
+    namespace = "mx.saasil.cosmoflow"
     // Requerido por flutter_local_notifications y androidx.core 1.19.0.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
@@ -28,7 +28,7 @@ android {
 
     defaultConfig {
         // Definitivo: lo usan Firebase (google-services.json) y Google Play; no se puede cambiar tras publicar.
-        applicationId = "com.cosmoflow.cosmoflow_mobile"
+        applicationId = "mx.saasil.cosmoflow"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

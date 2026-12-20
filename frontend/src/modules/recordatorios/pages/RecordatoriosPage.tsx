@@ -45,8 +45,8 @@ export function RecordatoriosPage() {
 				titulo="Recordatorios"
 				descripcion="Avisos independientes para pagos, renovaciones, reuniones o cualquier fecha clave."
 			>
-				<div className="flex flex-wrap items-center gap-2">
-					<div className="w-40">
+				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center xl:flex-nowrap">
+					<div className="w-full sm:w-44 sm:shrink-0">
 						<Select
 							aria-label="Filtrar por ámbito"
 							value={ambito}
@@ -60,7 +60,7 @@ export function RecordatoriosPage() {
 							<option value="organizacion">Organización</option>
 						</Select>
 					</div>
-					<div className="w-36">
+					<div className="w-full sm:w-36 sm:shrink-0">
 						<Select
 							aria-label="Filtrar por estado"
 							value={estado}

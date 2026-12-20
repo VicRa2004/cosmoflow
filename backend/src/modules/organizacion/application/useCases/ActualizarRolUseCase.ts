@@ -28,6 +28,7 @@ export class ActualizarRolUseCase {
 			usuarioId,
 			organizacionId,
 			rolId,
+			dto.permisos,
 		);
 		const mismoNombre = await this.rolRepository.buscarPorNombre(
 			organizacionId,

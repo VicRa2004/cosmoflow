@@ -1,6 +1,8 @@
+import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import type { UnitOfWork } from "@/core/shared/domain/UnitOfWork";
 import { CarpetaNota } from "../../domain/CarpetaNota";
 import { CarpetaInvalidaError } from "../../domain/error/CarpetaInvalidaError";
+import { NotasImportadasEvent } from "../../domain/event/NotaEventos";
 import { Nota } from "../../domain/Nota";
 import type { CarpetaNotaRepository } from "../../domain/repository/CarpetaNotaRepository";
 import type { NotaRepository } from "../../domain/repository/NotaRepository";
@@ -20,6 +22,7 @@ export class ImportarNotasUseCase {
 		private readonly carpetaRepository: CarpetaNotaRepository,
 		private readonly proyectos: ProyectosNota,
 		private readonly uow: UnitOfWork,
+		private readonly eventBus: EventBus,
 	) {}
 
 	async ejecutar(
@@ -68,6 +71,15 @@ export class ImportarNotasUseCase {
 						{ titulo, contenido, carpetaId: padreId },
 						proyecto,
 					),
+				);
+			}
+			if (notas.length > 0 || creadas > 0) {
+				await this.eventBus.publish(
+					new NotasImportadasEvent({
+						usuarioId,
+						organizacionId: proyecto?.organizacionId ?? null,
+						cantidad: notas.length,
+					}),
 				);
 			}
 			return { notas: notas.length, carpetas: creadas };

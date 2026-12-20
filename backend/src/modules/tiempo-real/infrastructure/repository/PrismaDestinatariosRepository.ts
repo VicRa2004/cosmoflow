@@ -20,10 +20,22 @@ export class PrismaDestinatariosRepository implements DestinatariosRepository {
 		if (tarea.organizacionId === null) {
 			return [tarea.usuarioId, ...tarea.responsables.map((r) => r.usuarioId)];
 		}
+		return this.deOrganizacion(tarea.organizacionId);
+	}
+
+	async deOrganizacion(organizacionId: number): Promise<number[]> {
 		const miembros = await prisma.miembroOrganizacion.findMany({
-			where: { organizacionId: tarea.organizacionId },
+			where: { organizacionId },
 			select: { usuarioId: true },
 		});
 		return miembros.map((m) => m.usuarioId);
+	}
+
+	async adminsDeOrganizacion(organizacionId: number): Promise<number[]> {
+		const admins = await prisma.miembroOrganizacion.findMany({
+			where: { organizacionId, isAdmin: true },
+			select: { usuarioId: true },
+		});
+		return admins.map((m) => m.usuarioId);
 	}
 }

@@ -111,8 +111,9 @@ export function EquipoPage({
 						size="sm"
 						onClick={() =>
 							navigate({
-								to: "/tareas",
-								search: { organizacionId, equipoId: equipo.id },
+								to: "/organizaciones/$id/tareas",
+								params: { id: String(organizacionId) },
+								search: { equipoId: equipo.id },
 							})
 						}
 					>

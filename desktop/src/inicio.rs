@@ -1,5 +1,5 @@
-//! Pendientes (portada), como `/dashboard` en la web: pestañas «Por hacer», «Por revisar» y
-//! «Esperando revisión», cada una con su lista y el detalle de la tarea seleccionada al lado.
+//! Pendientes (portada), como `/dashboard` en la web: pestañas «Por hacer», «Por revisar»,
+//! «Esperando revisión» y «Todas», cada una con su lista y el detalle de la tarea seleccionada al lado.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
@@ -25,16 +25,24 @@ enum Pestana {
     PorHacer,
     PorRevisar,
     Esperando,
+    /// Todo lo abierto que ve: también lo de sus organizaciones, equipos y proyectos.
+    Todas,
 }
 
 impl Pestana {
-    const TODAS: [Self; 3] = [Self::PorHacer, Self::PorRevisar, Self::Esperando];
+    const ORDEN: [Self; 4] = [
+        Self::PorHacer,
+        Self::PorRevisar,
+        Self::Esperando,
+        Self::Todas,
+    ];
 
     fn etiqueta(self) -> &'static str {
         match self {
             Self::PorHacer => "Por hacer",
             Self::PorRevisar => "Por revisar",
             Self::Esperando => "Esperando revisión",
+            Self::Todas => "Todas",
         }
     }
 
@@ -44,6 +52,7 @@ impl Pestana {
             Self::PorHacer => "/tareas/pendientes?limite=100&sinRevision=true",
             Self::PorRevisar => "/tareas?porRevisar=true&limite=100",
             Self::Esperando => "/tareas?asignadas=true&estado=en_revision&limite=100",
+            Self::Todas => "/tareas/pendientes?limite=100&sinRevision=true&todas=true",
         }
     }
 
@@ -60,6 +69,10 @@ impl Pestana {
             Self::Esperando => (
                 "Nada esperando revisión",
                 "Las tareas de equipo o proyecto que entregues aparecerán aquí hasta que las revisen.",
+            ),
+            Self::Todas => (
+                "Nada abierto",
+                "Aquí aparecen las tareas abiertas de tus organizaciones, equipos y proyectos.",
             ),
         }
     }
@@ -119,14 +132,16 @@ fn clasificar_pendientes<'a>(tareas: &'a [Tarea], hoy: FechaCivil) -> GruposVenc
 
 pub struct InicioView {
     pestana: Pestana,
-    /// Una lista por pestaña (orden de `Pestana::TODAS`) y su total en el backend.
-    listas: [Vec<Tarea>; 3],
-    totales: [i64; 3],
+    /// Una lista por pestaña (orden de `Pestana::ORDEN`) y su total en el backend.
+    listas: [Vec<Tarea>; 4],
+    totales: [i64; 4],
     seleccion: Option<i64>,
     yo: Option<i64>,
     cargando: bool,
     error: Option<SharedString>,
     revision: u64,
+    conversacion: Option<Entity<crate::conversacion_tarea::ConversacionTarea>>,
+    adjuntos: Option<Entity<crate::adjuntos_tarea::AdjuntosTarea>>,
 }
 
 impl InicioView {
@@ -134,19 +149,21 @@ impl InicioView {
         let mut vista = Self {
             pestana: Pestana::PorHacer,
             listas: Default::default(),
-            totales: [0; 3],
+            totales: [0; 4],
             seleccion: None,
             yo: None,
             cargando: false,
             error: None,
             revision: 0,
+            conversacion: None,
+            adjuntos: None,
         };
         vista.cargar(window, cx);
         vista
     }
 
     fn indice(&self) -> usize {
-        Pestana::TODAS
+        Pestana::ORDEN
             .iter()
             .position(|p| *p == self.pestana)
             .unwrap_or(0)
@@ -162,7 +179,7 @@ impl InicioView {
         }
     }
 
-    /// Carga las tres pestañas: una acción en una cambia los contadores de las otras.
+    /// Carga todas las pestañas: una acción en una cambia los contadores de las otras.
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.revision += 1;
         let revision = self.revision;
@@ -175,8 +192,8 @@ impl InicioView {
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
                 .background_spawn(async move {
-                    let mut paginas = Vec::with_capacity(3);
-                    for p in Pestana::TODAS {
+                    let mut paginas = Vec::with_capacity(Pestana::ORDEN.len());
+                    for p in Pestana::ORDEN {
                         paginas.push(api.get::<Pagina<Tarea>>(p.ruta())?);
                     }
                     Ok::<_, crate::api::ErrorApi>(paginas)
@@ -333,7 +350,7 @@ impl InicioView {
             .map(|u| format!("Hola, {}.", u.nombre))
             .unwrap_or_default();
         let indice = self.indice();
-        let etiquetas: Vec<String> = Pestana::TODAS
+        let etiquetas: Vec<String> = Pestana::ORDEN
             .iter()
             .zip(self.totales)
             .map(|(p, total)| match total {
@@ -396,7 +413,7 @@ impl InicioView {
                     .selected_index(indice)
                     .children(etiquetas)
                     .on_click(cx.listener(|this, i: &usize, _, cx| {
-                        if let Some(&p) = Pestana::TODAS.get(*i) {
+                        if let Some(&p) = Pestana::ORDEN.get(*i) {
                             this.pestana = p;
                             this.seleccion = None;
                             this.seleccionar_primera_si_falta();
@@ -508,8 +525,8 @@ impl InicioView {
     }
 
     fn render_lista(&self, hoy: FechaCivil, cx: &mut Context<Self>) -> impl IntoElement {
-        // «Por hacer» va agrupada por vencimiento; las de revisión, tal cual llegan.
-        let filas: Vec<AnyElement> = if self.pestana == Pestana::PorHacer {
+        // «Por hacer» y «Todas» van agrupadas por vencimiento; las de revisión, tal cual llegan.
+        let filas: Vec<AnyElement> = if matches!(self.pestana, Pestana::PorHacer | Pestana::Todas) {
             let g = clasificar_pendientes(self.lista(), hoy);
             [
                 self.grupo(
@@ -575,7 +592,12 @@ impl InicioView {
             })
     }
 
-    fn render_detalle(&self, hoy: FechaCivil, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_detalle(
+        &mut self,
+        hoy: FechaCivil,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let seleccionada = self
             .seleccion
             .and_then(|id| self.lista().iter().find(|t| t.id == id))
@@ -592,9 +614,49 @@ impl InicioView {
                     v_flex()
                         .gap_2()
                         .child(div().text_lg().font_semibold().child(t.titulo.clone()))
-                        .child(self.botones_accion(&t, "detalle", cx)),
+                        .child(self.botones_accion(&t, "detalle", cx).when(
+                            // Solo las personales se mueven (RN-45).
+                            t.organizacion_id.is_none() && t.id > 0,
+                            |d| {
+                                let id = t.id;
+                                d.child(
+                                    Button::new(("mover-tarea", id as u64))
+                                        .outline()
+                                        .small()
+                                        .icon(IconName::FolderInput)
+                                        .label("Mover")
+                                        .on_click(cx.listener(move |_, _, window, cx| {
+                                            let vista = cx.entity().downgrade();
+                                            crate::mover_tarea::abrir(
+                                                id,
+                                                move |window, cx| {
+                                                    vista
+                                                        .update(cx, |v, cx| {
+                                                            v.conversacion = None;
+                                                            v.cargar(window, cx)
+                                                        })
+                                                        .ok();
+                                                },
+                                                window,
+                                                cx,
+                                            )
+                                        })),
+                                )
+                            },
+                        )),
                 )
                 .child(detalle_tarea_solo_lectura(&t, hoy, cx))
+                .child(crate::adjuntos_tarea::AdjuntosTarea::para(
+                    &mut self.adjuntos,
+                    t.id,
+                    cx,
+                ))
+                .child(crate::conversacion_tarea::ConversacionTarea::para(
+                    &mut self.conversacion,
+                    &t,
+                    window,
+                    cx,
+                ))
                 .into_any_element(),
             None => v_flex()
                 .size_full()
@@ -616,7 +678,7 @@ impl InicioView {
 }
 
 impl Render for InicioView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let hoy = FechaCivil::hoy_utc();
         v_flex().size_full().child(self.render_cabecera(cx)).child(
             div().flex_1().min_h_0().child(
@@ -630,7 +692,7 @@ impl Render for InicioView {
                         resizable_panel()
                             .size(crate::preferencias::ancho_panel("inicio-paneles", 360., cx))
                             .size_range(px(260.)..px(720.))
-                            .child(self.render_detalle(hoy, cx)),
+                            .child(self.render_detalle(hoy, window, cx)),
                     ),
             ),
         )

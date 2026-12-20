@@ -280,13 +280,16 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
         Divider(color: colores.borde, height: 1),
         const SizedBox(height: 18),
         ContenidoMarkdown(texto: nota.contenido),
-        const SizedBox(height: 24),
-        ArchivosAdjuntos(
-          recurso: 'notas',
-          id: nota.id,
-          adjuntosApi: AdjuntosApi(apiClient: widget.notasApi.apiClient),
-          puedeEditar: widget.sesionStore.puede('notas:actualizar'),
-        ),
+        if (!nota.esLocal &&
+            (widget.notasApi.conectividad?.tieneRed ?? true)) ...<Widget>[
+          const SizedBox(height: 24),
+          ArchivosAdjuntos(
+            recurso: 'notas',
+            id: nota.id,
+            adjuntosApi: AdjuntosApi(apiClient: widget.notasApi.apiClient),
+            puedeEditar: widget.sesionStore.puede('notas:actualizar'),
+          ),
+        ],
       ],
     );
   }

@@ -159,12 +159,23 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		"listar_pendientes",
 		{
 			description:
-				"Tareas pendientes y en progreso del usuario (personales y en las que es responsable), por vencimiento más próximo.",
-			inputSchema: paginacion,
+				"Tareas pendientes y en progreso del usuario (personales y en las que es responsable), por vencimiento más próximo. Con todas=true, todo lo que ve (también lo de sus organizaciones, equipos y proyectos).",
+			inputSchema: {
+				...paginacion,
+				todas: z
+					.boolean()
+					.optional()
+					.describe("Incluir las de organizaciones, equipos y proyectos"),
+			},
 			annotations: { readOnlyHint: true },
 		},
-		(args) =>
-			resultado(() => api("GET", `/api/tareas/pendientes?${consulta(args)}`)),
+		({ todas, ...args }) =>
+			resultado(() =>
+				api(
+					"GET",
+					`/api/tareas/pendientes?${consulta({ ...args, todas: todas ? "true" : undefined })}`,
+				),
+			),
 	);
 
 	servidor.registerTool(
@@ -212,7 +223,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		({ id }) =>
 			resultado(async () => ({
 				...((await api("GET", `/api/tareas/${id}`)) as object),
-				adjuntos: await api("GET", `/api/tareas/${id}/archivos`),
+				adjuntos: await adjuntosDe(api, { recurso: "tareas", id }),
 			})),
 	);
 
@@ -414,7 +425,7 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 		({ id }) =>
 			resultado(async () => ({
 				...((await api("GET", `/api/notas/${id}`)) as object),
-				adjuntos: await api("GET", `/api/notas/${id}/archivos`),
+				adjuntos: await adjuntosDe(api, { recurso: "notas", id }),
 			})),
 	);
 
@@ -602,27 +613,42 @@ const destinoArchivo = {
 	notaId: id.optional().describe("Nota destino (o tareaId)"),
 };
 
-function rutaArchivos({
+type Destino = { recurso: "tareas" | "notas"; id: number };
+
+function destinoDe({
 	tareaId,
 	notaId,
 }: {
 	tareaId?: number;
 	notaId?: number;
-}) {
+}): Destino {
 	if ((tareaId === undefined) === (notaId === undefined)) {
 		throw new Error("Indica tareaId o notaId (solo uno)");
 	}
 	return tareaId
-		? `/api/tareas/${tareaId}/archivos`
-		: `/api/notas/${notaId}/archivos`;
+		? { recurso: "tareas", id: tareaId }
+		: { recurso: "notas", id: notaId as number };
 }
+
+/** La `url` de la API pide el Bearer: al usuario le sirve la tarea o nota en la web, donde se descarga. */
+function enWeb(datos: unknown, { recurso, id }: Destino): unknown {
+	const url = `${env.APP_URL}/${recurso}/${id}`;
+	const enlazar = (a: unknown) => (esObjeto(a) ? { ...a, url } : a);
+	return Array.isArray(datos) ? datos.map(enlazar) : enlazar(datos);
+}
+
+const adjuntosDe = async (api: Api, destino: Destino) =>
+	enWeb(
+		await api("GET", `/api/${destino.recurso}/${destino.id}/archivos`),
+		destino,
+	);
 
 function registrarAdjuntos(servidor: McpServer, api: Api): void {
 	servidor.registerTool(
 		"subir_adjunto",
 		{
 			description:
-				"Adjunta un archivo a una tarea o nota (tareaId o notaId). Tipos: texto (sql, txt, md, csv, tsv, json, log, xml, yaml), pdf, docx, xlsx, pptx, odt, ods, odp, doc, xls, ppt, zip, png, jpg, webp. Manda `texto` para archivos de texto o `contenidoBase64` para binarios; el contenido debe coincidir con la extensión del nombre.",
+				"Adjunta un archivo a una tarea o nota (tareaId o notaId). Tipos: texto (sql, txt, md, csv, tsv, json, log, xml, yaml), pdf, docx, xlsx, pptx, odt, ods, odp, doc, xls, ppt, zip, png, jpg, webp. Manda `texto` para archivos de texto o `contenidoBase64` para binarios; el contenido debe coincidir con la extensión del nombre. Solo para archivos pequeños (unos cientos de KB) cuyo contenido tengas: si es más grande o el usuario lo adjuntó en el chat (no recibes sus bytes), usa `enlace_para_adjuntar`.",
 			inputSchema: {
 				...destinoArchivo,
 				nombre: z
@@ -641,7 +667,7 @@ function registrarAdjuntos(servidor: McpServer, api: Api): void {
 			},
 		},
 		({ nombre, texto, contenidoBase64, ...destino }) =>
-			resultado(() => {
+			resultado(async () => {
 				if ((texto === undefined) === (contenidoBase64 === undefined)) {
 					throw new Error("Manda `texto` o `contenidoBase64` (solo uno)");
 				}
@@ -651,7 +677,11 @@ function registrarAdjuntos(servidor: McpServer, api: Api): void {
 						: Uint8Array.from(Buffer.from(contenidoBase64 ?? "", "base64"));
 				const form = new FormData();
 				form.append("archivo", new File([datos], nombre));
-				return api("POST", rutaArchivos(destino), form);
+				const d = destinoDe(destino);
+				return enWeb(
+					await api("POST", `/api/${d.recurso}/${d.id}/archivos`, form),
+					d,
+				);
 			}),
 	);
 
@@ -659,11 +689,32 @@ function registrarAdjuntos(servidor: McpServer, api: Api): void {
 		"listar_adjuntos",
 		{
 			description:
-				"Archivos adjuntos de una tarea o nota (tareaId o notaId): nombre, tipo, tamaño, autor, fecha y url de descarga.",
+				"Archivos adjuntos de una tarea o nota (tareaId o notaId): nombre, tipo, tamaño, autor, fecha y url de la tarea o nota en la web, desde donde se descargan.",
 			inputSchema: destinoArchivo,
 			annotations: { readOnlyHint: true },
 		},
-		(destino) => resultado(() => api("GET", rutaArchivos(destino))),
+		(destino) => resultado(() => adjuntosDe(api, destinoDe(destino))),
+	);
+
+	servidor.registerTool(
+		"enlace_para_adjuntar",
+		{
+			description:
+				"Enlace a la tarea o nota (tareaId o notaId) en la web para que el usuario suba él mismo el archivo (arrastrar o elegir). Úsalo con archivos grandes o adjuntados en el chat, que no puedes mandar con `subir_adjunto`. Dale el enlace al usuario y, cuando diga que ya lo subió, compruébalo con `listar_adjuntos`.",
+			inputSchema: destinoArchivo,
+			annotations: { readOnlyHint: true },
+		},
+		(destino) =>
+			resultado(async () => {
+				const d = destinoDe(destino);
+				// Comprueba que existe y que el usuario la ve antes de darle el enlace.
+				await api("GET", `/api/${d.recurso}/${d.id}/archivos`);
+				return {
+					url: `${env.APP_URL}/${d.recurso}/${d.id}`,
+					maxMb: env.ADJUNTO_MAX_MB,
+					instrucciones: `Abre el enlace con tu sesión iniciada y suelta el archivo en «Archivos adjuntos» (máximo ${env.ADJUNTO_MAX_MB} MB).`,
+				};
+			}),
 	);
 }
 

@@ -8,12 +8,12 @@
 - **Dependencias de Dart/Flutter:** Se gestionan dentro de `mobile/` con `flutter pub add <paquete>`.
 - **Análisis estático y formato:**
   ```bash
-  cd mobile && dart analyze
+  pnpm lint:mobile               # desde la raíz (o `cd mobile && dart analyze`)
   cd mobile && dart format .
   ```
 - **Tests:**
   ```bash
-  cd mobile && flutter test
+  pnpm test:mobile               # desde la raíz (o `cd mobile && flutter test`)
   ```
 - **Ejecución en desarrollo:**
   ```bash
@@ -33,18 +33,28 @@ mobile/lib/
 ├── core/                           # Base transversal y compartida
 │   ├── api/                        # Cliente HTTP (Dio), interceptor JWT + cookie refresh_token y modelos OpenAPI
 │   ├── auth/                       # Estado de sesión, almacenamiento seguro (Keychain/Keystore) y permisos efectivos
-│   ├── offline/                    # ColaSinConexion (altas de notas y tareas sin red, en SharedPreferences) y AvisoPendientes
+│   ├── config/                     # Configuración de entorno y URL base de la API
+│   ├── layout/                     # Shell principal, barra de navegación y cabecera
+│   ├── notificaciones/             # Notificaciones locales y servicio de recordatorios programados
+│   ├── offline/                    # Modo sin conexión completo en SQLite: AlmacenLocal/SqfliteAlmacenLocal, NotasLocalStore, TareasLocalStore, ColaSinConexion, OperacionPendiente, ConectividadService, SincronizadorOffline y AvisoPendientes
+│   ├── push/                       # Integración con Firebase Cloud Messaging (FCM)
 │   ├── router/                     # Configuración de GoRouter y guardián de rutas autenticadas
 │   ├── theme/                      # Sistema de diseño «Noche índigo» (ThemeData claro/oscuro, tokens de color y tipografía)
-│   └── widgets/                    # EstadoCargando/Error/Vacio, confirmar(), ejecutarConAviso(), PaginaEditor, CampoFecha, EditorMarkdown (Crepe de la web en WebView: `assets/editor/`, se regenera con `pnpm build:editor-movil` desde la raíz)
+│   └── widgets/                    # EstadoCargando/Error/Vacio, confirmar(), ejecutarConAviso(), PaginaEditor, CampoFecha, BarraFiltros + FiltroDesplegable (filtros tipo `<Select>` de la web, no chips en fila), EditorMarkdown (Crepe de la web en WebView: `assets/editor/`, se regenera con `pnpm build:editor-movil` desde la raíz)
 │
 ├── modules/                        # Lógica de dominio modular (en español)
-│   ├── auth/                       # Login, Registro, Recuperar contraseña
+│   ├── auth/                       # Login, Registro, Google OAuth, 2FA y Recuperar contraseña
+│   ├── busqueda/                   # Búsqueda global de tareas, notas, proyectos y equipos
+│   ├── dashboard/                  # Portada Pendientes (pestañas Por hacer, Por revisar, Esperando revisión y Todas)
+│   ├── notas/                      # Notas personales y de proyecto: vistas Carpetas (cuadrícula + migas) y Lista (árbol), mover arrastrando (mantener pulsado), editor Crepe
+│   ├── notificaciones/             # Bandeja de notificaciones in-app
 │   ├── organizaciones/             # Organizaciones, equipos, proyectos, miembros, invitaciones, roles, estadísticas y ajustes
-│   ├── tareas/                     # Pendientes y Tareas (personales y compartidas, con responsables y tags)
-│   ├── notas/                      # Notas personales y de proyecto: carpetas, lectura/edición markdown
+│   ├── papelera/                   # Tareas, notas y recordatorios borrados (restaurar o eliminar definitivamente)
+│   ├── perfil/                     # Perfil de usuario, seguridad y preferencias
+│   ├── plantillas/                 # Plantillas de tareas personales y de organización
+│   ├── recordatorios/              # Recordatorios independientes (`/recordatorios`, desde Perfil): personales o de organización, repetición, pausar/activar; los borrados van a la Papelera
 │   ├── tags/                       # Etiquetas personales y de organización
-│   └── perfil/                     # Perfil de usuario, seguridad y preferencias
+│   └── tareas/                     # Tareas personales y compartidas (subtareas, dependencias, comentarios, adjuntos, responsables y tags)
 │
 └── main.dart                       # Punto de entrada de la aplicación
 ```
@@ -72,11 +82,15 @@ mobile/lib/
 - El form va en `widgets/<entidad>_form.dart`, separado de la página; si pasa de ~200 líneas se divide por secciones. Toda eliminación pide confirmación.
 - Detalle completo en la skill **`disenar-formularios-mobile`**.
 
-### 5. Sin conexión (básico)
-- Crear notas y tareas sin red: `NotasApi`/`TareasApi.crear` usan `ColaSinConexion.crearOEncolar`, que devuelve `null` si la guardó en la cola (la página avisa con `avisarSiEncolada` y muestra `avisoPendientes`).
-- Si al abrir la app el refresh no llega al servidor (`intentarRefresh` devuelve `null`), `restaurarSesion` entra en **sesión sin conexión** con el último usuario guardado (`SesionStore.sinConexion`, sin token). Un refresh rechazado (401) no entra.
-- `main.dart` sincroniza al restaurar la sesión, al volver a primer plano y cada 30 s, de una en una (dos refresh en paralelo revocarían la sesión). Solo se crean offline; editar, borrar y leer necesitan red.
-- Cada alta lleva una `Idempotency-Key` propia desde el primer envío y la repite en los reintentos: si el servidor guardó pero la respuesta se perdió, el backend devuelve la misma respuesta y no duplica.
+### 5. Sin conexión (completo con SQLite)
+- **Persistencia local (`AlmacenLocal` / `SqfliteAlmacenLocal`):** base SQLite (`cosmoflow_offline.db`, `sqflite`) particionada por `usuario_id` con tablas `notas`, `carpetas`, `tareas`, `tags`, `operaciones` y `meta` (`seq_local` genera IDs temporales negativos `-1, -2, ...` para registros creados sin red).
+- **Lectura y mutaciones personales offline (`NotasLocalStore`, `TareasLocalStore`):** las notas, carpetas y tareas **personales** (más la lectura de tags personales) se pueden listar, buscar, filtrar, crear, editar, duplicar y eliminar sin conexión. `TareasLocalStore` replica el orden RN-43 y `NotasLocalStore` sube notas/subcarpetas al padre al borrar una carpeta. Los elementos compartidos (organizaciones, equipos y proyectos) requieren red.
+- **Cola persistente con compactación (`ColaSinConexion`, `OperacionPendiente`):** persiste las mutaciones en la tabla `operaciones` (y migra una sola vez la cola legada de `SharedPreferences` si existe). Compacta operaciones sobre el mismo registro (`crear + actualizar` → `crear`, `crear + eliminar` → elimina ambas, `actualizar + actualizar` → fusiona, `actualizar + eliminar` → `eliminar`). Cada operación lleva su `Idempotency-Key` para evitar duplicados en reintentos, y durante el envío remapea IDs temporales negativos (`carpetaId`, `padreId`, `dependeDeId`) a los IDs reales del servidor.
+- **Conectividad y sincronización Push → Pull (`ConectividadService`, `SincronizadorOffline`):** `ConectividadService` escucha cambios de red vía `connectivity_plus` para evitar timeouts innecesarios y disparar sincronización al reconectar. `SincronizadorOffline` ejecuta el ciclo serializado (una sola ejecución en vuelo para respetar la rotación del refresh token) al restaurar sesión, al iniciar sesión, al volver a primer plano, al recuperar la red y cada 30 s desde `main.dart`:
+  1. **Push FIFO:** vacía `ColaSinConexion` en orden. Se detiene ante error de red, `401`, `409` o `5xx`; ante un `404` en `PUT` de nota o tarea, la recrea desde el estado local; otros `4xx` descartan la operación.
+  2. **Pull paginado:** descarga el snapshot personal de notas, carpetas, tareas y tags desde el servidor reemplazando el caché local sin pisar los IDs que aún tienen operaciones pendientes.
+  3. **Recordatorios:** reprograma notificaciones locales si hubo cambios o si se forzó el refresco.
+- **Sesión sin conexión y avisos:** si al abrir la app el refresh no alcanza al servidor (sin ser `401`), `restaurarSesion` entra en modo sin conexión con el último usuario guardado (`SesionStore.sinConexion`, sin `accessToken`). Al cerrar sesión se limpia el caché del usuario en SQLite y en memoria. `AvisoPendientes` / `avisoPendientes` muestra el banner de estado (sin conexión, sincronizando o cambios pendientes con acción «Reintentar») y `avisarSiEncolada` notifica cuando un alta queda guardada en local.
 
 ## Skills
 
@@ -85,4 +99,4 @@ En `mobile/.agents/skills/` (enlazadas en `.claude/skills/` con `link-skills` de
 - `disenar-pantallas-mobile` — anatomía de pantalla, navegación, listas, estados, medidas.
 - `disenar-formularios-mobile` — página vs. bottom sheet vs. diálogo, estructura del form.
 
-Las demás (`flutter-*`, `dart-*`) son genéricas de `flutter/agent-plugins` y otros; ver `skills-lock.json`.
+Las demás (`flutter-*`, `dart-*`) son genéricas de `flutter/agent-plugins` y otros; ver `../skills-lock.json`.

@@ -40,6 +40,7 @@ export function TablaPendientes({
 	const columnas: Columna<TareaDto>[] = [
 		{
 			cabecera: "Tarea",
+			className: "min-w-48",
 			celda: (fila) => (
 				<button
 					type="button"
@@ -55,6 +56,7 @@ export function TablaPendientes({
 		},
 		{
 			cabecera: "Dónde",
+			className: "whitespace-nowrap",
 			celda: (fila) =>
 				esCompartida(fila) ? (
 					<DondeTarea tarea={fila} />
@@ -66,6 +68,7 @@ export function TablaPendientes({
 			? [
 					{
 						cabecera: "Responsables",
+						className: "whitespace-nowrap",
 						celda: (fila: TareaDto) =>
 							esCompartida(fila) && <ResponsablesTarea tarea={fila} />,
 					},
@@ -73,25 +76,29 @@ export function TablaPendientes({
 			: []),
 		{
 			cabecera: "Inicio",
+			className: "whitespace-nowrap",
 			celda: (fila) => <InicioTarea tarea={fila} />,
 		},
 		{
 			cabecera: "Vence",
+			className: "whitespace-nowrap",
 			celda: (fila) => <VencimientoTarea tarea={fila} />,
 		},
 		{
 			cabecera: "Prioridad",
+			className: "whitespace-nowrap",
 			celda: (fila) => <PrioridadBadge prioridad={fila.prioridad} />,
 		},
 		{
 			cabecera: "Tags",
+			className: "min-w-28",
 			celda: (fila) => (
 				<TagsBadges tagIds={fila.tagIds} organizacionId={fila.organizacionId} />
 			),
 		},
 		{
 			cabecera: <span className="sr-only">Acción</span>,
-			className: "text-right",
+			className: "whitespace-nowrap text-right",
 			celda: (fila) => <BotonCompletar tarea={fila} />,
 		},
 	];

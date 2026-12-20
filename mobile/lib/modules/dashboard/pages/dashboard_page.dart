@@ -3,10 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/auth/sesion_store.dart';
-import '../../../core/offline/aviso_pendientes.dart';
-import '../../../core/theme/colores_noche_indigo.dart';
-import '../../../core/widgets/estados.dart';
-import '../../../core/widgets/tarjeta_seccion.dart';
+import '../../../core/offline/sincronizador_offline.dart';
 import '../../notificaciones/api/notificaciones_api.dart';
 import '../../notificaciones/widgets/boton_notificaciones.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
@@ -15,10 +12,10 @@ import '../../tareas/acciones_tarea.dart';
 import '../../tareas/api/tareas_api.dart';
 import '../../tareas/models/tarea_model.dart';
 import '../../tareas/widgets/selector_destino_tarea_sheet.dart';
-import '../../tareas/widgets/tarea_fila.dart';
+import '../widgets/pendientes_lista.dart';
 
-/// Portada `/dashboard` («Pendientes»): tareas abiertas agrupadas en tarjetas
-/// por vencimiento (Vencidas, Hoy, Próximas y Sin fecha).
+/// Portada `/dashboard` («Pendientes»): separada en Por hacer, Por revisar,
+/// Esperando revisión y Todas (paridad con la web).
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
@@ -26,6 +23,7 @@ class DashboardPage extends StatefulWidget {
     required this.tareasApi,
     this.organizacionesApi,
     this.notificacionesApi,
+    this.sincronizador,
     this.cargarAlIniciar = true,
   });
 
@@ -33,6 +31,7 @@ class DashboardPage extends StatefulWidget {
   final TareasApi tareasApi;
   final OrganizacionesApi? organizacionesApi;
   final NotificacionesApi? notificacionesApi;
+  final SincronizadorOffline? sincronizador;
   final bool cargarAlIniciar;
 
   @override
@@ -48,34 +47,88 @@ class _DashboardPageState extends State<DashboardPage> {
       widget.organizacionesApi == null
       ? null
       : ContextoOrganizacionCache(organizacionesApi: widget.organizacionesApi!);
-  List<TareaDto> _pendientes = const <TareaDto>[];
+  List<TareaDto> _porHacer = const <TareaDto>[];
+  List<TareaDto> _porRevisar = const <TareaDto>[];
+  List<TareaDto> _esperando = const <TareaDto>[];
+  List<TareaDto> _todas = const <TareaDto>[];
   Map<int, UbicacionTarea> _ubicaciones = const <int, UbicacionTarea>{};
-  int _total = 0;
+  int _totalPorHacer = 0;
+  int _totalPorRevisar = 0;
+  int _totalEsperando = 0;
+  int _totalTodas = 0;
   bool _isCargando = false;
   String? _mensajeError;
+  bool _estabaSincronizando = false;
 
   @override
   void initState() {
     super.initState();
+    _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
+    widget.sincronizador?.addListener(_alCambiarSincronizador);
     if (widget.cargarAlIniciar) _cargar();
   }
 
+  void _alCambiarSincronizador() {
+    final ahora = widget.sincronizador?.sincronizando ?? false;
+    if (_estabaSincronizando && !ahora && mounted) {
+      _cargar();
+    }
+    _estabaSincronizando = ahora;
+  }
+
+  @override
+  void dispose() {
+    widget.sincronizador?.removeListener(_alCambiarSincronizador);
+    super.dispose();
+  }
+
   Future<void> _cargar() async {
+    final primeraCarga =
+        _porHacer.isEmpty &&
+        _porRevisar.isEmpty &&
+        _esperando.isEmpty &&
+        _todas.isEmpty;
     setState(() {
-      _isCargando = _pendientes.isEmpty;
+      _isCargando = primeraCarga;
       _mensajeError = null;
     });
     try {
-      final pagina = await widget.tareasApi.obtenerPendientes();
+      final resultados = await Future.wait<PaginaTareas>(<Future<PaginaTareas>>[
+        widget.tareasApi.obtenerPendientes(
+          pagina: 1,
+          limite: 20,
+          sinRevision: true,
+        ),
+        widget.tareasApi.obtenerPorRevisar(pagina: 1, limite: 20),
+        widget.tareasApi.obtenerEsperandoRevision(pagina: 1, limite: 20),
+        widget.tareasApi.obtenerPendientes(
+          pagina: 1,
+          limite: 20,
+          sinRevision: true,
+          todas: true,
+        ),
+      ]);
       if (mounted) {
         setState(() {
-          _pendientes = pagina.datos;
-          _total = pagina.totalElementos;
+          _porHacer = resultados[0].datos;
+          _totalPorHacer = resultados[0].totalElementos;
+          _porRevisar = resultados[1].datos;
+          _totalPorRevisar = resultados[1].totalElementos;
+          _esperando = resultados[2].datos;
+          _totalEsperando = resultados[2].totalElementos;
+          _todas = resultados[3].datos;
+          _totalTodas = resultados[3].totalElementos;
         });
       }
       final cache = _contextoCache;
       if (cache != null) {
-        final mapa = await cache.resolverParaTareas(pagina.datos);
+        final todas = <TareaDto>[
+          ...resultados[0].datos,
+          ...resultados[1].datos,
+          ...resultados[2].datos,
+          ...resultados[3].datos,
+        ];
+        final mapa = await cache.resolverParaTareas(todas);
         if (mounted) setState(() => _ubicaciones = mapa);
       }
     } catch (_) {
@@ -109,25 +162,37 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _completarConDeshacer(TareaDto tarea) async {
-    final previas = _pendientes;
-    final totalPrevio = _total;
+    final previas = _porHacer;
+    final totalPrevio = _totalPorHacer;
     final estadoPrevio = tarea.estado;
+    final yoId = widget.sesionStore.usuario?.id;
+    final esEntrega = tarea.debeEntregarsePara(yoId);
 
     setState(() {
-      _pendientes = _pendientes
+      _porHacer = _porHacer
           .where((t) => t.id != tarea.id)
           .toList(growable: false);
-      if (_total > 0) _total -= 1;
+      if (_totalPorHacer > 0) _totalPorHacer -= 1;
     });
 
     try {
-      await widget.tareasApi.alternarCompletada(tarea);
+      final actualizada = await widget.tareasApi.alternarCompletada(tarea);
       if (!mounted) return;
+      final enviadaARevision =
+          esEntrega || actualizada.estado == EstadoTarea.enRevision;
+      if (enviadaARevision) {
+        await _cargar();
+        if (!mounted) return;
+      }
       final messenger = ScaffoldMessenger.of(context);
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
-          content: Text('«${tarea.titulo}» completada'),
+          content: Text(
+            enviadaARevision
+                ? '«${tarea.titulo}» enviada a revisión'
+                : '«${tarea.titulo}» completada',
+          ),
           action: SnackBarAction(
             label: 'Deshacer',
             onPressed: () async {
@@ -150,191 +215,187 @@ class _DashboardPageState extends State<DashboardPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _pendientes = previas;
-        _total = totalPrevio;
+        _porHacer = previas;
+        _totalPorHacer = totalPrevio;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo completar la tarea.')),
+        SnackBar(
+          content: Text(
+            esEntrega
+                ? 'No se pudo entregar la tarea.'
+                : 'No se pudo completar la tarea.',
+          ),
+        ),
       );
     }
   }
 
-  List<_GrupoPendientes> _agruparPorVencimiento(ColoresNocheIndigo colores) {
-    final ahora = DateTime.now();
-    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
-    final vencidas = <TareaDto>[];
-    final deHoy = <TareaDto>[];
-    final proximas = <TareaDto>[];
-    final sinFecha = <TareaDto>[];
-
-    for (final tarea in _pendientes) {
-      final raw = tarea.fechaVencimiento;
-      final fecha = raw == null || raw.isEmpty ? null : DateTime.tryParse(raw);
-      if (fecha == null) {
-        sinFecha.add(tarea);
-      } else {
-        final dias = fecha.difference(hoy).inDays;
-        if (dias < 0) {
-          vencidas.add(tarea);
-        } else if (dias == 0) {
-          deHoy.add(tarea);
-        } else {
-          proximas.add(tarea);
-        }
-      }
-    }
-
-    return <_GrupoPendientes>[
-      if (vencidas.isNotEmpty)
-        _GrupoPendientes(
-          titulo: 'Vencidas',
-          color: colores.rosePeligro,
-          tareas: vencidas,
-        ),
-      if (deHoy.isNotEmpty)
-        _GrupoPendientes(
-          titulo: 'Hoy',
-          color: colores.amberAviso,
-          tareas: deHoy,
-        ),
-      if (proximas.isNotEmpty)
-        _GrupoPendientes(
-          titulo: 'Próximas',
-          color: colores.indigoMarca,
-          tareas: proximas,
-        ),
-      if (sinFecha.isNotEmpty)
-        _GrupoPendientes(
-          titulo: 'Sin fecha',
-          color: colores.tintaTenue,
-          tareas: sinFecha,
-        ),
-    ];
+  /// Desde «Todas»: mismo flujo con deshacer, y recarga para quitarla de esta lista.
+  Future<void> _completarDesdeTodas(TareaDto tarea) async {
+    await _completarConDeshacer(tarea);
+    if (mounted) await _cargar();
   }
+
+  Future<void> _revisarTarea(TareaDto tarea, EstadoTarea nuevoEstado) async {
+    try {
+      await widget.tareasApi.cambiarEstado(tarea.id, nuevoEstado);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            nuevoEstado == EstadoTarea.completada
+                ? '«${tarea.titulo}» aprobada'
+                : '«${tarea.titulo}» devuelta',
+          ),
+        ),
+      );
+      await _cargar();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo actualizar la revisión.')),
+      );
+    }
+  }
+
+  String _conTotal(String etiqueta, int total) =>
+      total > 0 ? '$etiqueta ($total)' : etiqueta;
 
   @override
   Widget build(BuildContext context) {
-    final colores = context.colores;
     final nombre = widget.sesionStore.usuario?.nombre ?? '';
+    final yoId = widget.sesionStore.usuario?.id;
     final puedeActualizar = widget.sesionStore.puede('tareas:actualizar');
     final saludo = nombre.isEmpty ? 'Hola' : 'Hola, $nombre';
-    final resumen = _total == 0
-        ? '$saludo · Todo al día'
-        : '$saludo · $_total ${_total == 1 ? 'pendiente' : 'pendientes'}';
-    final grupos = _agruparPorVencimiento(colores);
 
     final puedeBuscar =
         widget.sesionStore.puede('tareas:leer') ||
         widget.sesionStore.puede('notas:leer') ||
         widget.sesionStore.puede('organizaciones:leer');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pendientes'),
-        actions: <Widget>[
-          if (puedeBuscar)
-            IconButton(
-              tooltip: 'Buscar',
-              icon: const Icon(LucideIcons.search),
-              onPressed: () => context.push('/buscar'),
-            ),
-          if (widget.notificacionesApi != null)
-            BotonNotificaciones(
-              notificacionesApi: widget.notificacionesApi!,
-              cargarAlIniciar: widget.cargarAlIniciar,
-            ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(24),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                resumen,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colores.tintaTenue),
+    void abrirTarea(TareaDto tarea) {
+      _recargarSi(
+        _acciones.abrirDetalle(
+          context,
+          tarea,
+          ubicacion: _ubicaciones[tarea.id],
+        ),
+      );
+    }
+
+    void alternarFijada(TareaDto tarea) {
+      _recargarSi(_acciones.alternarFijada(context, tarea));
+    }
+
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Pendientes'),
+          actions: <Widget>[
+            if (puedeBuscar)
+              IconButton(
+                tooltip: 'Buscar',
+                icon: const Icon(LucideIcons.search),
+                onPressed: () => context.push('/buscar'),
               ),
-            ),
+            if (widget.notificacionesApi != null)
+              BotonNotificaciones(
+                notificacionesApi: widget.notificacionesApi!,
+                cargarAlIniciar: widget.cargarAlIniciar,
+              ),
+          ],
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: <Tab>[
+              Tab(text: _conTotal('Por hacer', _totalPorHacer)),
+              Tab(text: _conTotal('Por revisar', _totalPorRevisar)),
+              Tab(text: _conTotal('Esperando revisión', _totalEsperando)),
+              const Tab(text: 'Todas'),
+            ],
           ),
         ),
-      ),
-      floatingActionButton: widget.sesionStore.puede('tareas:crear')
-          ? FloatingActionButton.extended(
-              onPressed: _crearTarea,
-              icon: const Icon(LucideIcons.plus, size: 20),
-              label: const Text('Nueva tarea'),
-            )
-          : null,
-      body: RefreshIndicator(
-        onRefresh: _cargar,
-        child: ListView(
-          padding: const EdgeInsets.only(top: 8, bottom: 104),
-          children: <Widget>[
-            avisoPendientes(
-              cola: widget.tareasApi.cola,
-              usuarioId: widget.sesionStore.usuario?.id,
-              ruta: '/tareas',
-              onSincronizado: _cargar,
-            ),
-            if (_isCargando)
-              const EstadoCargando()
-            else if (_mensajeError != null)
-              EstadoError(mensaje: _mensajeError!, onReintentar: _cargar)
-            else if (_pendientes.isEmpty)
-              const EstadoVacio(
-                icono: LucideIcons.circleCheck,
-                titulo: 'Nada pendiente',
-                mensaje: 'Crea una tarea y aparecerá aquí, ordenada por vencimiento.',
+        floatingActionButton: widget.sesionStore.puede('tareas:crear')
+            ? FloatingActionButton.extended(
+                onPressed: _crearTarea,
+                icon: const Icon(LucideIcons.plus, size: 20),
+                label: const Text('Nueva tarea'),
               )
-            else
-              for (final grupo in grupos) ...<Widget>[
-                TarjetaSeccion(
-                  titulo: grupo.titulo,
-                  contador: grupo.tareas.length,
-                  colorTitulo: grupo.color,
-                  divisorIndent: 56,
-                  children: <Widget>[
-                    for (final tarea in grupo.tareas)
-                      TareaFila(
-                        key: ValueKey<int>(tarea.id),
-                        tarea: tarea,
-                        ubicacion: _ubicaciones[tarea.id],
-                        mostrarEstado: false,
-                        puedeActualizar: puedeActualizar,
-                        animarSalida: true,
-                        onTap: () => _recargarSi(
-                          _acciones.abrirDetalle(
-                            context,
-                            tarea,
-                            ubicacion: _ubicaciones[tarea.id],
-                          ),
-                        ),
-                        onAlternarCompletada: () =>
-                            _completarConDeshacer(tarea),
-                        onAlternarFijada: () => _recargarSi(
-                          _acciones.alternarFijada(context, tarea),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ],
+            : null,
+        body: TabBarView(
+          children: <Widget>[
+            ListaPorHacer(
+              saludo: saludo,
+              total: _totalPorHacer,
+              tareas: _porHacer,
+              ubicaciones: _ubicaciones,
+              cargando: _isCargando,
+              mensajeError: _mensajeError,
+              puedeActualizar: puedeActualizar,
+              yoId: yoId,
+              cola: widget.tareasApi.cola,
+              conectividad: widget.tareasApi.conectividad,
+              sincronizador: widget.sincronizador,
+              onRecargar: _cargar,
+              onAbrir: abrirTarea,
+              onAlternarCompletada: _completarConDeshacer,
+              onAlternarFijada: alternarFijada,
+            ),
+            ListaRevision(
+              tareas: _porRevisar,
+              ubicaciones: _ubicaciones,
+              cargando: _isCargando,
+              mensajeError: _mensajeError,
+              puedeActualizar: puedeActualizar,
+              yoId: yoId,
+              iconoVacio: LucideIcons.clipboardCheck,
+              tituloVacio: 'Nada por revisar',
+              mensajeVacio: 'Cuando te entreguen una tarea que revisas tú, aparecerá aquí.',
+              onRecargar: _cargar,
+              onAbrir: abrirTarea,
+              onAlternarFijada: alternarFijada,
+              onAprobar: (t) => _revisarTarea(t, EstadoTarea.completada),
+              onDevolver: (t) => _revisarTarea(t, EstadoTarea.enProgreso),
+            ),
+            ListaRevision(
+              tareas: _esperando,
+              ubicaciones: _ubicaciones,
+              cargando: _isCargando,
+              mensajeError: _mensajeError,
+              puedeActualizar: puedeActualizar,
+              yoId: yoId,
+              iconoVacio: LucideIcons.hourglass,
+              tituloVacio: 'Nada esperando revisión',
+              mensajeVacio: 'Las tareas de equipo o proyecto que entregues aparecerán aquí hasta que las revisen.',
+              onRecargar: _cargar,
+              onAbrir: abrirTarea,
+              onAlternarFijada: alternarFijada,
+            ),
+            ListaPorHacer(
+              saludo: 'Todas',
+              total: _totalTodas,
+              tareas: _todas,
+              ubicaciones: _ubicaciones,
+              cargando: _isCargando,
+              mensajeError: _mensajeError,
+              puedeActualizar: puedeActualizar,
+              yoId: yoId,
+              cola: widget.tareasApi.cola,
+              conectividad: widget.tareasApi.conectividad,
+              sincronizador: widget.sincronizador,
+              onRecargar: _cargar,
+              onAbrir: abrirTarea,
+              onAlternarCompletada: _completarDesdeTodas,
+              onAlternarFijada: alternarFijada,
+              tituloVacio: 'Nada abierto',
+              mensajeVacio: 'Aquí aparecen las tareas abiertas de tus organizaciones, equipos y proyectos.',
+            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _GrupoPendientes {
-  const _GrupoPendientes({
-    required this.titulo,
-    required this.color,
-    required this.tareas,
-  });
-
-  final String titulo;
-  final Color color;
-  final List<TareaDto> tareas;
 }

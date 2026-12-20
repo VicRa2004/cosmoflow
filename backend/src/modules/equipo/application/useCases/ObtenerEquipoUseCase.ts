@@ -15,15 +15,18 @@ export class ObtenerEquipoUseCase {
 		{ usuarioId, organizacionId }: AmbitoEquipo,
 		id: number,
 	): Promise<EquipoDto> {
-		const esAdmin = await this.acceso.esAdmin(usuarioId, organizacionId);
+		// El admin (que tiene todos los permisos) y quien reasigna tareas ven todos los equipos.
+		const veTodos = (
+			await this.acceso.exigir(usuarioId, organizacionId)
+		).includes("tareas:asignar");
 		const equipo = await buscarEquipo(
 			this.equipoRepository,
 			organizacionId,
 			id,
 		);
-		// Fuera del equipo no existe (404), salvo para el admin.
+		// Fuera del equipo no existe (404), salvo para quien ve todos.
 		if (
-			!esAdmin &&
+			!veTodos &&
 			!equipo.getMiembros().some((m) => m.usuarioId === usuarioId)
 		)
 			throw new EquipoNoEncontradoError();

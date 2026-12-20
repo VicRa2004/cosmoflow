@@ -16,6 +16,8 @@ export const ETIQUETA_PERMISO: Record<PermisoOrganizacion, string> = {
 	"tags:gestionar": "Gestionar los tags de la organización",
 	"plantillas:gestionar":
 		"Gestionar las plantillas de tareas de la organización",
+	"tareas:asignar":
+		"Reasignar cualquier tarea de la organización, equipos incluidos",
 };
 
 /** Solo oculta en la interfaz: quien decide es siempre el backend. */

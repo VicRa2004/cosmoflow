@@ -16,6 +16,8 @@ export const PERMISOS_ORGANIZACION = [
 	"proyectos:eliminar",
 	"tags:gestionar",
 	"plantillas:gestionar",
+	/** Reasignar responsables y revisor en cualquier tarea de la organización, equipos incluidos. */
+	"tareas:asignar",
 ] as const;
 
 export type PermisoOrganizacion = (typeof PERMISOS_ORGANIZACION)[number];
@@ -55,3 +57,10 @@ export function permisosEfectivos(miembro: {
 	if (miembro.isAdmin) return [...PERMISOS_ORGANIZACION];
 	return PERMISOS_ORGANIZACION.filter((p) => miembro.permisos.includes(p));
 }
+
+/** Contra la autoescalada: solo se reparten permisos que uno ya tiene (el admin, todos). */
+export const puedeRepartir = (
+	propios: PermisoOrganizacion[],
+	permisos: readonly string[],
+): boolean =>
+	permisos.every((p) => !esPermisoOrganizacion(p) || propios.includes(p));

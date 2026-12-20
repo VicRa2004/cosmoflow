@@ -72,9 +72,7 @@ export interface DatosTarea {
 
 /** Organización (sin equipo ni proyecto), equipo o proyecto de una tarea compartida. */
 export type DestinoTarea =
-	| { organizacionId: number }
-	| { equipoId: number }
-	| { proyectoId: number };
+	{ organizacionId: number } | { equipoId: number } | { proyectoId: number };
 
 export interface UbicacionTarea {
 	organizacionId: number | null;

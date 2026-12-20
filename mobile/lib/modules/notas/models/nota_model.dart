@@ -1,5 +1,7 @@
 import 'carpeta_model.dart';
 
+const Object _sinCambioNota = Object();
+
 /// DTO de Nota (`NotaDto` en `schema.gen.ts`).
 class NotaDto {
   const NotaDto({
@@ -25,6 +27,55 @@ class NotaDto {
   final int? carpetaId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  bool get esLocal => id < 0;
+
+  NotaDto copyWith({
+    int? id,
+    String? titulo,
+    String? contenido,
+    Object? color = _sinCambioNota,
+    bool? isFijada,
+    List<int>? tagIds,
+    Object? proyectoId = _sinCambioNota,
+    Object? carpetaId = _sinCambioNota,
+    Object? createdAt = _sinCambioNota,
+    Object? updatedAt = _sinCambioNota,
+  }) {
+    return NotaDto(
+      id: id ?? this.id,
+      titulo: titulo ?? this.titulo,
+      contenido: contenido ?? this.contenido,
+      color: identical(color, _sinCambioNota) ? this.color : color as String?,
+      isFijada: isFijada ?? this.isFijada,
+      tagIds: tagIds ?? this.tagIds,
+      proyectoId: identical(proyectoId, _sinCambioNota)
+          ? this.proyectoId
+          : proyectoId as int?,
+      carpetaId: identical(carpetaId, _sinCambioNota)
+          ? this.carpetaId
+          : carpetaId as int?,
+      createdAt: identical(createdAt, _sinCambioNota)
+          ? this.createdAt
+          : createdAt as DateTime?,
+      updatedAt: identical(updatedAt, _sinCambioNota)
+          ? this.updatedAt
+          : updatedAt as DateTime?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'titulo': titulo,
+    'contenido': contenido,
+    'color': color,
+    'isFijada': isFijada,
+    'tagIds': tagIds,
+    'proyectoId': proyectoId,
+    'carpetaId': carpetaId,
+    'createdAt': createdAt?.toIso8601String(),
+    'updatedAt': updatedAt?.toIso8601String(),
+  };
 
   factory NotaDto.fromJson(Map<String, dynamic> json) {
     final tagIdsRaw = json['tagIds'];

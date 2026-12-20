@@ -37,6 +37,10 @@ import '../../modules/perfil/pages/sesiones_activas_page.dart';
 import '../../modules/plantillas/api/plantillas_api.dart';
 import '../../modules/plantillas/pages/plantilla_editor_page.dart';
 import '../../modules/plantillas/pages/plantillas_page.dart';
+import '../../modules/recordatorios/api/recordatorios_api.dart';
+import '../../modules/recordatorios/models/recordatorio_model.dart';
+import '../../modules/recordatorios/pages/recordatorio_editor_page.dart';
+import '../../modules/recordatorios/pages/recordatorios_page.dart';
 import '../../modules/tags/api/tags_api.dart';
 import '../../modules/tags/pages/tags_page.dart';
 import '../../modules/tareas/api/tareas_api.dart';
@@ -48,6 +52,8 @@ import '../../modules/tareas/pages/tareas_page.dart';
 import '../auth/sesion_store.dart';
 import '../layout/main_shell.dart';
 import '../notificaciones/recordatorios_service.dart';
+import '../offline/cola_sin_conexion.dart';
+import '../offline/sincronizador_offline.dart';
 import '../push/push_service.dart';
 
 const Set<String> _rutasPublicas = <String>{
@@ -70,6 +76,8 @@ GoRouter crearAppRouter({
   BusquedaApi? busquedaApi,
   PushService? push,
   RecordatoriosService? recordatorios,
+  ColaSinConexion? cola,
+  SincronizadorOffline? sincronizador,
   bool cargarDatosIniciales = true,
 }) {
   final plantillas =
@@ -79,6 +87,7 @@ GoRouter crearAppRouter({
   final papelera = papeleraApi ?? PapeleraApi(apiClient: authApi.apiClient);
   final busqueda = busquedaApi ?? BusquedaApi(apiClient: authApi.apiClient);
   final perfilApi = PerfilApi(apiClient: authApi.apiClient);
+  final recordatoriosApi = RecordatoriosApi(apiClient: authApi.apiClient);
   void resincronizarRecordatorios() {
     if (recordatorios != null) {
       unawaited(recordatorios.sincronizar(forzar: true));
@@ -291,6 +300,32 @@ GoRouter crearAppRouter({
         ),
       ),
       GoRoute(
+        path: '/recordatorios',
+        builder: (context, state) => RecordatoriosPage(
+          sesionStore: sesionStore,
+          recordatoriosApi: recordatoriosApi,
+          cargarAlIniciar: cargarDatosIniciales,
+        ),
+      ),
+      GoRoute(
+        path: '/recordatorios/nuevo',
+        builder: (context, state) => RecordatorioEditorPage(
+          recordatoriosApi: recordatoriosApi,
+          organizacionesApi: organizacionesApi,
+        ),
+      ),
+      GoRoute(
+        path: '/recordatorios/:id/editar',
+        builder: (context, state) => RecordatorioEditorPage(
+          recordatoriosApi: recordatoriosApi,
+          organizacionesApi: organizacionesApi,
+          id: int.parse(state.pathParameters['id']!),
+          recordatorio: state.extra is RecordatorioDto
+              ? state.extra! as RecordatorioDto
+              : null,
+        ),
+      ),
+      GoRoute(
         path: '/papelera',
         builder: (context, state) => PapeleraPage(
           sesionStore: sesionStore,
@@ -415,6 +450,7 @@ GoRouter crearAppRouter({
               tareasApi: tareasApi,
               organizacionesApi: organizacionesApi,
               notificacionesApi: notifApi,
+              sincronizador: sincronizador,
               cargarAlIniciar: cargarDatosIniciales,
             ),
           ),
@@ -424,6 +460,7 @@ GoRouter crearAppRouter({
               sesionStore: sesionStore,
               tareasApi: tareasApi,
               organizacionesApi: organizacionesApi,
+              sincronizador: sincronizador,
               cargarAlIniciar: cargarDatosIniciales,
             ),
           ),
@@ -433,6 +470,7 @@ GoRouter crearAppRouter({
               sesionStore: sesionStore,
               notasApi: notasApi,
               tagsApi: tagsApi,
+              sincronizador: sincronizador,
               cargarAlIniciar: cargarDatosIniciales,
             ),
           ),
@@ -445,8 +483,11 @@ GoRouter crearAppRouter({
           ),
           GoRoute(
             path: '/perfil',
-            builder: (context, state) =>
-                PerfilPage(sesionStore: sesionStore, authApi: authApi),
+            builder: (context, state) => PerfilPage(
+              sesionStore: sesionStore,
+              authApi: authApi,
+              cola: cola ?? notasApi.cola ?? tareasApi.cola,
+            ),
           ),
         ],
       ),

@@ -4,6 +4,8 @@ import type { components, paths } from "@/core/api/schema.gen";
 export type ComentarioTareaDto = components["schemas"]["ComentarioTareaDto"];
 export type ActividadTarea = components["schemas"]["ActividadTarea"];
 export type EntradaActividad = ActividadTarea["datos"][number];
+export type ActividadOrganizacion =
+	components["schemas"]["ActividadOrganizacion"];
 type ComentariosPagina =
 	paths["/api/tareas/{id}/comentarios"]["get"]["responses"][200]["content"]["application/json"];
 
@@ -37,6 +39,18 @@ export const comentariosApi = {
 		const response = await apiClient.put<ComentarioTareaDto>(
 			`/tareas/${tareaId}/comentarios/${id}`,
 			{ contenido },
+		);
+		return response.data;
+	},
+
+	/** Lo último de las tareas de la organización que el usuario ve. */
+	async actividadOrganizacion(
+		organizacionId: number,
+		limite: number,
+	): Promise<ActividadOrganizacion> {
+		const response = await apiClient.get<ActividadOrganizacion>(
+			"/tareas/actividad",
+			{ params: { organizacionId, limite } },
 		);
 		return response.data;
 	},

@@ -43,9 +43,7 @@ export interface ObtenerTareasParams {
 
 /** RN-45: de personal a la organización, a un equipo o a un proyecto. */
 export type DestinoTarea =
-	| { organizacionId: number }
-	| { equipoId: number }
-	| { proyectoId: number };
+	{ organizacionId: number } | { equipoId: number } | { proyectoId: number };
 
 /** Destino de una tarea compartida: equipo, proyecto o, si no, la organización sola. */
 export const destinoDe = ({
@@ -72,7 +70,12 @@ export const tareasApi = {
 	},
 
 	async obtenerPendientes(
-		params: { pagina?: number; limite?: number; sinRevision?: boolean } = {},
+		params: {
+			pagina?: number;
+			limite?: number;
+			sinRevision?: boolean;
+			todas?: boolean;
+		} = {},
 	): Promise<TareasPagina> {
 		const response = await apiClient.get<TareasPagina>("/tareas/pendientes", {
 			params,

@@ -4,10 +4,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/offline/aviso_pendientes.dart';
+import '../../../core/offline/operacion_pendiente.dart';
+import '../../../core/offline/sincronizador_offline.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/confirmar.dart';
 import '../../../core/widgets/estados.dart';
+import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
@@ -28,6 +31,7 @@ class TareasPage extends StatefulWidget {
     required this.sesionStore,
     required this.tareasApi,
     this.organizacionesApi,
+    this.sincronizador,
     this.organizacionId,
     this.equipoId,
     this.proyectoId,
@@ -42,6 +46,7 @@ class TareasPage extends StatefulWidget {
   final SesionStore sesionStore;
   final TareasApi tareasApi;
   final OrganizacionesApi? organizacionesApi;
+  final SincronizadorOffline? sincronizador;
   final int? organizacionId;
   final int? equipoId;
   final int? proyectoId;
@@ -67,7 +72,8 @@ class _TareasPageState extends State<TareasPage> {
   List<TareaDto> _tareas = const <TareaDto>[];
   Map<int, UbicacionTarea> _ubicaciones = const <int, UbicacionTarea>{};
   int _totalElementos = 0;
-  EstadoTarea? _filtroEstado;
+  // Como en la web: por defecto, solo las pendientes.
+  EstadoTarea? _filtroEstado = EstadoTarea.pendiente;
   bool _soloAsignadas = false;
   bool _soloFijadas = false;
   bool _enTablero = false;
@@ -75,6 +81,7 @@ class _TareasPageState extends State<TareasPage> {
   bool _aplicandoLote = false;
   final Set<int> _seleccionadas = <int>{};
   String? _mensajeError;
+  bool _estabaSincronizando = false;
 
   bool get _enModoSeleccion => _seleccionadas.isNotEmpty;
 
@@ -91,11 +98,22 @@ class _TareasPageState extends State<TareasPage> {
   @override
   void initState() {
     super.initState();
+    _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
+    widget.sincronizador?.addListener(_alCambiarSincronizador);
     if (widget.cargarAlIniciar) _cargar();
+  }
+
+  void _alCambiarSincronizador() {
+    final ahora = widget.sincronizador?.sincronizando ?? false;
+    if (_estabaSincronizando && !ahora && mounted) {
+      _cargar();
+    }
+    _estabaSincronizando = ahora;
   }
 
   @override
   void dispose() {
+    widget.sincronizador?.removeListener(_alCambiarSincronizador);
     _busqueda.dispose();
     super.dispose();
   }
@@ -234,51 +252,48 @@ class _TareasPageState extends State<TareasPage> {
   }
 
   Widget _filtros() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return BarraFiltros(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        spacing: 8,
-        children: <Widget>[
-          if (!widget.mostrarAppBar)
-            FilterChip(
-              avatar: Icon(
-                _enTablero ? LucideIcons.list : LucideIcons.columns3,
-                size: 15,
-              ),
-              label: Text(_enTablero ? 'Lista' : 'Tablero'),
-              selected: _enTablero,
-              onSelected: (_) => _alternarVista(),
+      children: <Widget>[
+        if (!_enTablero)
+          FiltroDesplegable<EstadoTarea>(
+            titulo: 'Estado',
+            textoTodos: 'Todos los estados',
+            opciones: {for (final e in EstadoTarea.values) e: e.etiqueta},
+            valor: _filtroEstado,
+            onChanged: (estado) {
+              setState(() => _filtroEstado = estado);
+              _cargar();
+            },
+          ),
+        if (!widget.mostrarAppBar)
+          FilterChip(
+            avatar: Icon(
+              _enTablero ? LucideIcons.list : LucideIcons.columns3,
+              size: 15,
             ),
-          FilterChip(
-            avatar: const Icon(LucideIcons.pin, size: 15),
-            label: const Text('Fijadas'),
-            selected: _soloFijadas,
-            onSelected: (v) {
-              setState(() => _soloFijadas = v);
-              _cargar();
-            },
+            label: Text(_enTablero ? 'Lista' : 'Tablero'),
+            selected: _enTablero,
+            onSelected: (_) => _alternarVista(),
           ),
-          FilterChip(
-            label: const Text('Asignadas a mí'),
-            selected: _soloAsignadas,
-            onSelected: (v) {
-              setState(() => _soloAsignadas = v);
-              _cargar();
-            },
-          ),
-          if (!_enTablero)
-            for (final estado in EstadoTarea.values)
-              ChoiceChip(
-                label: Text(estado.etiqueta),
-                selected: _filtroEstado == estado,
-                onSelected: (sel) {
-                  setState(() => _filtroEstado = sel ? estado : null);
-                  _cargar();
-                },
-              ),
-        ],
-      ),
+        FilterChip(
+          avatar: const Icon(LucideIcons.pin, size: 15),
+          label: const Text('Fijadas'),
+          selected: _soloFijadas,
+          onSelected: (v) {
+            setState(() => _soloFijadas = v);
+            _cargar();
+          },
+        ),
+        FilterChip(
+          label: const Text('Asignadas a mí'),
+          selected: _soloAsignadas,
+          onSelected: (v) {
+            setState(() => _soloAsignadas = v);
+            _cargar();
+          },
+        ),
+      ],
     );
   }
 
@@ -306,7 +321,11 @@ class _TareasPageState extends State<TareasPage> {
         avisoPendientes(
           cola: widget.tareasApi.cola,
           usuarioId: widget.sesionStore.usuario?.id,
-          ruta: '/tareas',
+          entidad: widget.organizacionId == null
+              ? TipoEntidadOffline.tarea
+              : null,
+          conectividad: widget.tareasApi.conectividad,
+          sincronizador: widget.sincronizador,
           onSincronizado: _cargar,
         ),
       ],
@@ -321,14 +340,24 @@ class _TareasPageState extends State<TareasPage> {
         _filtroEstado == EstadoTarea.pendiente ||
         _filtroEstado == EstadoTarea.enProgreso;
 
+    final uid = widget.sesionStore.usuario?.id;
     Widget fila(TareaDto tarea) => TareaFila(
       key: ValueKey<int>(tarea.id),
       tarea: tarea,
+      yoId: uid,
       ubicacion: widget.organizacionId == null ? _ubicaciones[tarea.id] : null,
       puedeActualizar: puedeActualizar,
       modoSeleccion: _enModoSeleccion,
       seleccionada: _seleccionadas.contains(tarea.id),
       animarSalida: saleAlCompletar,
+      pendienteSync:
+          uid != null &&
+          (widget.tareasApi.cola?.esPendiente(
+                uid,
+                TipoEntidadOffline.tarea,
+                tarea.id,
+              ) ??
+              false),
       onLongPress:
           (puedeActualizar || widget.sesionStore.puede('tareas:eliminar'))
           ? () => _alternarSeleccion(tarea.id)
@@ -356,7 +385,7 @@ class _TareasPageState extends State<TareasPage> {
           titulo: fijadas.isNotEmpty ? 'Fijadas' : null,
           contador: fijadas.isNotEmpty ? fijadas.length : null,
           colorTitulo: fijadas.isNotEmpty ? context.colores.indigoMarca : null,
-          divisorIndent: 56,
+          divisorIndent: 16,
           children: <Widget>[for (final t in _tareas) fila(t)],
         ),
       ];
@@ -367,14 +396,14 @@ class _TareasPageState extends State<TareasPage> {
         titulo: 'Fijadas',
         contador: fijadas.length,
         colorTitulo: context.colores.indigoMarca,
-        divisorIndent: 56,
+        divisorIndent: 16,
         children: <Widget>[for (final t in fijadas) fila(t)],
       ),
       const SizedBox(height: 18),
       TarjetaSeccion(
         titulo: 'Tareas',
         contador: resto.length,
-        divisorIndent: 56,
+        divisorIndent: 16,
         children: <Widget>[for (final t in resto) fila(t)],
       ),
     ];

@@ -1,6 +1,13 @@
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
-import { ListTodo, NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
+import {
+	ListTodo,
+	NotebookPen,
+	Pencil,
+	Plus,
+	Star,
+	Trash2,
+} from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Badge, type BadgeProps } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
@@ -21,11 +28,12 @@ import { useMiembrosQuery } from "@/modules/organizaciones/hooks/useMiembros";
 import { puedeEn } from "@/modules/organizaciones/utils/permisos";
 import type { EstadoProyecto, ProyectoDto } from "../api/proyectosApi";
 import { useGestionProyectos, useProyectosQuery } from "../hooks/useProyectos";
+import { MAX_FIJADOS, useProyectosFijados } from "../hooks/useProyectosFijados";
 import { ETIQUETA_ESTADO } from "../schemas/proyectoSchemas";
 import { ProgresoProyecto } from "./ProgresoProyecto";
 import { ProyectoForm } from "./ProyectoForm";
 
-const VARIANTE_ESTADO: Record<EstadoProyecto, BadgeProps["variant"]> = {
+export const VARIANTE_ESTADO: Record<EstadoProyecto, BadgeProps["variant"]> = {
 	activo: "success",
 	en_pausa: "warning",
 	terminado: "default",
@@ -47,6 +55,7 @@ export function ProyectosCard({
 	const { data: miembros = [] } = useMiembrosQuery(organizacionId);
 	const nombreEquipo = new Map(equipos.map((e) => [e.id, e.nombre]));
 	const { eliminar } = useGestionProyectos(organizacionId);
+	const fijar = useProyectosFijados(organizacionId);
 	/** `null` = cerrado; `"nuevo"` = alta; un DTO = edición. */
 	const [editando, setEditando] = useState<ProyectoDto | "nuevo" | null>(null);
 	const [borrando, setBorrando] = useState<ProyectoDto | null>(null);
@@ -101,7 +110,16 @@ export function ProyectosCard({
 								<div className="min-w-0 flex-1 basis-full sm:basis-0">
 									<p className="flex items-center gap-2 font-medium text-tinta">
 										<PuntoColor color={proyecto.color} />
-										<span className="truncate">{proyecto.nombre}</span>
+										<Link
+											to="/organizaciones/$id/proyectos/$proyectoId"
+											params={{
+												id: String(organizacionId),
+												proyectoId: String(proyecto.id),
+											}}
+											className="truncate hover:underline"
+										>
+											{proyecto.nombre}
+										</Link>
 										<Badge
 											variant={VARIANTE_ESTADO[proyecto.estado]}
 											className="shrink-0 whitespace-nowrap"
@@ -124,6 +142,34 @@ export function ProyectosCard({
 									<ProgresoProyecto proyecto={proyecto} />
 								</div>
 								<div className="ml-auto flex shrink-0 items-center gap-1">
+									{(() => {
+										const fijado = fijar.fijados.includes(proyecto.id);
+										return (
+											<Button
+												variant="ghost"
+												size="sm"
+												aria-pressed={fijado}
+												aria-label={`${fijado ? "Desfijar" : "Fijar"} ${proyecto.nombre} en el menú`}
+												title={
+													!fijado && fijar.lleno
+														? `Máximo ${MAX_FIJADOS} proyectos fijados`
+														: fijado
+															? "Desfijar del menú"
+															: "Fijar en el menú"
+												}
+												disabled={!fijado && fijar.lleno}
+												onClick={() => fijar.alternar(proyecto.id)}
+											>
+												<Star
+													className={
+														fijado
+															? "h-4 w-4 fill-yellow-400 text-yellow-400"
+															: "h-4 w-4"
+													}
+												/>
+											</Button>
+										);
+									})()}
 									<Button
 										variant="ghost"
 										size="sm"
@@ -131,8 +177,11 @@ export function ProyectosCard({
 										title="Tareas"
 										onClick={() =>
 											navigate({
-												to: "/tareas",
-												search: { organizacionId, proyectoId: proyecto.id },
+												to: "/organizaciones/$id/proyectos/$proyectoId",
+												params: {
+													id: String(organizacionId),
+													proyectoId: String(proyecto.id),
+												},
 											})
 										}
 									>
@@ -145,8 +194,9 @@ export function ProyectosCard({
 										title="Notas"
 										onClick={() =>
 											navigate({
-												to: "/notas",
-												search: { organizacionId, proyectoId: proyecto.id },
+												to: "/organizaciones/$id/notas",
+												params: { id: String(organizacionId) },
+												search: { proyectoId: proyecto.id },
 											})
 										}
 									>

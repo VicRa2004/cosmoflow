@@ -2,9 +2,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actualizaciones;
+mod adjuntos_tarea;
 mod api;
 mod app;
 mod calendario;
+mod conversacion_tarea;
 mod editor_tarea;
 mod espacio;
 mod google;
@@ -12,8 +14,10 @@ mod inicio;
 mod login;
 mod modelos;
 mod monitoreo;
+mod mover_tarea;
 mod notas;
 mod notificaciones;
+mod offline;
 mod organizaciones;
 mod papelera;
 mod perfil;
@@ -96,12 +100,17 @@ fn main() {
                 app_id: Some("com.cosmoflow.desktop".into()),
                 ..TitleBar::window_options()
             };
-            let (ventana, _) = gpui_kit::open_window(opciones, cx, |window, cx| {
+            let tarea = gpui_kit::open_window(opciones, cx, |window, cx| {
                 cx.new(|cx| app::CosmoflowApp::new(window, cx))
+            });
+            cx.spawn(async move |cx| {
+                let (ventana, _) = tarea.await.expect("no se pudo abrir la ventana");
+                cx.update(|cx| {
+                    cx.set_global(sistema::VentanaPrincipal(ventana));
+                    cx.activate(true);
+                });
             })
-            .expect("no se pudo abrir la ventana");
-            cx.set_global(sistema::VentanaPrincipal(ventana));
-            cx.activate(true);
+            .detach();
         });
 }
 

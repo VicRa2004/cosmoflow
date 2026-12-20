@@ -26,10 +26,21 @@ export interface ActividadTarea {
 	hayMas: boolean;
 }
 
+export interface ActividadOrganizacion extends ActividadTarea {
+	/** Título de cada tarea citada (`datos.tareaId`). */
+	tareas: Record<number, string>;
+}
+
 export interface ActividadTareaRepository {
 	/** Lo más reciente primero; `antesDe` pagina por cursor (id de la entrada). */
 	listar(
 		tareaId: number,
 		opciones: { antesDe?: number; limite: number },
 	): Promise<ActividadTarea>;
+	/** Lo mismo, de todas las tareas de la organización que el usuario ve. */
+	listarOrganizacion(
+		usuarioId: number,
+		organizacionId: number,
+		opciones: { antesDe?: number; limite: number },
+	): Promise<ActividadOrganizacion>;
 }

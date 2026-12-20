@@ -15,11 +15,14 @@ import {
 	useMoverNotaMutation,
 } from "../hooks/useNotasMutation";
 import { useDescargarCarpeta } from "../hooks/useDescargarCarpeta";
+import type { VistaNotas } from "../utils/vistaNotas";
+import type { Arrastrado } from "./arrastre";
 import type { EstadoCarpetaDialog } from "./CarpetaDialog";
-import { type Arrastrado, ExploradorCarpeta } from "./ExploradorCarpeta";
+import { ExploradorCarpeta } from "./ExploradorCarpeta";
 import { type Moviendo, MoverDialog } from "./MoverDialog";
 
 interface PanelCarpetasProps {
+	vista: VistaNotas;
 	carpetas: CarpetaDto[];
 	notas: NotaIndiceDto[];
 	/** Contexto con el que se abren las notas. */
@@ -32,6 +35,7 @@ interface PanelCarpetasProps {
 
 /** Explorador de carpetas y notas con crear, editar, eliminar, descargar y mover. */
 export function PanelCarpetas({
+	vista,
 	carpetas,
 	notas,
 	searchNota,
@@ -69,6 +73,7 @@ export function PanelCarpetas({
 	return (
 		<>
 			<ExploradorCarpeta
+				vista={vista}
 				carpetas={carpetas}
 				notas={notas}
 				searchNota={searchNota}

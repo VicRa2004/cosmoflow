@@ -35,11 +35,15 @@ pub fn abrir(cx: &mut App) {
         app_id: Some("com.cosmoflow.desktop".into()),
         ..Default::default()
     };
-    if let Ok((ventana, _)) = gpui_kit::open_window(opciones, cx, |window, cx| {
+    let tarea = gpui_kit::open_window(opciones, cx, |window, cx| {
         cx.new(|cx| TareaRapida::new(window, cx))
-    }) {
-        cx.set_global(Abierta(ventana));
-    }
+    });
+    cx.spawn(async move |cx| {
+        if let Ok((ventana, _)) = tarea.await {
+            cx.update(|cx| cx.set_global(Abierta(ventana)));
+        }
+    })
+    .detach();
 }
 
 struct TareaRapida {

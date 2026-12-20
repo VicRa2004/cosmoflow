@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono";
-import { getConnInfo } from "hono/bun";
+import { getConnInfo } from "@hono/bun";
 
 interface RateLimitOptions {
 	/** Ventana de tiempo en milisegundos. */

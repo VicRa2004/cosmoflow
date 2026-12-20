@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/theme/tema_app.dart';
 import '../../../core/widgets/estados.dart';
+import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../tags/models/tag_model.dart';
 import '../models/organizacion_models.dart';
@@ -57,26 +58,19 @@ class _ListaProyectosOrganizacionState
         child: ListView(
           padding: const EdgeInsets.only(bottom: 104),
           children: <Widget>[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            BarraFiltros(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Row(
-                spacing: 8,
-                children: <Widget>[
-                  ChoiceChip(
-                    label: const Text('Todos'),
-                    selected: _filtroEstado == null,
-                    onSelected: (_) => setState(() => _filtroEstado = null),
-                  ),
-                  for (final estado in EstadoProyecto.values)
-                    ChoiceChip(
-                      label: Text(estado.etiqueta),
-                      selected: _filtroEstado == estado,
-                      onSelected: (sel) =>
-                          setState(() => _filtroEstado = sel ? estado : null),
-                    ),
-                ],
-              ),
+              children: <Widget>[
+                FiltroDesplegable<EstadoProyecto>(
+                  titulo: 'Estado',
+                  textoTodos: 'Todos los estados',
+                  opciones: {
+                    for (final e in EstadoProyecto.values) e: e.etiqueta,
+                  },
+                  valor: _filtroEstado,
+                  onChanged: (e) => setState(() => _filtroEstado = e),
+                ),
+              ],
             ),
             if (filtrados.isEmpty)
               const EstadoVacio(
@@ -291,26 +285,20 @@ class _ListaEquiposOrganizacionState extends State<ListaEquiposOrganizacion> {
           padding: const EdgeInsets.only(bottom: 104),
           children: <Widget>[
             if (widget.tags.isNotEmpty)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              BarraFiltros(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                child: Row(
-                  spacing: 8,
-                  children: <Widget>[
-                    ChoiceChip(
-                      label: const Text('Todos'),
-                      selected: _tagId == null,
-                      onSelected: (_) => setState(() => _tagId = null),
-                    ),
-                    for (final tag in widget.tags)
-                      ChoiceChip(
-                        label: Text('#${tag.nombre}'),
-                        selected: _tagId == tag.id,
-                        onSelected: (sel) =>
-                            setState(() => _tagId = sel ? tag.id : null),
-                      ),
-                  ],
-                ),
+                children: <Widget>[
+                  FiltroDesplegable<int>(
+                    titulo: 'Tag',
+                    textoTodos: 'Todos los tags',
+                    icono: LucideIcons.tag,
+                    opciones: {
+                      for (final t in widget.tags) t.id: '#${t.nombre}',
+                    },
+                    valor: _tagId,
+                    onChanged: (id) => setState(() => _tagId = id),
+                  ),
+                ],
               )
             else
               const SizedBox(height: 12),

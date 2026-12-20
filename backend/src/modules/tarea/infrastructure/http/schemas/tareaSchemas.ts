@@ -109,6 +109,11 @@ export const pendientesSchema = paginacionSchema.extend({
 		.literal("true")
 		.transform(() => true)
 		.optional(),
+	/** Todo lo que ve (organizaciones, equipos, proyectos), no solo lo suyo. */
+	todas: z
+		.literal("true")
+		.transform(() => true)
+		.optional(),
 });
 
 /**

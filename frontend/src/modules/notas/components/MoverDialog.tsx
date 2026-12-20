@@ -4,7 +4,7 @@ import { Dialog } from "@/core/components/ui/Dialog";
 import { Input } from "@/core/components/ui/Input";
 import type { CarpetaDto } from "../api/notasApi";
 import { ordenEnArbol, rutaDe, subarbol } from "../utils/arbolCarpetas";
-import type { Arrastrado } from "./ExploradorCarpeta";
+import type { Arrastrado } from "./arrastre";
 import { IconoCarpeta } from "./IconoCarpeta";
 
 /** Qué se mueve y desde dónde (`null`: la raíz). */

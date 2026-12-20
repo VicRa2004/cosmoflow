@@ -1,9 +1,11 @@
 import { strFromU8 } from "fflate";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CarpetaDto, NotaDto } from "../api/notasApi";
 import {
 	agruparPorCarpeta,
+	contarElementosCarpeta,
 	contenidoDe,
+	etiquetaElementos,
 	ordenarNotas,
 	ordenEnArbol,
 	rutaDe,
@@ -11,6 +13,11 @@ import {
 } from "./arbolCarpetas";
 import { archivosZip } from "./exportar";
 import { enLotes, leerArchivosObsidian } from "./obsidian";
+import {
+	formatearFechaNota,
+	guardarVistaNotas,
+	leerVistaNotas,
+} from "./vistaNotas";
 
 const carpeta = (id: number, nombre: string, padreId: number | null) =>
 	({ id, nombre, padreId, icono: null, color: null }) as CarpetaDto;
@@ -174,5 +181,62 @@ describe("contenidoDe", () => {
 			"A",
 			"B",
 		]);
+	});
+});
+
+describe("contarElementosCarpeta y etiquetaElementos", () => {
+	it("cuenta subcarpetas y notas directas y genera etiquetas en español", () => {
+		const subcarpetas = [
+			{ id: 1, nombre: "Trabajo", padreId: null },
+			{ id: 2, nombre: "Proyectos", padreId: 1 },
+			{ id: 3, nombre: "Archivado", padreId: 2 },
+			{ id: 4, nombre: "Vacía", padreId: null },
+		];
+		const listaNotas = [{ carpetaId: 1 }, { carpetaId: 1 }, { carpetaId: 2 }];
+
+		expect(contarElementosCarpeta(1, subcarpetas, listaNotas)).toBe(3);
+		expect(contarElementosCarpeta(2, subcarpetas, listaNotas)).toBe(2);
+		expect(contarElementosCarpeta(4, subcarpetas, listaNotas)).toBe(0);
+
+		expect(etiquetaElementos(0)).toBe("Vacía");
+		expect(etiquetaElementos(1)).toBe("1 elemento");
+		expect(etiquetaElementos(3)).toBe("3 elementos");
+	});
+});
+
+describe("vistaNotas y formatearFechaNota", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("devuelve carpetas por defecto si no hay almacenamiento y persiste cambios válidos", () => {
+		expect(leerVistaNotas()).toBe("carpetas");
+
+		const mapa = new Map<string, string>();
+		vi.stubGlobal("window", {
+			localStorage: {
+				getItem: (k: string) => mapa.get(k) ?? null,
+				setItem: (k: string, v: string) => {
+					mapa.set(k, v);
+				},
+			},
+		});
+
+		expect(leerVistaNotas()).toBe("carpetas");
+		guardarVistaNotas("lista");
+		expect(leerVistaNotas()).toBe("lista");
+		guardarVistaNotas("carpetas");
+		expect(leerVistaNotas()).toBe("carpetas");
+
+		mapa.set("cosmoflow:notas-vista", "invalida");
+		expect(leerVistaNotas()).toBe("carpetas");
+	});
+
+	it("formatea fechas ISO válidas e ignora vacías o inválidas", () => {
+		expect(formatearFechaNota(undefined)).toBe("");
+		expect(formatearFechaNota("no-es-fecha")).toBe("");
+		const esteAnio = `${new Date().getFullYear()}-03-15T12:00:00.000Z`;
+		expect(formatearFechaNota(esteAnio)).toMatch(/15/);
+		expect(formatearFechaNota("2024-01-10T12:00:00.000Z")).toMatch(/2024/);
 	});
 });

@@ -30,21 +30,31 @@ export const recordatorioModule: AppModule = {
 		const accesoOrg = container.get(ORGANIZACION_TOKENS.AccesoOrganizacion);
 		const acceso = new AccesoRecordatorio(repo, accesoOrg);
 		const uow = container.get(TOKENS.UnitOfWork);
+		const eventBus = container.get(TOKENS.EventBus);
 
 		const controller = new RecordatorioController({
-			crear: new CrearRecordatorioUseCase(repo, acceso, env.ZONA_HORARIA),
+			crear: new CrearRecordatorioUseCase(
+				repo,
+				acceso,
+				env.ZONA_HORARIA,
+				eventBus,
+			),
 			obtenerTodos: new ObtenerRecordatoriosUseCase(repo, acceso),
 			obtenerUno: new ObtenerRecordatorioUseCase(acceso),
-			actualizar: new ActualizarRecordatorioUseCase(repo, acceso),
-			pausar: new PausarRecordatorioUseCase(repo, acceso),
-			activar: new ActivarRecordatorioUseCase(repo, acceso),
-			eliminar: new EliminarRecordatorioUseCase(repo, acceso),
+			actualizar: new ActualizarRecordatorioUseCase(repo, acceso, eventBus),
+			pausar: new PausarRecordatorioUseCase(repo, acceso, eventBus),
+			activar: new ActivarRecordatorioUseCase(repo, acceso, eventBus),
+			eliminar: new EliminarRecordatorioUseCase(repo, acceso, eventBus),
 		});
 
 		const papelera = new PapeleraRecordatorioController({
 			obtenerTodos: new ObtenerPapeleraRecordatoriosUseCase(repo),
-			restaurar: new RestaurarRecordatorioUseCase(repo, acceso, uow),
-			eliminar: new EliminarRecordatorioDefinitivoUseCase(repo, acceso),
+			restaurar: new RestaurarRecordatorioUseCase(repo, acceso, uow, eventBus),
+			eliminar: new EliminarRecordatorioDefinitivoUseCase(
+				repo,
+				acceso,
+				eventBus,
+			),
 		});
 
 		const router = new RecordatorioRouter(

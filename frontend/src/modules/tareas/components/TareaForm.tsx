@@ -105,8 +105,13 @@ export function TareaForm({
 	return (
 		<form.AppForm>
 			<form.Formulario className="mx-auto max-w-3xl space-y-6">
-				<div className="flex items-center justify-between gap-2">
-					<Button variant="ghost" size="sm" onClick={onVolver}>
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={onVolver}
+						className="-ml-2 px-2 sm:ml-0 sm:px-3"
+					>
 						<ArrowLeft className="h-4 w-4" />
 						Volver
 					</Button>
@@ -118,7 +123,10 @@ export function TareaForm({
 								onClick={() => setMoviendo(true)}
 							>
 								<FolderInput className="h-4 w-4" />
-								Mover a una organización
+								<span className="sm:hidden">Mover</span>
+								<span className="hidden sm:inline">
+									Mover a una organización
+								</span>
 							</Button>
 						)}
 						<form.BotonEnviar>
@@ -136,7 +144,7 @@ export function TareaForm({
 							aria-label="Título"
 							placeholder="Sin título"
 							autoFocus={!inicial}
-							className="h-auto border-transparent bg-transparent px-0 py-1 text-3xl font-bold tracking-tight hover:border-transparent focus:border-transparent focus:ring-0"
+							className="h-auto border-transparent bg-transparent px-0 py-1 text-2xl font-bold tracking-tight hover:border-transparent focus:border-transparent focus:ring-0 sm:text-3xl"
 						/>
 					)}
 				</form.AppField>
@@ -265,7 +273,7 @@ export function TareaForm({
 							proyectoId={proyectoId}
 							label="Contenido"
 							ambito={destino}
-							className="-ml-12"
+							className="md:-ml-12"
 							placeholder={
 								organizacionId === null
 									? "Escribe o pulsa «/»: lista de tareas, título, imagen…"

@@ -31,6 +31,17 @@ export function useActividadQuery(tareaId: number) {
 	});
 }
 
+/** Últimas entradas de la organización; se refresca con cualquier cambio de tareas. */
+export function useActividadOrganizacionQuery(
+	organizacionId: number,
+	limite: number,
+) {
+	return useQuery({
+		queryKey: [...tareasKeys.all, "actividad", organizacionId, limite],
+		queryFn: () => comentariosApi.actividadOrganizacion(organizacionId, limite),
+	});
+}
+
 /** Comentar, editar y eliminar; todas refrescan la conversación de la tarea. */
 export function useComentariosMutation(tareaId: number) {
 	const queryClient = useQueryClient();

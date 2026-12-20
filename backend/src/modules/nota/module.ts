@@ -39,6 +39,7 @@ import { NotaRouter } from "./infrastructure/http/routes/NotaRouter";
 import { PrismaCarpetaNotaRepository } from "./infrastructure/repository/PrismaCarpetaNotaRepository";
 import { PrismaNotaRepository } from "./infrastructure/repository/PrismaNotaRepository";
 import { PrismaNotaVersionRepository } from "./infrastructure/repository/PrismaNotaVersionRepository";
+import { NotasDesvinculadasProyectoEvent } from "./domain/event/NotaEventos";
 import { NotaNoEncontradaError } from "./domain/error/NotaNoEncontradaError";
 
 const repo = new PrismaNotaRepository();
@@ -64,12 +65,21 @@ export const notaModule: AppModule = {
 		});
 	},
 	mount(app, container) {
+		const eventBus = container.get(TOKENS.EventBus);
 		// Idempotente: la reentrega del outbox ya no encuentra notas del proyecto.
-		container
-			.get(TOKENS.EventBus)
-			.subscribe("proyecto.eliminado", (e) =>
-				repo.hacerPersonales((e.data as { proyectoId: number }).proyectoId),
+		eventBus.subscribe("proyecto.eliminado", async (e) => {
+			const desvinculadas = await repo.hacerPersonales(
+				(e.data as { proyectoId: number }).proyectoId,
 			);
+			if (desvinculadas) {
+				await eventBus.publish(
+					new NotasDesvinculadasProyectoEvent({
+						organizacionAnteriorId: desvinculadas.organizacionId,
+						usuarioIds: desvinculadas.usuarioIds,
+					}),
+				);
+			}
+		});
 		const proyectos = new ProyectosNota(
 			repo,
 			container.get(PROYECTO_TOKENS.TareasProyecto),
@@ -84,25 +94,31 @@ export const notaModule: AppModule = {
 			auth,
 			guard,
 			new NotaController({
-				crear: new CrearNotaUseCase(repo, proyectos),
+				crear: new CrearNotaUseCase(repo, proyectos, eventBus),
 				obtenerTodos: new ObtenerNotasUseCase(repo, proyectos),
 				obtenerIndice: new ObtenerIndiceNotasUseCase(repo, proyectos),
 				obtenerUno: new ObtenerNotaUseCase(proyectos),
-				actualizar: new ActualizarNotaUseCase(repo, proyectos, historial),
-				eliminar: new EliminarNotaUseCase(repo, proyectos),
-				duplicar: new DuplicarNotaUseCase(repo, proyectos),
+				actualizar: new ActualizarNotaUseCase(
+					repo,
+					proyectos,
+					historial,
+					eventBus,
+				),
+				eliminar: new EliminarNotaUseCase(repo, proyectos, eventBus),
+				duplicar: new DuplicarNotaUseCase(repo, proyectos, eventBus),
 				importar: new ImportarNotasUseCase(
 					repo,
 					carpetaRepo,
 					proyectos,
 					container.get(TOKENS.UnitOfWork),
+					eventBus,
 				),
 				enlacesEntrantes: new ObtenerEnlacesEntrantesUseCase(repo, proyectos),
 			}),
 			new PapeleraNotaController({
 				obtenerTodos: new ObtenerPapeleraNotasUseCase(repo),
-				restaurar: new RestaurarNotaUseCase(repo, proyectos),
-				eliminar: new EliminarNotaDefinitivoUseCase(repo, proyectos),
+				restaurar: new RestaurarNotaUseCase(repo, proyectos, eventBus),
+				eliminar: new EliminarNotaDefinitivoUseCase(repo, proyectos, eventBus),
 			}),
 			new VersionNotaController({
 				obtenerTodas: new ObtenerVersionesNotaUseCase(versionRepo, proyectos),
@@ -112,6 +128,7 @@ export const notaModule: AppModule = {
 					versionRepo,
 					historial,
 					proyectos,
+					eventBus,
 				),
 			}),
 		);
@@ -122,10 +139,19 @@ export const notaModule: AppModule = {
 				auth,
 				guard,
 				new CarpetaController({
-					crear: new CrearCarpetaUseCase(carpetaRepo, proyectos, carpetas),
+					crear: new CrearCarpetaUseCase(
+						carpetaRepo,
+						proyectos,
+						carpetas,
+						eventBus,
+					),
 					obtenerTodos: new ObtenerCarpetasUseCase(carpetaRepo, proyectos),
-					actualizar: new ActualizarCarpetaUseCase(carpetaRepo, carpetas),
-					eliminar: new EliminarCarpetaUseCase(carpetaRepo, carpetas),
+					actualizar: new ActualizarCarpetaUseCase(
+						carpetaRepo,
+						carpetas,
+						eventBus,
+					),
+					eliminar: new EliminarCarpetaUseCase(carpetaRepo, carpetas, eventBus),
 				}),
 			).router,
 		);

@@ -1,4 +1,5 @@
 ---
+
 name: autenticacion
 description: "Flujo de autenticación del backend: access token JWT + refresh token en cookie httpOnly, endpoints /api/auth/*, rotación, expiraciones, recuperación de contraseña, verificación de email, bloqueo por intentos y cómo debe consumirlo el frontend. Úsala al tocar el módulo auth, sesiones, cookies, correos de cuenta o la renovación de tokens en el cliente."
 ---
@@ -7,25 +8,25 @@ description: "Flujo de autenticación del backend: access token JWT + refresh to
 
 ## Endpoints
 
-| Método | Ruta | Body | Respuesta |
-|--------|------|------|-----------|
-| POST | `/api/auth/login` | `{ email, password }` | `{ accessToken, usuario }` + cookie, o `{ requiereDosPasos, tokenDosPasos }` con 2FA |
-| POST | `/api/auth/login/dos-pasos` | `{ tokenDosPasos, codigo }` | `{ accessToken, usuario }` + cookie |
-| POST | `/api/auth/registro` | `{ nombre, email, password }` | `{ accessToken, usuario }` + cookie |
-| POST | `/api/auth/refresh` | — (lee la cookie) | `{ accessToken, usuario }` + cookie nueva |
-| POST | `/api/auth/logout` | — (lee la cookie) | `{ mensaje }` y borra la cookie |
-| POST | `/api/auth/recuperar-password` | `{ email }` | `{ mensaje }` (igual exista o no el email) |
-| POST | `/api/auth/restablecer-password` | `{ token, password }` | `{ mensaje }`; cierra todas las sesiones y desbloquea |
-| POST | `/api/auth/verificar-email` | `{ token }` | `{ mensaje }` |
-| POST | `/api/auth/verificar-email/reenviar` | — (Bearer) | `{ mensaje }` |
-| PUT | `/api/auth/password` | `{ passwordActual, passwordNueva }` (Bearer) | `{ accessToken }` + cookie nueva; revoca el resto de sesiones |
-| POST | `/api/auth/logout-todas` | — (Bearer) | `{ mensaje }`; revoca todos los refresh tokens y borra la cookie |
-| GET | `/api/auth/dos-pasos` | — (Bearer, solo sesión) | `{ isActivo, codigosRestantes }` |
-| POST | `/api/auth/dos-pasos/iniciar` | — (Bearer, solo sesión) | `{ secreto, uri }` (secreto pendiente para el QR) |
-| POST | `/api/auth/dos-pasos/activar` | `{ codigo }` (Bearer, solo sesión) | `{ codigosRecuperacion }` (se ven una sola vez) |
-| POST | `/api/auth/dos-pasos/desactivar` | `{ password }` o `{ codigo }` (Bearer, solo sesión) | `{ mensaje }` |
-| GET | `/api/auth/google` | — (navegación) | `302` a Google (state + PKCE en la cookie `google_oauth`) |
-| GET | `/api/auth/google/callback` | `?code&state` | `302` a `/login/google` + cookie, o a `/login?error=google` |
+| Método | Ruta                                 | Body                                                | Respuesta                                                                            |
+| ------ | ------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| POST   | `/api/auth/login`                    | `{ email, password }`                               | `{ accessToken, usuario }` + cookie, o `{ requiereDosPasos, tokenDosPasos }` con 2FA |
+| POST   | `/api/auth/login/dos-pasos`          | `{ tokenDosPasos, codigo }`                         | `{ accessToken, usuario }` + cookie                                                  |
+| POST   | `/api/auth/registro`                 | `{ nombre, email, password }`                       | `{ accessToken, usuario }` + cookie                                                  |
+| POST   | `/api/auth/refresh`                  | — (lee la cookie)                                   | `{ accessToken, usuario }` + cookie nueva                                            |
+| POST   | `/api/auth/logout`                   | — (lee la cookie)                                   | `{ mensaje }` y borra la cookie                                                      |
+| POST   | `/api/auth/recuperar-password`       | `{ email }`                                         | `{ mensaje }` (igual exista o no el email)                                           |
+| POST   | `/api/auth/restablecer-password`     | `{ token, password }`                               | `{ mensaje }`; cierra todas las sesiones y desbloquea                                |
+| POST   | `/api/auth/verificar-email`          | `{ token }`                                         | `{ mensaje }`                                                                        |
+| POST   | `/api/auth/verificar-email/reenviar` | — (Bearer)                                          | `{ mensaje }`                                                                        |
+| PUT    | `/api/auth/password`                 | `{ passwordActual, passwordNueva }` (Bearer)        | `{ accessToken }` + cookie nueva; revoca el resto de sesiones                        |
+| POST   | `/api/auth/logout-todas`             | — (Bearer)                                          | `{ mensaje }`; revoca todos los refresh tokens y borra la cookie                     |
+| GET    | `/api/auth/dos-pasos`                | — (Bearer, solo sesión)                             | `{ isActivo, codigosRestantes }`                                                     |
+| POST   | `/api/auth/dos-pasos/iniciar`        | — (Bearer, solo sesión)                             | `{ secreto, uri }` (secreto pendiente para el QR)                                    |
+| POST   | `/api/auth/dos-pasos/activar`        | `{ codigo }` (Bearer, solo sesión)                  | `{ codigosRecuperacion }` (se ven una sola vez)                                      |
+| POST   | `/api/auth/dos-pasos/desactivar`     | `{ password }` o `{ codigo }` (Bearer, solo sesión) | `{ mensaje }`                                                                        |
+| GET    | `/api/auth/google`                   | — (navegación)                                      | `302` a Google (state + PKCE en la cookie `google_oauth`)                            |
+| GET    | `/api/auth/google/callback`          | `?code&state`                                       | `302` a `/login/google` + cookie, o a `/login?error=google`                          |
 
 ## Verificación en dos pasos (TOTP)
 
@@ -144,9 +145,9 @@ un ataque XSS podría leerlo. La cookie httpOnly no es legible desde JS.
 
 ```typescript
 const res = await fetch("/api/auth/login", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ email, password }),
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ email, password }),
 });
 
 // El refresh token llega en la cookie httpOnly; aquí sólo el access token
@@ -163,9 +164,9 @@ Enviar el access token en el header `Authorization`:
 
 ```typescript
 const res = await fetch("/api/usuarios", {
-  headers: {
-    Authorization: `Bearer ${currentAccessToken}`,
-  },
+	headers: {
+		Authorization: `Bearer ${currentAccessToken}`,
+	},
 });
 ```
 
@@ -179,32 +180,32 @@ original de forma transparente.
 
 ```typescript
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
-  // Inyectar el token actual
-  options.headers = {
-    ...options.headers,
-    Authorization: `Bearer ${currentAccessToken}`,
-  };
+	// Inyectar el token actual
+	options.headers = {
+		...options.headers,
+		Authorization: `Bearer ${currentAccessToken}`,
+	};
 
-  let res = await fetch(url, options);
+	let res = await fetch(url, options);
 
-  // Si el access token expiró, intentar renovar
-  if (res.status === 401 && currentAccessToken) {
-    const refreshed = await refreshTokens();
+	// Si el access token expiró, intentar renovar
+	if (res.status === 401 && currentAccessToken) {
+		const refreshed = await refreshTokens();
 
-    if (refreshed) {
-      // Reintentar la petición original con el nuevo token
-      options.headers = {
-        ...options.headers,
-        Authorization: `Bearer ${currentAccessToken}`,
-      };
-      res = await fetch(url, options);
-    } else {
-      // El refresh token también es inválido → enviar al login
-      redirectToLogin();
-    }
-  }
+		if (refreshed) {
+			// Reintentar la petición original con el nuevo token
+			options.headers = {
+				...options.headers,
+				Authorization: `Bearer ${currentAccessToken}`,
+			};
+			res = await fetch(url, options);
+		} else {
+			// El refresh token también es inválido → enviar al login
+			redirectToLogin();
+		}
+	}
 
-  return res;
+	return res;
 }
 ```
 
@@ -214,19 +215,19 @@ async function fetchWithAuth(url: string, options: RequestInit = {}) {
 
 ```typescript
 async function refreshTokens(): Promise<boolean> {
-  try {
-    // La cookie viaja sola (mismo origen); no hace falta body
-    const res = await fetch("/api/auth/refresh", { method: "POST" });
+	try {
+		// La cookie viaja sola (mismo origen); no hace falta body
+		const res = await fetch("/api/auth/refresh", { method: "POST" });
 
-    if (!res.ok) return false;
+		if (!res.ok) return false;
 
-    const data = await res.json();
-    currentAccessToken = data.accessToken;
+		const data = await res.json();
+		currentAccessToken = data.accessToken;
 
-    return true;
-  } catch {
-    return false;
-  }
+		return true;
+	} catch {
+		return false;
+	}
 }
 ```
 
@@ -240,11 +241,11 @@ async function refreshTokens(): Promise<boolean> {
 
 ```typescript
 async function logout() {
-  // Revoca el refresh token de la cookie y la borra
-  await fetch("/api/auth/logout", { method: "POST" });
+	// Revoca el refresh token de la cookie y la borra
+	await fetch("/api/auth/logout", { method: "POST" });
 
-  currentAccessToken = null;
-  redirectToLogin();
+	currentAccessToken = null;
+	redirectToLogin();
 }
 ```
 
@@ -261,10 +262,10 @@ const api = axios.create({ baseURL: "/api" });
 
 // Inyectar access token en cada petición
 api.interceptors.request.use((config) => {
-  if (currentAccessToken) {
-    config.headers.Authorization = `Bearer ${currentAccessToken}`;
-  }
-  return config;
+	if (currentAccessToken) {
+		config.headers.Authorization = `Bearer ${currentAccessToken}`;
+	}
+	return config;
 });
 
 // Renovar tokens al recibir 401
@@ -272,48 +273,46 @@ let isRefreshing = false;
 let failedQueue: Array<{ resolve: Function; reject: Function }> = [];
 
 api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
+	(response) => response,
+	async (error) => {
+		const originalRequest = error.config;
 
-    if (error.response?.status !== 401 || originalRequest._retry) {
-      return Promise.reject(error);
-    }
+		if (error.response?.status !== 401 || originalRequest._retry) {
+			return Promise.reject(error);
+		}
 
-    // Si ya se está renovando, encolar la petición
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      }).then(() => {
-        originalRequest.headers.Authorization =
-          `Bearer ${currentAccessToken}`;
-        return api(originalRequest);
-      });
-    }
+		// Si ya se está renovando, encolar la petición
+		if (isRefreshing) {
+			return new Promise((resolve, reject) => {
+				failedQueue.push({ resolve, reject });
+			}).then(() => {
+				originalRequest.headers.Authorization = `Bearer ${currentAccessToken}`;
+				return api(originalRequest);
+			});
+		}
 
-    originalRequest._retry = true;
-    isRefreshing = true;
+		originalRequest._retry = true;
+		isRefreshing = true;
 
-    try {
-      const success = await refreshTokens();
+		try {
+			const success = await refreshTokens();
 
-      if (!success) {
-        failedQueue.forEach(({ reject }) => reject(error));
-        redirectToLogin();
-        return Promise.reject(error);
-      }
+			if (!success) {
+				failedQueue.forEach(({ reject }) => reject(error));
+				redirectToLogin();
+				return Promise.reject(error);
+			}
 
-      // Reintentar peticiones encoladas
-      failedQueue.forEach(({ resolve }) => resolve());
-      failedQueue = [];
+			// Reintentar peticiones encoladas
+			failedQueue.forEach(({ resolve }) => resolve());
+			failedQueue = [];
 
-      originalRequest.headers.Authorization =
-        `Bearer ${currentAccessToken}`;
-      return api(originalRequest);
-    } finally {
-      isRefreshing = false;
-    }
-  },
+			originalRequest.headers.Authorization = `Bearer ${currentAccessToken}`;
+			return api(originalRequest);
+		} finally {
+			isRefreshing = false;
+		}
+	},
 );
 ```
 
@@ -325,10 +324,10 @@ api.interceptors.response.use(
 
 ## Tiempos de expiración
 
-| Token | Duración | Configurable en |
-|-------|----------|-----------------|
-| Access Token | 15 min | `JwtService.ts` → opción `expiresIn` |
-| Refresh Token | 30 días | `DIAS_EXPIRACION_REFRESH_TOKEN` en `EmisorSesion.ts` y `maxAge` en `refreshTokenCookie.ts` |
+| Token         | Duración | Configurable en                                                                            |
+| ------------- | -------- | ------------------------------------------------------------------------------------------ |
+| Access Token  | 15 min   | `JwtService.ts` → opción `expiresIn`                                                       |
+| Refresh Token | 30 días  | `DIAS_EXPIRACION_REFRESH_TOKEN` en `EmisorSesion.ts` y `maxAge` en `refreshTokenCookie.ts` |
 
 ---
 

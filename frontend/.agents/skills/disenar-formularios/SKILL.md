@@ -1,4 +1,5 @@
 ---
+
 name: disenar-formularios
 description: Decide cómo presentar un formulario en el frontend de Cosmoflow según su tamaño — modal (Dialog) para pocos campos, página completa para formularios medianos o con editor, y asistente de varios pasos para formularios muy largos. Úsala al crear o ampliar cualquier formulario.
 ---
@@ -7,11 +8,11 @@ description: Decide cómo presentar un formulario en el frontend de Cosmoflow se
 
 Cuenta los **campos que el usuario rellena** (no los ocultos) y mira su peso.
 
-| Tamaño | Formato | Ejemplos en el repo |
-| --- | --- | --- |
-| 1–4 campos simples | **Modal** (`Dialog`) | `OrganizacionForm` en `OrganizacionesPage`, `AsignarTareaDialog`, `MoverTareaDialog` |
-| 5–12 campos, o cualquier editor markdown/archivo | **Página completa** | `TareaEditorPage`, `NotaEditorPage` (`/tareas/nueva`, `/tareas/$id/editar`) |
-| Más de ~12 campos, o grupos que dependen de respuestas previas | **Varios pasos** en una página | — (seguir el patrón de abajo) |
+| Tamaño                                                         | Formato                        | Ejemplos en el repo                                                                  |
+| -------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------ |
+| 1–4 campos simples                                             | **Modal** (`Dialog`)           | `OrganizacionForm` en `OrganizacionesPage`, `AsignarTareaDialog`, `MoverTareaDialog` |
+| 5–12 campos, o cualquier editor markdown/archivo               | **Página completa**            | `TareaEditorPage`, `NotaEditorPage` (`/tareas/nueva`, `/tareas/$id/editar`)          |
+| Más de ~12 campos, o grupos que dependen de respuestas previas | **Varios pasos** en una página | — (seguir el patrón de abajo)                                                        |
 
 Fuerzan **página** aunque haya pocos campos: un editor de texto largo (`EditorMarkdown`), subida de archivos, o que el usuario necesite consultar otra cosa mientras escribe. Fuerzan **modal** aunque haya 5 campos: acción rápida que no saca al usuario de su contexto (asignar, mover, renombrar).
 
@@ -21,8 +22,8 @@ En todos los casos: `useAppForm` + esquema Zod en `schemas/` + mutación en `hoo
 
 ```tsx
 <Dialog abierto={abierto} onCerrar={() => setAbierto(false)} titulo="Nuevo tag">
-  <TagForm onExito={() => setAbierto(false)} />
-</Dialog>
+	<TagForm onExito={() => setAbierto(false)} />
+</Dialog>;
 ```
 
 - Botones al final: secundario «Cancelar» + `form.BotonEnviar`.
@@ -40,18 +41,18 @@ Un **solo** `useAppForm` para todo el asistente (los valores se conservan al ir 
 
 ```tsx
 const PASOS = [
-  { titulo: "Datos básicos", campos: ["nombre", "descripcion"] },
-  { titulo: "Miembros", campos: ["miembros"] },
-  { titulo: "Revisión", campos: [] },
+	{ titulo: "Datos básicos", campos: ["nombre", "descripcion"] },
+	{ titulo: "Miembros", campos: ["miembros"] },
+	{ titulo: "Revisión", campos: [] },
 ] as const;
 
 const [paso, setPaso] = useState(0);
 
 async function siguiente() {
-  const errores = await Promise.all(
-    PASOS[paso].campos.map((c) => form.validateField(c, "submit")),
-  );
-  if (errores.flat().length === 0) setPaso((p) => p + 1);
+	const errores = await Promise.all(
+		PASOS[paso].campos.map((c) => form.validateField(c, "submit")),
+	);
+	if (errores.flat().length === 0) setPaso((p) => p + 1);
 }
 ```
 

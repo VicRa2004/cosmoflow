@@ -10,7 +10,7 @@ import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../api/papelera_api.dart';
 
-/// `/papelera`: tareas y notas borradas con restaurar o borrado definitivo.
+/// `/papelera`: tareas, notas y recordatorios borrados con restaurar o borrado definitivo.
 class PapeleraPage extends StatelessWidget {
   const PapeleraPage({
     super.key,
@@ -28,6 +28,7 @@ class PapeleraPage extends StatelessWidget {
     final tipos = <TipoPapelera>[
       if (sesionStore.puede('tareas:leer')) TipoPapelera.tareas,
       if (sesionStore.puede('notas:leer')) TipoPapelera.notas,
+      if (sesionStore.puede('recordatorios:leer')) TipoPapelera.recordatorios,
     ];
     final pestanas = tipos.isEmpty ? TipoPapelera.values : tipos;
 
@@ -144,8 +145,8 @@ class _ListaPapeleraState extends State<_ListaPapelera>
       final ok = await ejecutarConAviso(
         context,
         () => widget.papeleraApi.restaurar(widget.tipo, elemento.id),
-        error: 'No se pudo restaurar la ${widget.tipo.singular}.',
-        exito: '«${elemento.titulo}» restaurada.',
+        error: 'No se pudo restaurar ${widget.tipo.conArticulo}.',
+        exito: '«${elemento.titulo}» restaurad${widget.tipo.genero}.',
       );
       if (ok && mounted) {
         setState(
@@ -161,7 +162,7 @@ class _ListaPapeleraState extends State<_ListaPapelera>
     if (_procesandoIds.contains(elemento.id)) return;
     final confirmado = await confirmar(
       context,
-      titulo: '¿Borrar la ${widget.tipo.singular} definitivamente?',
+      titulo: '¿Borrar ${widget.tipo.conArticulo} definitivamente?',
       mensaje:
           '«${elemento.titulo}» se borrará para siempre y no se podrá recuperar.',
       accion: 'Borrar definitivamente',
@@ -173,7 +174,7 @@ class _ListaPapeleraState extends State<_ListaPapelera>
         context,
         () => widget.papeleraApi.eliminarDefinitivo(widget.tipo, elemento.id),
         error: 'No se pudo eliminar definitivamente.',
-        exito: 'Eliminada definitivamente.',
+        exito: 'Eliminad${widget.tipo.genero} definitivamente.',
       );
       if (ok && mounted) {
         setState(
@@ -190,9 +191,11 @@ class _ListaPapeleraState extends State<_ListaPapelera>
     super.build(context);
     final colores = context.colores;
     final textTheme = Theme.of(context).textTheme;
-    final iconoTipo = widget.tipo == TipoPapelera.tareas
-        ? LucideIcons.squareCheck
-        : LucideIcons.fileText;
+    final iconoTipo = switch (widget.tipo) {
+      TipoPapelera.tareas => LucideIcons.squareCheck,
+      TipoPapelera.notas => LucideIcons.fileText,
+      TipoPapelera.recordatorios => LucideIcons.alarmClock,
+    };
 
     if (_cargando) return const EstadoCargando();
     if (_error != null) {

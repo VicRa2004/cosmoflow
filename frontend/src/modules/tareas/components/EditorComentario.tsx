@@ -1,24 +1,14 @@
 import { AtSign, SendHorizontal } from "lucide-react";
-import {
-	type KeyboardEvent,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
-import { Avatar } from "@/core/components/ui/Avatar";
 import { Button } from "@/core/components/ui/Button";
 import { cn } from "@/core/utils/cn";
 import type { TareaDto } from "../api/tareasApi";
-import { useMiembrosDestino } from "../hooks/useMiembrosDestino";
 import {
-	deserializarParaEditor,
-	detectarConsultaMencion,
-	type MencionableComentario,
-	serializarMenciones,
-} from "../utils/mencionesComentario";
-
-const MAX_CARACTERES = 10_000;
+	MAX_CARACTERES_COMENTARIO,
+	useEditorComentario,
+} from "../hooks/useEditorComentario";
+import { useMiembrosDestino } from "../hooks/useMiembrosDestino";
+import type { MencionableComentario } from "../utils/mencionesComentario";
+import { MenuMencionesComentario } from "./MenuMencionesComentario";
 
 interface EditorComentarioProps {
 	tarea: TareaDto;
@@ -69,175 +59,29 @@ function EditorComentarioBase({
 	onEnviar,
 	onCancelar,
 }: EditorComentarioProps & { miembros: MencionableComentario[] }) {
-	const estadoInicial = useMemo(
-		() => deserializarParaEditor(inicial),
-		[inicial],
-	);
-	const [texto, setTexto] = useState(estadoInicial.texto);
-	const [menciones, setMenciones] = useState<Map<string, number>>(
-		() => new Map(estadoInicial.menciones),
-	);
-	const [consultaMencion, setConsultaMencion] = useState<{
-		inicio: number;
-		consulta: string;
-	} | null>(null);
-	const [indiceActivo, setIndiceActivo] = useState(0);
-	const [enviando, setEnviando] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-	const sugerencias = useMemo(() => {
-		if (!consultaMencion || miembros.length === 0) return [];
-		const q = consultaMencion.consulta.trim().toLowerCase();
-		return miembros
-			.filter(
-				(m) =>
-					q === "" ||
-					m.nombre.toLowerCase().includes(q) ||
-					(m.email?.toLowerCase().includes(q) ?? false),
-			)
-			.slice(0, 6);
-	}, [consultaMencion, miembros]);
-
-	const menuAbierto = consultaMencion !== null && sugerencias.length > 0;
-
-	// Ajustar altura del textarea de forma fluida según el contenido.
-	useEffect(() => {
-		const el = textareaRef.current;
-		if (!el) return;
-		el.style.height = "auto";
-		el.style.height = `${Math.min(el.scrollHeight, 224)}px`;
-		void texto.length;
-	}, [texto]);
-
-	useEffect(() => {
-		if (autoFocus) {
-			const el = textareaRef.current;
-			if (el) {
-				el.focus();
-				el.setSelectionRange(el.value.length, el.value.length);
-			}
-		}
-	}, [autoFocus]);
-
-	const actualizarMencionDesdeCursor = (valor: string, cursor: number) => {
-		if (miembros.length === 0) {
-			setConsultaMencion(null);
-			return;
-		}
-		const detectada = detectarConsultaMencion(valor, cursor);
-		setConsultaMencion(detectada);
-		setIndiceActivo(0);
-	};
-
-	const insertarMencion = (miembro: MencionableComentario) => {
-		const el = textareaRef.current;
-		if (!consultaMencion) return;
-		const cursor = el?.selectionStart ?? texto.length;
-		const antes = texto.slice(0, consultaMencion.inicio);
-		const despues = texto.slice(cursor);
-		const insercion = `@${miembro.nombre} `;
-		const nuevoTexto = `${antes}${insercion}${despues}`;
-		const nuevoCursor = antes.length + insercion.length;
-
-		setTexto(nuevoTexto);
-		setMenciones((prev) => {
-			const copia = new Map(prev);
-			copia.set(miembro.nombre, miembro.id);
-			return copia;
-		});
-		setConsultaMencion(null);
-		setError(null);
-
-		requestAnimationFrame(() => {
-			if (!textareaRef.current) return;
-			textareaRef.current.focus();
-			textareaRef.current.setSelectionRange(nuevoCursor, nuevoCursor);
-		});
-	};
-
-	const abrirSelectorMencion = () => {
-		const el = textareaRef.current;
-		if (!el) return;
-		const pos = el.selectionStart ?? texto.length;
-		const antes = texto.slice(0, pos);
-		const despues = texto.slice(el.selectionEnd ?? pos);
-		const necesitaEspacio = antes.length > 0 && !/[\s([{"'¿¡]$/.test(antes);
-		const insercion = necesitaEspacio ? " @" : "@";
-		const nuevoTexto = `${antes}${insercion}${despues}`;
-		const nuevoCursor = antes.length + insercion.length;
-
-		setTexto(nuevoTexto);
-		setConsultaMencion({ inicio: nuevoCursor - 1, consulta: "" });
-		setIndiceActivo(0);
-		requestAnimationFrame(() => {
-			el.focus();
-			el.setSelectionRange(nuevoCursor, nuevoCursor);
-		});
-	};
-
-	const enviar = async () => {
-		const limpio = texto.trim();
-		if (!limpio) {
-			setError("Escribe algo antes de enviar");
-			return;
-		}
-		const serializado = serializarMenciones(limpio, menciones, miembros);
-		if (serializado.length > MAX_CARACTERES) {
-			setError("Máximo 10.000 caracteres");
-			return;
-		}
-		setError(null);
-		setEnviando(true);
-		try {
-			await onEnviar(serializado);
-			if (!onCancelar) {
-				setTexto("");
-				setMenciones(new Map());
-				setConsultaMencion(null);
-			}
-		} finally {
-			setEnviando(false);
-		}
-	};
-
-	const manejarTecla = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-		if (menuAbierto) {
-			if (e.key === "ArrowDown") {
-				e.preventDefault();
-				setIndiceActivo((i) => (i + 1) % sugerencias.length);
-				return;
-			}
-			if (e.key === "ArrowUp") {
-				e.preventDefault();
-				setIndiceActivo(
-					(i) => (i - 1 + sugerencias.length) % sugerencias.length,
-				);
-				return;
-			}
-			if (e.key === "Enter" || e.key === "Tab") {
-				e.preventDefault();
-				const elegido = sugerencias[indiceActivo];
-				if (elegido) insertarMencion(elegido);
-				return;
-			}
-			if (e.key === "Escape") {
-				e.preventDefault();
-				setConsultaMencion(null);
-				return;
-			}
-		}
-
-		if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-			e.preventDefault();
-			if (!enviando && texto.trim().length > 0) {
-				void enviar();
-			}
-		} else if (e.key === "Escape" && onCancelar) {
-			e.preventDefault();
-			onCancelar();
-		}
-	};
+	const {
+		texto,
+		indiceActivo,
+		enviando,
+		error,
+		textareaRef,
+		sugerencias,
+		menuAbierto,
+		setIndiceActivo,
+		actualizarMencionDesdeCursor,
+		insertarMencion,
+		abrirSelectorMencion,
+		enviar,
+		manejarTecla,
+		cambiarTexto,
+		cerrarMenu,
+	} = useEditorComentario({
+		inicial,
+		autoFocus,
+		miembros,
+		onEnviar,
+		onCancelar,
+	});
 
 	const placeholder =
 		miembros.length > 0
@@ -247,52 +91,12 @@ function EditorComentarioBase({
 	return (
 		<div className="relative space-y-1.5">
 			{menuAbierto && (
-				<div
-					role="listbox"
-					aria-label="Etiquetar miembro"
-					className="absolute bottom-full left-0 z-30 mb-1.5 w-full max-w-xs overflow-hidden rounded-lg border border-borde bg-superficie py-1 shadow-flotante"
-				>
-					<p className="px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-tinta-tenue">
-						Etiquetar persona
-					</p>
-					{sugerencias.map((miembro, idx) => {
-						const activo = idx === indiceActivo;
-						return (
-							<button
-								key={miembro.id}
-								type="button"
-								role="option"
-								aria-selected={activo}
-								onMouseDown={(e) => {
-									e.preventDefault();
-									insertarMencion(miembro);
-								}}
-								onMouseEnter={() => setIndiceActivo(idx)}
-								className={cn(
-									"flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm transition-colors",
-									activo
-										? "bg-elevada text-tinta"
-										: "text-tinta-suave hover:bg-elevada/60",
-								)}
-							>
-								<Avatar
-									nombre={miembro.nombre}
-									className="size-6 text-[11px]"
-								/>
-								<span className="min-w-0 flex-1">
-									<span className="block truncate font-medium text-tinta">
-										{miembro.nombre}
-									</span>
-									{miembro.email && (
-										<span className="block truncate text-xs text-tinta-tenue">
-											{miembro.email}
-										</span>
-									)}
-								</span>
-							</button>
-						);
-					})}
-				</div>
+				<MenuMencionesComentario
+					sugerencias={sugerencias}
+					indiceActivo={indiceActivo}
+					onSeleccionar={insertarMencion}
+					onHover={setIndiceActivo}
+				/>
 			)}
 
 			<div
@@ -307,16 +111,13 @@ function EditorComentarioBase({
 					ref={textareaRef}
 					value={texto}
 					rows={2}
-					maxLength={MAX_CARACTERES}
+					maxLength={MAX_CARACTERES_COMENTARIO}
 					disabled={enviando}
 					placeholder={placeholder}
 					aria-label="Comentario"
-					onChange={(e) => {
-						const valor = e.target.value;
-						setTexto(valor);
-						if (error) setError(null);
-						actualizarMencionDesdeCursor(valor, e.target.selectionStart);
-					}}
+					onChange={(e) =>
+						cambiarTexto(e.target.value, e.target.selectionStart)
+					}
 					onClick={(e) =>
 						actualizarMencionDesdeCursor(
 							e.currentTarget.value,
@@ -339,7 +140,7 @@ function EditorComentarioBase({
 					onKeyDown={manejarTecla}
 					onBlur={() => {
 						// Dejar un instante para permitir el clic sobre una opción del menú.
-						setTimeout(() => setConsultaMencion(null), 120);
+						setTimeout(cerrarMenu, 120);
 					}}
 					className="block max-h-56 min-h-[72px] w-full resize-none bg-transparent px-3.5 pt-3 pb-2 text-sm leading-relaxed text-tinta placeholder:text-tinta-tenue focus:outline-none disabled:opacity-60"
 				/>
@@ -367,7 +168,7 @@ function EditorComentarioBase({
 					<div className="flex items-center gap-2">
 						{texto.length > 8_000 && (
 							<span className="text-xs text-tinta-tenue">
-								{texto.length}/{MAX_CARACTERES}
+								{texto.length}/{MAX_CARACTERES_COMENTARIO}
 							</span>
 						)}
 						{onCancelar && (

@@ -1,10 +1,11 @@
 ---
+
 name: prisma-database-setup
 description: Guides for configuring Prisma 7 with PostgreSQL (driver adapter `@prisma/adapter-pg`). Use when setting up Prisma, configuring connection strings, or troubleshooting database connection issues. Triggers on "configure postgres", "prisma setup", "DATABASE_URL".
 license: MIT
 metadata:
-  author: prisma
-  version: "7.6.0"
+author: prisma
+version: "7.6.0"
 ---
 
 # Prisma Database Setup
@@ -14,6 +15,7 @@ Guides for configuring Prisma ORM with PostgreSQL (other providers were removed 
 ## When to Apply
 
 Reference this skill when:
+
 - Initializing a new Prisma project
 - Configuring connection strings and environment variables
 - Troubleshooting database connection issues
@@ -22,10 +24,10 @@ Reference this skill when:
 
 ## Rule Categories by Priority
 
-| Priority | Category | Impact | Prefix |
-|----------|----------|--------|--------|
-| 1 | Provider Guide | CRITICAL | `postgresql` |
-| 2 | Client Setup | CRITICAL | `prisma-client-setup` |
+| Priority | Category       | Impact   | Prefix                |
+| -------- | -------------- | -------- | --------------------- |
+| 1        | Provider Guide | CRITICAL | `postgresql`          |
+| 2        | Client Setup   | CRITICAL | `prisma-client-setup` |
 
 ## System Prerequisites
 
@@ -43,28 +45,30 @@ If you're using Bun, run Prisma CLI commands with `bunx --bun prisma ...` so Pri
 
 ## Driver Adapter
 
-| Database | Adapter | JS Driver |
-|----------|---------|-----------|
-| PostgreSQL | `@prisma/adapter-pg` | `pg` |
+| Database   | Adapter              | JS Driver |
+| ---------- | -------------------- | --------- |
+| PostgreSQL | `@prisma/adapter-pg` | `pg`      |
 
 ```ts
-import 'dotenv/config'
-import { PrismaClient } from '../generated/client'
-import { PrismaPg } from '@prisma/adapter-pg'
+import "dotenv/config";
+import { PrismaClient } from "../generated/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
-const prisma = new PrismaClient({ adapter })
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const prisma = new PrismaClient({ adapter });
 ```
 
 ## Prisma Client Setup (Required)
 
 1. Install Prisma CLI and Prisma Client (in this monorepo, from the root with pnpm):
+
    ```bash
    pnpm add -E -D prisma --filter backend
    pnpm add -E @prisma/client @prisma/adapter-pg --filter backend
    ```
 
 1. Add a generator block (`prisma-client` requires an explicit output path):
+
    ```prisma
    generator client {
      provider = "prisma-client"

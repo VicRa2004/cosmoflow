@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/colores_noche_indigo.dart';
-import '../../organizaciones/widgets/selector_color.dart';
 import '../models/carpeta_model.dart';
+import 'icono_carpeta.dart';
 
 enum AccionCarpeta { nuevaNota, nuevaSubcarpeta, editar, mover, eliminar }
 
@@ -37,7 +37,6 @@ class CarpetaFila extends StatelessWidget {
   Widget build(BuildContext context) {
     final colores = context.colores;
     final textTheme = Theme.of(context).textTheme;
-    final colorPersonal = parsearColorHex(carpeta.color);
     final sangria = 16.0 + (nivelIndentacion * 20.0);
     final tieneMenu =
         onAccion != null && (puedeCrear || puedeEditar || puedeEliminar);
@@ -48,17 +47,8 @@ class CarpetaFila extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(sangria, 12, tieneMenu ? 4 : 16, 12),
         child: Row(
           children: <Widget>[
-            if (colorPersonal != null) ...<Widget>[
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: colorPersonal,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
+            IconoCarpeta(carpeta: carpeta),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 carpeta.nombre,
@@ -90,47 +80,74 @@ class CarpetaFila extends StatelessWidget {
               ),
             ),
             if (tieneMenu)
-              PopupMenuButton<AccionCarpeta>(
-                icon: Icon(
-                  LucideIcons.ellipsisVertical,
-                  size: 17,
-                  color: colores.tintaTenue,
-                ),
-                onSelected: onAccion,
-                itemBuilder: (_) => <PopupMenuEntry<AccionCarpeta>>[
-                  if (puedeCrear)
-                    const PopupMenuItem<AccionCarpeta>(
-                      value: AccionCarpeta.nuevaNota,
-                      child: Text('Nueva nota aquí'),
-                    ),
-                  if (puedeCrear)
-                    const PopupMenuItem<AccionCarpeta>(
-                      value: AccionCarpeta.nuevaSubcarpeta,
-                      child: Text('Nueva subcarpeta'),
-                    ),
-                  if (puedeEditar)
-                    const PopupMenuItem<AccionCarpeta>(
-                      value: AccionCarpeta.editar,
-                      child: Text('Editar carpeta'),
-                    ),
-                  if (puedeEditar)
-                    const PopupMenuItem<AccionCarpeta>(
-                      value: AccionCarpeta.mover,
-                      child: Text('Mover a…'),
-                    ),
-                  if (puedeEliminar)
-                    PopupMenuItem<AccionCarpeta>(
-                      value: AccionCarpeta.eliminar,
-                      child: Text(
-                        'Eliminar',
-                        style: TextStyle(color: colores.rosePeligro),
-                      ),
-                    ),
-                ],
+              MenuCarpeta(
+                onAccion: onAccion!,
+                puedeCrear: puedeCrear,
+                puedeEditar: puedeEditar,
+                puedeEliminar: puedeEliminar,
               ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Menú `⋮` de una carpeta (fila de la lista y tarjeta de la cuadrícula).
+class MenuCarpeta extends StatelessWidget {
+  const MenuCarpeta({
+    super.key,
+    required this.onAccion,
+    required this.puedeCrear,
+    required this.puedeEditar,
+    required this.puedeEliminar,
+  });
+
+  final ValueChanged<AccionCarpeta> onAccion;
+  final bool puedeCrear;
+  final bool puedeEditar;
+  final bool puedeEliminar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = context.colores;
+    return PopupMenuButton<AccionCarpeta>(
+      icon: Icon(
+        LucideIcons.ellipsisVertical,
+        size: 17,
+        color: colores.tintaTenue,
+      ),
+      onSelected: onAccion,
+      itemBuilder: (_) => <PopupMenuEntry<AccionCarpeta>>[
+        if (puedeCrear)
+          const PopupMenuItem<AccionCarpeta>(
+            value: AccionCarpeta.nuevaNota,
+            child: Text('Nueva nota aquí'),
+          ),
+        if (puedeCrear)
+          const PopupMenuItem<AccionCarpeta>(
+            value: AccionCarpeta.nuevaSubcarpeta,
+            child: Text('Nueva subcarpeta'),
+          ),
+        if (puedeEditar)
+          const PopupMenuItem<AccionCarpeta>(
+            value: AccionCarpeta.editar,
+            child: Text('Editar carpeta'),
+          ),
+        if (puedeEditar)
+          const PopupMenuItem<AccionCarpeta>(
+            value: AccionCarpeta.mover,
+            child: Text('Mover a…'),
+          ),
+        if (puedeEliminar)
+          PopupMenuItem<AccionCarpeta>(
+            value: AccionCarpeta.eliminar,
+            child: Text(
+              'Eliminar',
+              style: TextStyle(color: colores.rosePeligro),
+            ),
+          ),
+      ],
     );
   }
 }

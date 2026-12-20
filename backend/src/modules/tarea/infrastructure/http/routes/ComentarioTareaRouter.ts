@@ -17,7 +17,9 @@ import {
 	tareaComentariosSchema,
 } from "../schemas/comentarioSchemas";
 import {
+	actividadOrganizacionSchema,
 	actividadTareaSchema,
+	listarActividadOrganizacionSchema,
 	listarActividadSchema,
 } from "../schemas/actividadSchemas";
 
@@ -46,6 +48,31 @@ export class ComentarioTareaRouter {
 		this.router.use("/:id/comentarios/*", authMiddleware.handle);
 		this.router.use("/:id/comentarios", authMiddleware.handle);
 		this.router.use("/:id/actividad", authMiddleware.handle);
+		this.router.use("/actividad", authMiddleware.handle);
+
+		// Antes que `GET /:id` de TareaRouter, que se monta después.
+		docs.registerPath({
+			method: "get",
+			path: "/actividad",
+			tags,
+			security,
+			summary:
+				"Actividad reciente de una organización (lo más reciente primero)",
+			description:
+				"El historial de todas las tareas de la organización que el usuario ve (las de sus equipos y proyectos incluidas), con el título de cada una en `tareas`. Pagina por cursor como `/{id}/actividad`.",
+			request: { query: listarActividadOrganizacionSchema },
+			responses: {
+				200: jsonResponse(actividadOrganizacionSchema, "Actividad"),
+				400: errorResponse("Parámetros inválidos"),
+				...protectedErrorResponses(`${recurso}:leer`),
+				404: errorResponse("Organización no encontrada"),
+			},
+		});
+		this.router.get(
+			"/actividad",
+			guard.handle(recurso, "leer"),
+			controller.actividadOrganizacion,
+		);
 
 		docs.registerPath({
 			method: "get",

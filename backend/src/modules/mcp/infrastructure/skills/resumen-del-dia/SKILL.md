@@ -1,4 +1,5 @@
 ---
+
 name: resumen-del-dia
 description: Resumen del día del usuario en Cosmoflow (vencidas, para hoy, en progreso y avisos sin leer) con las tres cosas que haría primero. Úsala cuando pregunte qué tiene hoy, por dónde empezar o pida su resumen diario.
 ---

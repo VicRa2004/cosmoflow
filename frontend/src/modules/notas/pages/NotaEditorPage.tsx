@@ -36,7 +36,7 @@ export function NotaEditorPage({
 						: (contexto ?? {}),
 				});
 
-	if (error) throw error;
+	if (error && !data) throw error;
 	if (id !== undefined && !data) {
 		return (
 			<div className="flex justify-center py-16 text-tinta-tenue">

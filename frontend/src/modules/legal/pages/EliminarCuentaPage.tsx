@@ -36,20 +36,26 @@ export function EliminarCuentaPage() {
 						Tus tareas, notas, carpetas, tags, plantillas e imágenes personales.
 					</li>
 					<li>
-						Tu foto de perfil, sesiones, tokens, dispositivos de notificaciones,
-						notificaciones, preferencias e integraciones.
+						Tu foto de perfil, fecha de nacimiento, sesiones, tokens,
+						dispositivos de notificaciones, notificaciones, preferencias e
+						integraciones.
 					</li>
 					<li>Tu pertenencia a organizaciones, equipos y proyectos.</li>
 					<li>Tu nombre y tu correo, que queda libre para otra cuenta.</li>
 				</ul>
+				<p>
+					Los archivos adjuntos a tus tareas y notas personales dejan de estar
+					accesibles al momento y se borran del servidor en un máximo de 48
+					horas.
+				</p>
 			</Seccion>
 			<Seccion titulo="Qué se conserva">
 				<p>
-					Lo que creaste dentro de una organización (tareas, notas y comentarios
-					compartidos) se queda para el resto de sus miembros, pero aparece como
-					de «Usuario eliminado», sin tu nombre ni tu correo. Las copias de
-					seguridad que aún contengan tus datos se borran solas en un máximo de
-					14 días.
+					Lo que creaste dentro de una organización (tareas, notas, comentarios
+					y archivos compartidos) se queda para el resto de sus miembros, pero
+					aparece como de «Usuario eliminado», sin tu nombre ni tu correo. Las
+					copias de seguridad que aún contengan tus datos se borran solas en un
+					máximo de 14 días.
 				</p>
 			</Seccion>
 		</PaginaLegal>

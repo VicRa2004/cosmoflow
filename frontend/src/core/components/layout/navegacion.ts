@@ -1,19 +1,15 @@
 import type { LinkProps } from "@tanstack/react-router";
-import { cn } from "@/core/utils/cn";
 import {
 	AlarmClock,
 	CalendarDays,
 	CircleDot,
-	LayoutTemplate,
 	ListTodo,
 	type LucideIcon,
-	ScrollText,
 	ShieldCheck,
 	StickyNote,
-	Tag,
-	Trash2,
 	Users,
 } from "lucide-react";
+import { cn } from "@/core/utils/cn";
 
 export interface ItemNavegacion {
 	to: NonNullable<LinkProps["to"]>;
@@ -25,85 +21,70 @@ export interface ItemNavegacion {
 	soloAdmin?: boolean;
 }
 
-interface GrupoNavegacion {
+export interface GrupoNavegacion {
 	titulo: string;
 	items: ItemNavegacion[];
 }
 
-/** Menú lateral. Un módulo nuevo añade aquí su enlace; los grupos vacíos no se muestran. */
+export const NAVEGACION_PERSONAL: GrupoNavegacion = {
+	titulo: "Personal",
+	items: [
+		{
+			to: "/dashboard",
+			etiqueta: "Pendientes",
+			icono: CircleDot,
+			permiso: "tareas:leer",
+		},
+		{
+			to: "/tareas",
+			etiqueta: "Tareas",
+			icono: ListTodo,
+			permiso: "tareas:leer",
+		},
+		{
+			to: "/calendario",
+			etiqueta: "Calendario",
+			icono: CalendarDays,
+			permiso: "tareas:leer",
+		},
+		{
+			to: "/recordatorios",
+			etiqueta: "Recordatorios",
+			icono: AlarmClock,
+			permiso: "recordatorios:leer",
+		},
+		{
+			to: "/notas",
+			etiqueta: "Notas",
+			icono: StickyNote,
+			permiso: "notas:leer",
+		},
+	],
+};
+
+export const NAVEGACION_ADMIN: GrupoNavegacion = {
+	titulo: "Administración",
+	items: [
+		{
+			to: "/usuarios",
+			etiqueta: "Usuarios",
+			icono: Users,
+			permiso: "usuarios:leer",
+			soloAdmin: true,
+		},
+		{
+			to: "/roles",
+			etiqueta: "Roles",
+			icono: ShieldCheck,
+			permiso: "roles:leer",
+		},
+	],
+};
+
+/** Menú lateral completo. Un módulo nuevo añade aquí su enlace; los grupos vacíos no se muestran. */
 export const NAVEGACION: GrupoNavegacion[] = [
-	{
-		titulo: "Personal",
-		items: [
-			{
-				to: "/dashboard",
-				etiqueta: "Pendientes",
-				icono: CircleDot,
-				permiso: "tareas:leer",
-			},
-			{
-				to: "/tareas",
-				etiqueta: "Tareas",
-				icono: ListTodo,
-				permiso: "tareas:leer",
-			},
-			{
-				to: "/calendario",
-				etiqueta: "Calendario",
-				icono: CalendarDays,
-				permiso: "tareas:leer",
-			},
-			{
-				to: "/recordatorios",
-				etiqueta: "Recordatorios",
-				icono: AlarmClock,
-				permiso: "recordatorios:leer",
-			},
-			{
-				to: "/notas",
-				etiqueta: "Notas",
-				icono: StickyNote,
-				permiso: "notas:leer",
-			},
-			{ to: "/tags", etiqueta: "Tags", icono: Tag, permiso: "tags:leer" },
-			{
-				to: "/plantillas",
-				etiqueta: "Plantillas",
-				icono: LayoutTemplate,
-				permiso: "tareas:leer",
-			},
-			{
-				to: "/papelera",
-				etiqueta: "Papelera",
-				icono: Trash2,
-				permiso: "tareas:leer",
-			},
-		],
-	},
-	{
-		titulo: "Administración",
-		items: [
-			{
-				to: "/usuarios",
-				etiqueta: "Usuarios",
-				icono: Users,
-				permiso: "usuarios:leer",
-				soloAdmin: true,
-			},
-			{
-				to: "/roles",
-				etiqueta: "Roles",
-				icono: ShieldCheck,
-				permiso: "roles:leer",
-			},
-			{
-				to: "/auditoria",
-				etiqueta: "Auditoría",
-				icono: ScrollText,
-				permiso: "auditoria:leer",
-			},
-		],
-	},
+	NAVEGACION_PERSONAL,
+	NAVEGACION_ADMIN,
 ];
 
 /** Clases de un enlace del menú lateral (también los de organizaciones). */

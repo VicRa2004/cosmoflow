@@ -14,6 +14,11 @@ export interface AccesoOrganizacion {
 		organizacionId: number,
 		permiso?: PermisoOrganizacion,
 	) => Promise<PermisoOrganizacion[]>;
+	/** Sus permisos efectivos, o `null` si no es miembro (sin lanzar). */
+	permisosDe: (
+		usuarioId: number,
+		organizacionId: number,
+	) => Promise<PermisoOrganizacion[] | null>;
 	/** 404 si no es miembro, como `exigir`. El admin ve todos los equipos y proyectos. */
 	esAdmin: (usuarioId: number, organizacionId: number) => Promise<boolean>;
 }

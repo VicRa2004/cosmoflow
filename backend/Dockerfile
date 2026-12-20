@@ -4,9 +4,9 @@
 # Frontend y dependencias del backend van en etapas separadas: un cambio en uno
 # no invalida la caché del otro, y el código fuente se copia al final.
 
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 WORKDIR /app
-RUN npm install -g pnpm@12.14.0
+RUN npm install -g pnpm@12.30.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 # 1a. Frontend: deps solo si cambia su package.json o el lockfile; luego compila.
@@ -30,7 +30,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 
 # 2. Runtime: sólo Bun. Se conservan las devDependencies del backend porque el CLI
 # de Prisma (migrate deploy) es una de ellas.
-FROM oven/bun:1.4.3-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 
 COPY --from=backend-deps /app/node_modules node_modules

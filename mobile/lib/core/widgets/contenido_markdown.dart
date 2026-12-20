@@ -43,6 +43,12 @@ class ContenidoMarkdown extends StatelessWidget {
       horizontalRuleDecoration: BoxDecoration(
         border: Border(top: BorderSide(color: colores.borde)),
       ),
+      // #404: bordes y encabezado como en la web; los de por defecto apenas se ven.
+      tableBorder: TableBorder.all(color: colores.bordeFuerte),
+      tableHeadAlign: TextAlign.start,
+      tableHead: tema.textTheme.bodyLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
     );
     return MarkdownBody(
       data: texto,

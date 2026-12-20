@@ -2,10 +2,7 @@ import type { DomainEvent } from "@/core/shared/domain/events/DomainEvent";
 
 /** Campos que se muestran en el historial; el estado va en `tarea.estadoCambiado`. */
 export type CampoHistorial =
-	| "titulo"
-	| "prioridad"
-	| "fechaInicio"
-	| "fechaVencimiento";
+	"titulo" | "prioridad" | "fechaInicio" | "fechaVencimiento";
 
 interface TareaActualizadaEventData {
 	tareaId: number;

@@ -28,9 +28,11 @@ model Usuario {
   googleId          String?   @unique @map("usr_google_id") @db.VarChar(255)
 
   /// Clave del avatar en el almacenamiento de archivos
-  avatar    String?   @map("usr_avatar") @db.VarChar(255)
+  avatar          String?   @map("usr_avatar") @db.VarChar(255)
+  /// Fecha de nacimiento opcional (solo día civil, privada del propio usuario)
+  fechaNacimiento DateTime? @map("usr_fecha_nacimiento") @db.Date
   /// Borrado lógico: los repositorios ignoran las filas con fecha
-  deletedAt DateTime? @map("deleted_at")
+  deletedAt       DateTime? @map("deleted_at")
 
   // Relaciones N-a-N gestionadas por tablas intermedias explícitas
   roles                    UsuarioRol[]
@@ -60,6 +62,8 @@ model Usuario {
   asignacionesTarea        TareaResponsable[]
   clavesIdempotencia       ClaveIdempotencia[]
   recordatorios            Recordatorio[]
+  releases                 Release[]
+  artefactosRelease        ArtefactoRelease[]
 
   @@map("usuario")
 }
@@ -388,6 +392,13 @@ model Tarea {
   updatedAt        DateTime?         @updatedAt @map("updated_at")
   /// Borrado lógico (RN-91)
   deletedAt        DateTime?         @map("deleted_at")
+  /// Para métricas; solo lectura: las pone el trigger `tarea_marcas_estado` al cambiar el estado
+  /// (migración `metricas_tareas`). Primer paso fuera de pendiente:
+  iniciadaEn       DateTime?         @map("tar_iniciada_en")
+  /// Última entrada en revisión; se vacía si sale de ella sin completarse
+  revisionEn       DateTime?         @map("tar_revision_en")
+  /// Última vez que se completó; se vacía si se reabre
+  completadaEn     DateTime?         @map("tar_completada_en")
 
   /// Tarea compartida (RN-40): de la organización, de un equipo o de un proyecto
   /// (nunca de los dos). Sin organización es personal. CHECK en la migración.
@@ -417,6 +428,8 @@ model Tarea {
   @@index([organizacionId])
   @@index([equipoId])
   @@index([proyectoId])
+  /// Métricas: completadas por periodo
+  @@index([organizacionId, completadaEn])
   /// Búsqueda global (#52): `contains` sin distinguir mayúsculas = ILIKE, que usa estos índices de pg_trgm
   @@index([titulo(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([contenido(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -679,6 +692,7 @@ model Organizacion {
   adjuntos                 Adjunto[]
   preferenciasNotificacion PreferenciaNotificacionOrganizacion[]
   recordatorios            Recordatorio[]
+  releases                 Release[]
 
   @@map("organizacion")
 }
@@ -862,6 +876,7 @@ model Proyecto {
   notas        Nota[]
   carpetasNota CarpetaNota[]
   adjuntos     Adjunto[]
+  releases     Release[]
 
   /// Destino de las FK compuestas de `ProyectoEquipo` e `IntegranteProyecto`
   @@unique([organizacionId, id])
@@ -1115,4 +1130,62 @@ model RecordatorioDestinatario {
   @@id([recordatorioId, usuarioId])
   @@index([organizacionId, usuarioId])
   @@map("recordatorio_destinatario")
+}
+
+// ─────────────────────────────────────────────
+//  Releases y artefactos de despliegue
+// ─────────────────────────────────────────────
+
+enum EstadoRelease {
+  borrador
+  publicado
+  archivado
+
+  @@map("estado_release")
+}
+
+/// Versión publicada o en preparación de un proyecto, con sus binarios y recursos
+/// de despliegue alojados directamente en Cosmoflow.
+model Release {
+  id             Int           @id @default(autoincrement()) @map("rel_id")
+  organizacionId Int           @map("rel_fkorganizacion")
+  proyectoId     Int           @map("rel_fkproyecto")
+  creadoPorId    Int?          @map("rel_fkusuario")
+  version        String        @map("rel_version") @db.VarChar(64)
+  titulo         String        @default("") @map("rel_titulo") @db.VarChar(150)
+  notas          String        @default("") @map("rel_notas")
+  estado         EstadoRelease @default(borrador) @map("rel_estado")
+  publicadoEn    DateTime?     @map("rel_publicado_en")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime?     @updatedAt @map("updated_at")
+
+  organizacion Organizacion       @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  proyecto     Proyecto           @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
+  creadoPor    Usuario?           @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
+  artefactos   ArtefactoRelease[]
+
+  @@unique([proyectoId, version])
+  @@index([organizacionId, proyectoId, createdAt])
+  @@map("release")
+}
+
+/// Archivo binario o recurso asociado a un release (`.aab`, `.apk`, instaladores,
+/// capturas, gráficos, fichas). Los bytes viven en `Almacenamiento`.
+model ArtefactoRelease {
+  id          Int      @id @default(autoincrement()) @map("art_id")
+  releaseId   Int      @map("art_fkrelease")
+  subidoPorId Int?     @map("art_fkusuario")
+  nombre      String   @map("art_nombre") @db.VarChar(255)
+  clave       String   @unique @map("art_clave") @db.VarChar(255)
+  tipo        String   @map("art_tipo") @db.VarChar(128)
+  plataforma  String?  @map("art_plataforma") @db.VarChar(32)
+  bytes       Int      @map("art_bytes")
+  sha256      String   @map("art_sha256") @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  release   Release  @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  subidoPor Usuario? @relation(fields: [subidoPorId], references: [id], onDelete: SetNull)
+
+  @@index([releaseId])
+  @@map("artefacto_release")
 }

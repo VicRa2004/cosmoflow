@@ -12,6 +12,8 @@ const server = Bun.serve({
 	port: env.PORT,
 	// En el contenedor hay que escuchar en todas las interfaces o el proxy no llega.
 	hostname: env.NODE_ENV === "prod" ? "0.0.0.0" : "localhost",
+	// Permite subir artefactos de release hasta el límite configurado sin corte previo de Bun (128 MB por defecto).
+	maxRequestBodySize: (env.RELEASE_ARTEFACTO_MAX_MB + 2) * 1024 * 1024,
 	fetch: app.fetch,
 });
 

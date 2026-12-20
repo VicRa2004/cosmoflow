@@ -10,9 +10,7 @@ export interface DestinoArchivos {
 }
 /** Con quién se comparte la imagen: los miembros de esa organización, equipo o proyecto la ven. */
 export type AmbitoAdjunto =
-	| { organizacionId: number }
-	| { equipoId: number }
-	| { proyectoId: number };
+	{ organizacionId: number } | { equipoId: number } | { proyectoId: number };
 
 export const adjuntosApi = {
 	async subir(archivo: File, ambito?: AmbitoAdjunto): Promise<AdjuntoDto> {

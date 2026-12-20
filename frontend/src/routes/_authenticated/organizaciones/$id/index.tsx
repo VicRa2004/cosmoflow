@@ -1,11 +1,6 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { ResumenOrganizacionPage } from "@/modules/organizaciones/pages/ResumenOrganizacionPage";
 
 export const Route = createFileRoute("/_authenticated/organizaciones/$id/")({
-	beforeLoad: ({ params }) => {
-		throw redirect({
-			to: "/organizaciones/$id/proyectos",
-			params,
-			replace: true,
-		});
-	},
+	component: ResumenOrganizacionPage,
 });

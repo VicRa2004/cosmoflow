@@ -142,6 +142,31 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 		);
 	});
 
+	it("pendientes: solo lo suyo; con todas=true, lo de sus equipos y nada ajeno", async () => {
+		const ids = async (token: string, consulta = "") =>
+			(
+				await (await api(`/api/tareas/pendientes${consulta}`, { token })).json()
+			).datos.map((d: { id: number }) => d.id);
+		expect(await ids(t.ana)).not.toContain(tareaEquipo);
+		expect(await ids(t.ana, "?todas=true")).toContain(tareaEquipo);
+		expect(await ids(t.zoe, "?todas=true")).not.toContain(tareaEquipo);
+	});
+
+	it("el feed ICS solo lleva las personales y asignadas, no las del equipo", async () => {
+		await put(`/api/tareas/${tareaEquipo}`, t.beto, {
+			fechaVencimiento: "2099-01-01",
+		});
+		const ics = async (token: string) => {
+			const { url } = await (
+				await api("/api/calendario/suscripcion", { method: "POST", token })
+			).json();
+			const { pathname, search } = new URL(url);
+			return (await api(pathname + search)).text();
+		};
+		expect(await ics(t.caro)).toContain("SUMMARY:Desplegar");
+		expect(await ics(t.ana)).not.toContain("Desplegar");
+	});
+
 	it("estadísticas del equipo: solo para sus miembros", async () => {
 		const res = await api(`/api/tareas/estadisticas?equipoId=${equipo}`, {
 			token: t.caro,
@@ -583,6 +608,27 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 			(await put(`/api/tareas/${tarea.id}`, t.ana, { revisorId: id.caro }))
 				.status,
 		).toBe(400);
+	});
+
+	it("la actividad de la organización junta sus tareas visibles; fuera de ella, 404", async () => {
+		// El test del historial borra la auditoría de tareas: genera un evento nuevo.
+		expect(
+			(await put(`/api/tareas/${tareaEquipo}`, t.caro, { prioridad: "alta" }))
+				.status,
+		).toBe(200);
+		await despacharEventos();
+		const ruta = `/api/tareas/actividad?organizacionId=${acme}&limite=100`;
+		const res = await api(ruta, { token: t.caro });
+		expect(res.status).toBe(200);
+		const actividad = await res.json();
+		const tareaIds = actividad.datos.map(
+			(e: { datos: { tareaId: number } }) => e.datos.tareaId,
+		);
+		expect(tareaIds).toContain(tareaEquipo);
+		expect(actividad.tareas[tareaEquipo]).toBe("Desplegar");
+		expect(actividad.nombres[id.beto]).toBeDefined();
+
+		expect((await api(ruta, { token: t.zoe })).status).toBe(404);
 	});
 
 	it("salir de la organización lo quita como responsable (decisión 20)", async () => {

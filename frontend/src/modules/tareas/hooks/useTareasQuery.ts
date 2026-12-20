@@ -11,8 +11,14 @@ export const tareasKeys = {
 	list: (params: ObtenerTareasParams) =>
 		[...tareasKeys.lists(), params] as const,
 	// Bajo `lists()`: las mutaciones que invalidan las listas también la refrescan.
-	pendientes: (pagina: number, sinRevision?: boolean) =>
-		[...tareasKeys.lists(), "pendientes", pagina, !!sinRevision] as const,
+	pendientes: (pagina: number, sinRevision?: boolean, todas?: boolean) =>
+		[
+			...tareasKeys.lists(),
+			"pendientes",
+			pagina,
+			!!sinRevision,
+			!!todas,
+		] as const,
 	calendario: (desde: string, hasta: string) =>
 		[...tareasKeys.lists(), "calendario", desde, hasta] as const,
 	estadisticas: (destino: DestinoTarea) =>
@@ -33,12 +39,25 @@ export function useTareasQuery(
 	});
 }
 
-/** `sinRevision`: sin las «En revisión», que esperan a otro. */
-export function usePendientesQuery(pagina: number, sinRevision?: boolean) {
+/**
+ * `sinRevision`: sin las «En revisión», que esperan a otro; `todas`: también lo de
+ * sus organizaciones, equipos y proyectos, no solo lo personal y asignado.
+ */
+export function usePendientesQuery(
+	pagina: number,
+	sinRevision?: boolean,
+	todas?: boolean,
+) {
 	return useQuery({
-		queryKey: tareasKeys.pendientes(pagina, sinRevision),
+		queryKey: tareasKeys.pendientes(pagina, sinRevision, todas),
 		queryFn: () =>
-			tareasApi.obtenerPendientes({ pagina, limite: 20, sinRevision }),
+			tareasApi.obtenerPendientes({
+				pagina,
+				limite: 20,
+				sinRevision,
+				// Sin `false`: la API solo acepta "true".
+				todas: todas || undefined,
+			}),
 		placeholderData: keepPreviousData,
 	});
 }
