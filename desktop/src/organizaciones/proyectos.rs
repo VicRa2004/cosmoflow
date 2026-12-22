@@ -1,18 +1,15 @@
-//! Pestaña de proyectos y detalle de proyecto dentro de una organización.
+//! Pestaña de proyectos y página de cada proyecto dentro de una organización.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::progress::Progress;
-use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::editor_tarea::Ambito;
-use crate::modelos::{EstadoProyecto, EstadoTarea, Organizacion, Proyecto};
+use crate::modelos::{EstadoProyecto, Organizacion, Proyecto};
 
 use super::OrganizacionesView;
 use super::datos::parsear_color_hex;
@@ -23,19 +20,13 @@ pub fn render_proyectos(
     org: &Organizacion,
     cx: &mut Context<OrganizacionesView>,
 ) -> AnyElement {
-    if let Some(pid) = vista.proyecto_activo
-        && let Some(proyecto) = vista.proyectos.iter().find(|p| p.id == pid)
-    {
-        return render_detalle_proyecto(vista, org, proyecto, cx);
-    }
-
     let filtrados: Vec<&Proyecto> = match vista.filtro_estado_proyecto {
         None => vista.proyectos.iter().collect(),
         Some(est) => vista.proyectos.iter().filter(|p| p.estado == est).collect(),
     };
     let mut filas = Vec::with_capacity(filtrados.len());
     for p in filtrados {
-        filas.push(fila_proyecto(p, cx).into_any_element());
+        filas.push(fila_proyecto(vista, p, cx).into_any_element());
     }
     let puede_crear = org.puede("proyectos:crear");
 
@@ -122,18 +113,15 @@ pub fn render_proyectos(
         .into_any_element()
 }
 
-fn fila_proyecto(p: &Proyecto, cx: &mut Context<OrganizacionesView>) -> impl IntoElement {
+fn fila_proyecto(
+    vista: &OrganizacionesView,
+    p: &Proyecto,
+    cx: &mut Context<OrganizacionesView>,
+) -> impl IntoElement {
     let pid = p.id;
     let color = parsear_color_hex(p.color.as_deref())
         .map(Into::into)
         .unwrap_or(cx.theme().primary);
-    let prog = p.progreso;
-    let pct = if prog.tareas > 0 {
-        Some((prog.completadas as f32 / prog.tareas as f32) * 100.0)
-    } else {
-        None
-    };
-
     v_flex()
         .id(("proyecto-org", pid as u64))
         .p_3()
@@ -142,9 +130,7 @@ fn fila_proyecto(p: &Proyecto, cx: &mut Context<OrganizacionesView>) -> impl Int
         .border_1()
         .border_color(cx.theme().border)
         .hover(|d| d.bg(cx.theme().accent.opacity(0.4)))
-        .on_click(cx.listener(move |this, _, w, cx| {
-            this.abrir_proyecto(pid, w, cx);
-        }))
+        .on_click(cx.listener(move |this, _, _, cx| this.abrir_proyecto(pid, cx)))
         .child(
             h_flex()
                 .gap_2p5()
@@ -169,17 +155,18 @@ fn fila_proyecto(p: &Proyecto, cx: &mut Context<OrganizacionesView>) -> impl Int
                                 .child(resumen_proyecto(p)),
                         ),
                 )
+                .child(vista.boton_fijar(pid, cx))
                 .child(
                     Icon::new(IconName::ChevronRight)
                         .small()
                         .text_color(cx.theme().muted_foreground),
                 ),
         )
-        .when_some(pct, |d, valor| {
+        .when(p.progreso.tareas > 0, |d| {
             d.child(
                 Progress::new(("prog-proy", pid as u64))
                     .xsmall()
-                    .value(valor)
+                    .value(p.progreso.porcentaje())
                     .color(color),
             )
         })
@@ -201,10 +188,12 @@ fn resumen_proyecto(p: &Proyecto) -> String {
     partes.join(" · ")
 }
 
-fn render_detalle_proyecto(
-    vista: &OrganizacionesView,
+/// Página del proyecto: cabecera y sus tareas en la vista elegida.
+pub fn render_detalle_proyecto(
+    vista: &mut OrganizacionesView,
     org: &Organizacion,
     proyecto: &Proyecto,
+    window: &mut Window,
     cx: &mut Context<OrganizacionesView>,
 ) -> AnyElement {
     let pid = proyecto.id;
@@ -214,6 +203,18 @@ fn render_detalle_proyecto(
     let proy_clone = proyecto.clone();
     let equipos = vista.equipos.clone();
     let miembros = vista.miembros.clone();
+    let color = parsear_color_hex(proyecto.color.as_deref())
+        .map(Into::into)
+        .unwrap_or(cx.theme().primary);
+    let tareas = vista.vistas_tareas(
+        Ambito {
+            organizacion_id: Some(org_id),
+            proyecto_id: Some(pid),
+            equipo_id: None,
+        },
+        window,
+        cx,
+    );
 
     v_flex()
         .size_full()
@@ -239,6 +240,7 @@ fn render_detalle_proyecto(
                                     cx.notify();
                                 })),
                         )
+                        .child(div().size_2p5().flex_none().rounded_full().bg(color))
                         .child(
                             div()
                                 .text_lg()
@@ -250,6 +252,7 @@ fn render_detalle_proyecto(
                 .child(
                     h_flex()
                         .gap_1p5()
+                        .child(vista.boton_fijar(pid, cx))
                         .when(puede_editar, |row| {
                             row.child(
                                 Button::new("editar-proyecto-det")
@@ -297,142 +300,15 @@ fn render_detalle_proyecto(
                         .text_color(cx.theme().muted_foreground)
                         .child(resumen_proyecto(proyecto)),
                 )
-                .when(!proyecto.descripcion.trim().is_empty(), |d| {
+                .when(proyecto.progreso.tareas > 0, |d| {
                     d.child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().foreground)
-                            .child(proyecto.descripcion.trim().to_string()),
+                        Progress::new(("prog-proy-det", pid as u64))
+                            .xsmall()
+                            .value(proyecto.progreso.porcentaje())
+                            .color(color),
                     )
                 }),
         )
-        .child(
-            h_flex()
-                .justify_between()
-                .child(div().text_sm().font_medium().child("Tareas del proyecto"))
-                .child(
-                    Button::new("nueva-tarea-proyecto")
-                        .small()
-                        .icon(IconName::Plus)
-                        .label("Nueva tarea")
-                        .on_click(cx.listener(move |_, _, w, cx| {
-                            let weak = cx.entity().downgrade();
-                            crate::editor_tarea::abrir(
-                                None,
-                                Ambito {
-                                    organizacion_id: Some(org_id),
-                                    proyecto_id: Some(pid),
-                                    equipo_id: None,
-                                },
-                                EstadoTarea::Pendiente,
-                                move |_, w, cx| {
-                                    weak.update(cx, |v, cx| v.cargar_tareas_proyecto(pid, w, cx))
-                                        .ok();
-                                },
-                                w,
-                                cx,
-                            );
-                        })),
-                ),
-        )
-        .child(
-            v_flex()
-                .id("tareas-proyecto-org")
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .gap_1()
-                .map(|d| {
-                    match (
-                        &vista.error_tareas_proyecto,
-                        vista.cargando_tareas_proyecto,
-                        vista.tareas_proyecto.is_empty(),
-                    ) {
-                        (Some(e), _, _) => d.child(Alert::error("err-tareas-proy", e.clone())),
-                        (None, true, true) => {
-                            d.child(div().py_6().flex().justify_center().child(Spinner::new()))
-                        }
-                        (None, false, true) => d.child(
-                            div()
-                                .py_6()
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .child("Este proyecto aún no tiene tareas."),
-                        ),
-                        _ => d.children(vista.tareas_proyecto.iter().map(|t| {
-                            let tid = t.id;
-                            let completada = t.estado == EstadoTarea::Completada;
-                            let tarea_clone = t.clone();
-                            h_flex()
-                                .id(("tarea-proy", tid as u64))
-                                .px_3()
-                                .py_2()
-                                .gap_2()
-                                .rounded(cx.theme().radius)
-                                .border_1()
-                                .border_color(cx.theme().border)
-                                .hover(|d| d.bg(cx.theme().accent.opacity(0.4)))
-                                .on_click(cx.listener(move |_, _, w, cx| {
-                                    let weak = cx.entity().downgrade();
-                                    crate::editor_tarea::abrir(
-                                        Some(tarea_clone.clone()),
-                                        Ambito {
-                                            organizacion_id: Some(org_id),
-                                            proyecto_id: Some(pid),
-                                            equipo_id: None,
-                                        },
-                                        tarea_clone.estado,
-                                        move |_, w, cx| {
-                                            weak.update(cx, |v, cx| {
-                                                v.cargar_tareas_proyecto(pid, w, cx)
-                                            })
-                                            .ok();
-                                        },
-                                        w,
-                                        cx,
-                                    );
-                                }))
-                                .child(
-                                    Checkbox::new(("chk-tarea-proy", tid as u64))
-                                        .checked(completada)
-                                        .on_click(cx.listener(
-                                            move |this, marcada: &bool, w, cx| {
-                                                let nuevo = if *marcada {
-                                                    EstadoTarea::Completada
-                                                } else {
-                                                    EstadoTarea::Pendiente
-                                                };
-                                                this.cambiar_estado_tarea(
-                                                    tid,
-                                                    nuevo,
-                                                    Some(pid),
-                                                    None,
-                                                    w,
-                                                    cx,
-                                                );
-                                            },
-                                        )),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .text_sm()
-                                        .when(completada, |s| {
-                                            s.line_through().text_color(cx.theme().muted_foreground)
-                                        })
-                                        .child(t.titulo.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child(t.estado.etiqueta()),
-                                )
-                        })),
-                    }
-                }),
-        )
+        .child(div().flex_1().min_h_0().child(tareas))
         .into_any_element()
 }

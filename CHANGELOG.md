@@ -11,6 +11,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - Sidebar web con organizaciones desplegables, proyectos fijados (hasta 5 visibles), selector de organización y popover de secciones en modo colapsado.
 - Páginas propias para **Organización** (resumen, notas, tareas, menú lateral y pestañas píldora) y **Proyecto** (vistas Lista, Tablero, Calendario y Línea de tiempo con arrastre).
 - Métricas de tareas en API y web (**Mis métricas** y apartado de **Métricas** por organización) con marcas de inicio, revisión y fin.
+- App móvil y cliente de escritorio: resumen de organización, proyectos fijados (compartidos con la web), página de proyecto con sus vistas (lista, tablero y calendario; en escritorio también línea de tiempo) y métricas personales y de organización.
 - Pestaña **Todas** en Pendientes (web, móvil y escritorio) para separar lo asignado directamente del resto de tareas visibles.
 - Cliente de escritorio: modo sin conexión, adjuntos, vista tablero, acciones en lote, comentarios editables con menciones `@`, actividad paginada y mover tarea.
 - Cliente de escritorio: búsqueda global en la paleta (`Ctrl+K`), notas en cuadrícula de carpetas con arrastrar para mover, historial de versiones y enlaces `[[Título]]` con las notas que enlazan a cada una.

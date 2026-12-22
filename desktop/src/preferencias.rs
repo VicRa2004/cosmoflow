@@ -9,6 +9,8 @@ use gpui_kit::component::{ResizableState, Theme, ThemeMode};
 use gpui_kit::{App, Entity, Global, Pixels, Window, px};
 use serde::{Deserialize, Serialize};
 
+use crate::vistas_tareas::Vista;
+
 /// Tamaños de letra que ofrece Configuración → Apariencia (px base del tema).
 pub const TAMANOS_LETRA: [(&str, f32); 4] = [
     ("Pequeña", 14.),
@@ -35,6 +37,10 @@ pub struct Preferencias {
     paneles: BTreeMap<String, f32>,
     /// Notas como cuadrícula de carpetas en lugar de lista.
     notas_en_carpetas: bool,
+    /// Organización del menú lateral.
+    organizacion_activa: Option<i64>,
+    /// Última vista (lista, tablero…) de cada proyecto, por id.
+    vistas_proyecto: BTreeMap<i64, Vista>,
 }
 impl Global for Preferencias {}
 
@@ -127,6 +133,32 @@ pub fn cambiar_notas_en_carpetas(valor: bool, cx: &mut App) {
     guardar(cx);
 }
 
+pub fn organizacion_activa(cx: &App) -> Option<i64> {
+    cx.global::<Preferencias>().organizacion_activa
+}
+
+pub fn recordar_organizacion_activa(id: i64, cx: &mut App) {
+    if organizacion_activa(cx) != Some(id) {
+        cx.global_mut::<Preferencias>().organizacion_activa = Some(id);
+        guardar(cx);
+    }
+}
+
+pub fn vista_proyecto(proyecto_id: i64, cx: &App) -> Vista {
+    cx.global::<Preferencias>()
+        .vistas_proyecto
+        .get(&proyecto_id)
+        .copied()
+        .unwrap_or_default()
+}
+
+pub fn recordar_vista_proyecto(proyecto_id: i64, vista: Vista, cx: &mut App) {
+    cx.global_mut::<Preferencias>()
+        .vistas_proyecto
+        .insert(proyecto_id, vista);
+    guardar(cx);
+}
+
 /// Ancho guardado del panel con tamaño del grupo `id`, o `por_defecto`.
 pub fn ancho_panel(id: &str, por_defecto: f32, cx: &App) -> Pixels {
     px(cx
@@ -155,7 +187,7 @@ pub fn guardar_ancho_panel(
 
 #[cfg(test)]
 mod tests {
-    use super::{Preferencias, Tema};
+    use super::{Preferencias, Tema, Vista};
 
     #[test]
     fn el_json_va_y_vuelve_y_tolera_campos_ausentes() {
@@ -168,5 +200,10 @@ mod tests {
         // Las claves van en snake_case: una clave desconocida se ignora sin romper la lectura.
         assert!(p.tema == Some(Tema::Oscuro) && p.tamano_letra.is_none());
         assert_eq!(p.paneles.get("x"), Some(&400.));
+
+        let mut p = Preferencias::default();
+        p.vistas_proyecto.insert(7, Vista::Tablero);
+        let p: Preferencias = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(p.vistas_proyecto.get(&7), Some(&Vista::Tablero));
     }
 }

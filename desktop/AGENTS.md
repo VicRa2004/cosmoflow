@@ -36,13 +36,15 @@ desktop/
     ├── modelos.rs      # DTOs del backend (solo los campos usados)
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos
-    ├── espacio.rs      # sidebar, atajos y navegación entre secciones
+    ├── espacio.rs      # sidebar (Personal, organización activa, proyectos fijados), atajos y navegación entre secciones
     ├── paleta.rs       # paleta (Ctrl/Cmd+K): comandos y búsqueda global (`GET /api/busqueda`) de tareas, notas, proyectos y equipos
     ├── tarea_rapida.rs # ventanita «Tarea rápida» (solo título) que abre el atajo global
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
     ├── conversacion_tarea.rs # comentarios (respuestas, editar los propios, menciones `@`) y actividad paginada bajo el detalle de tarea (Pendientes y Tareas)
+    ├── vistas_tareas.rs # lista, tablero, calendario y línea de tiempo de las tareas de una organización o proyecto
+    ├── metricas.rs     # métricas (`GET /api/tareas/metricas`): sección personal y pestaña de la organización
     ├── mover_tarea.rs  # «Mover tarea» personal a organización, equipo o proyecto (RN-45, sin vuelta atrás)
-    ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles) en <config del SO>/cosmoflow/preferencias.json
+    ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles, organización activa y vista de cada proyecto) en <config del SO>/cosmoflow/preferencias.json
     ├── sistema/        # integración con el SO: avisos nativos con botones (Completar, Posponer un día), enlaces `cosmoflow://` e insignia
     │   └── linux.rs    # D-Bus: instancia única, `.desktop` propio, búsqueda de GNOME, insignia del dock
     ├── notas/          # lista o cuadrícula de carpetas con arrastre (`explorador.rs`), `historial.rs` (versiones) y `wikilinks.rs` (`[[Título]]`; las notas que enlazan salen en el detalle)
@@ -55,7 +57,8 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 
 - **Lee las skills `gpui-kit` (Coding Guides) y `gpui-kit-design-guides` antes de tocar UI.** Nunca inventes una API: busca la firma real en `~/.cargo/registry/src/*/gpui-component-1.0.0/` o `gpui-base-*`.
 - Importa `use gpui_kit::component::*; use gpui_kit::*;`. Iconos: `gpui_kit::assets::IconName` (catálogo Lucide completo).
-- Las vistas de sección se crean al visitarlas por primera vez (`Espacio::vista`); solo Inicio y Notificaciones (contador de la campana) arrancan con el espacio.
+- Las vistas de sección se crean al visitarlas por primera vez (`Espacio::vista`); solo Inicio, Notificaciones (contador de la campana) y Organizaciones (alimenta el sidebar) arrancan con el espacio.
+- Los proyectos fijados viven en la cuenta (`/api/preferencias`, máximo 5 por organización, compartidos con web y móvil); el `PUT` sustituye el mapa entero, así que se lee justo antes de escribir (`organizaciones/datos.rs`).
 - E/S siempre en `cx.background_spawn`; actualiza la entidad en `this.update(...)` y llama a `cx.notify()` una vez. Estados explícitos de carga, vacío y error en cada vista.
 - Errores de acciones → `window.push_notification(Notification::error(..))`; errores de carga → `Alert` en la vista.
 - IDs de elementos repetidos con el id de dominio (`("tarea", id)`), nunca con el índice.

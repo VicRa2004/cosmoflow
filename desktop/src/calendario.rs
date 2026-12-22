@@ -18,7 +18,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
-use crate::modelos::{EstadoTarea, Prioridad, Tarea};
+use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tarea};
+use crate::vistas_tareas::TareasCambiadas;
 
 const DIAS_SEMANA_CORTOS: [&str; 7] = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const DIAS_SEMANA_LARGOS: [&str; 7] = [
@@ -59,6 +60,15 @@ impl FechaCivil {
             .unwrap_or_default()
             .as_secs() as i64;
         Self::desde_dias_epoch(secs.div_euclid(86_400))
+    }
+
+    pub fn hoy_local() -> Self {
+        let hoy = jiff::ZonedDateTime::now();
+        Self {
+            anio: i32::from(hoy.year()),
+            mes: hoy.month() as u32,
+            dia: hoy.day() as u32,
+        }
     }
 
     pub fn parsear(s: &str) -> Option<Self> {
@@ -358,7 +368,12 @@ fn fila_dato(etiqueta: &str, valor: &str, color_valor: Option<Hsla>, cx: &App) -
         )
 }
 
+/// `TareasCambiadas`: se completó una tarea desde el calendario.
+impl EventEmitter<TareasCambiadas> for CalendarioView {}
+
 pub struct CalendarioView {
+    /// `GET /tareas…` paginado de un proyecto u organización; `None` = todas las mías del mes.
+    listado: Option<String>,
     anio: i32,
     mes: u32,
     seleccionado: FechaCivil,
@@ -370,8 +385,17 @@ pub struct CalendarioView {
 
 impl CalendarioView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::crear(None, window, cx)
+    }
+
+    pub fn de_listado(ruta: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::crear(Some(ruta), window, cx)
+    }
+
+    fn crear(listado: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hoy = FechaCivil::hoy_utc();
         let mut vista = Self {
+            listado,
             anio: hoy.anio,
             mes: hoy.mes,
             seleccionado: hoy,
@@ -410,12 +434,19 @@ impl CalendarioView {
                 dia: 28,
             })
             .formatear();
-        let ruta = format!("/tareas/calendario?desde={desde}&hasta={hasta}");
+        let listado = self.listado.clone();
         let api = crate::api(cx);
 
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
-                .background_spawn(async move { api.get::<Vec<Tarea>>(&ruta) })
+                .background_spawn(async move {
+                    match listado {
+                        Some(ruta) => api.get::<Pagina<Tarea>>(&ruta).map(|p| p.datos),
+                        None => api.get::<Vec<Tarea>>(&format!(
+                            "/tareas/calendario?desde={desde}&hasta={hasta}"
+                        )),
+                    }
+                })
                 .await;
             this.update(cx, |this, cx| {
                 if this.revision != revision {
@@ -476,6 +507,7 @@ impl CalendarioView {
             this.update_in(cx, |this, window, cx| match r {
                 Ok(_) => {
                     window.push_notification(Notification::success("Tarea completada."), cx);
+                    cx.emit(TareasCambiadas);
                     this.cargar(window, cx);
                 }
                 Err(e) => {
