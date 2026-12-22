@@ -13061,7 +13061,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Búsqueda global en tareas, notas, proyectos y equipos visibles (#52) */
+        /** Búsqueda global en tareas, notas, proyectos, equipos y recordatorios visibles (#52) */
         get: {
             parameters: {
                 query: {
@@ -13100,7 +13100,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Permiso denegado (requiere tareas:leer, notas:leer y organizaciones:leer) */
+                /** @description Permiso denegado (requiere tareas:leer, notas:leer, organizaciones:leer y recordatorios:leer) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -14130,6 +14130,10 @@ export interface components {
                 id: number;
                 nombre: string;
                 organizacionId: number;
+            }[];
+            recordatorios: {
+                id: number;
+                titulo: string;
             }[];
         };
     };

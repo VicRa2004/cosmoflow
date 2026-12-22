@@ -11,7 +11,7 @@ import '../../../core/widgets/tarjeta_seccion.dart';
 import '../api/busqueda_api.dart';
 import '../models/busqueda_models.dart';
 
-/// `/buscar`: búsqueda global en tareas, notas, proyectos y equipos (`GET /api/busqueda`).
+/// `/buscar`: búsqueda global en tareas, notas, recordatorios, proyectos y equipos (`GET /api/busqueda`).
 class BusquedaPage extends StatefulWidget {
   const BusquedaPage({
     super.key,
@@ -102,7 +102,7 @@ class _BusquedaPageState extends State<BusquedaPage> {
           textInputAction: TextInputAction.search,
           style: Theme.of(context).textTheme.bodyLarge,
           decoration: const InputDecoration(
-            hintText: 'Buscar tareas, notas, proyectos, equipos…',
+            hintText: 'Buscar tareas, notas, recordatorios, proyectos…',
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
@@ -137,7 +137,8 @@ class _BusquedaPageState extends State<BusquedaPage> {
       return const EstadoVacio(
         icono: LucideIcons.search,
         titulo: 'Búsqueda global',
-        mensaje: 'Escribe al menos 2 caracteres para buscar en tareas, notas, proyectos y equipos.',
+        mensaje:
+            'Escribe al menos 2 caracteres para buscar en tareas, notas, recordatorios, proyectos y equipos.',
       );
     }
     if (_cargando && _resultados == null) {
@@ -195,6 +196,20 @@ class _BusquedaPageState extends State<BusquedaPage> {
                 icono: LucideIcons.fileText,
                 titulo: n.titulo,
                 onTap: () => context.push('/notas/${n.id}'),
+              ),
+          ],
+        ),
+      if (res.recordatorios.isNotEmpty)
+        TarjetaSeccion(
+          titulo: 'Recordatorios',
+          contador: res.recordatorios.length,
+          divisorIndent: 62,
+          children: <Widget>[
+            for (final r in res.recordatorios)
+              _FilaResultado(
+                icono: LucideIcons.alarmClock,
+                titulo: r.titulo,
+                onTap: () => context.push('/recordatorios/${r.id}/editar'),
               ),
           ],
         ),

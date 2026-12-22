@@ -1,8 +1,19 @@
-import { Bell, Plus } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+	AlarmClock,
+	Bell,
+	Building2,
+	Plus,
+	Repeat,
+	User,
+	Users,
+} from "lucide-react";
 import { useState } from "react";
 import { usePermisos } from "@/core/auth/usePermisos";
+import { Badge } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
+import { Dialog } from "@/core/components/ui/Dialog";
 import { EmptyState } from "@/core/components/ui/EmptyState";
 import { EncabezadoPagina } from "@/core/components/ui/EncabezadoPagina";
 import { Select } from "@/core/components/ui/Select";
@@ -15,11 +26,17 @@ import type {
 import { RecordatorioDialog } from "../components/RecordatorioDialog";
 import { TarjetaRecordatorio } from "../components/TarjetaRecordatorio";
 import {
+	useRecordatorioQuery,
 	useRecordatoriosMutations,
 	useRecordatoriosQuery,
 } from "../hooks/useRecordatorios";
+import {
+	formatearFechaHoraProxima,
+	formatearRepeticion,
+} from "../utils/formatearRepeticion";
 
-export function RecordatoriosPage() {
+export function RecordatoriosPage({ idAbrir }: { idAbrir?: number } = {}) {
+	const navigate = useNavigate();
 	const { puede } = usePermisos();
 	const [pagina, setPagina] = useState(1);
 	const [ambito, setAmbito] = useState<"" | "personal" | "organizacion">("");
@@ -35,6 +52,20 @@ export function RecordatoriosPage() {
 		ambito: ambito || undefined,
 		estado: estado || undefined,
 	});
+	const { data: recordatorioUrl } = useRecordatorioQuery(idAbrir);
+	const abiertoPorUrl =
+		idAbrir !== undefined && recordatorioUrl?.id === idAbrir
+			? recordatorioUrl
+			: undefined;
+	const editarPorUrl = abiertoPorUrl?.puedeEditar ? abiertoPorUrl : undefined;
+	const soloLectura =
+		abiertoPorUrl && !abiertoPorUrl.puedeEditar ? abiertoPorUrl : undefined;
+
+	const limpiarIdUrl = () => {
+		if (idAbrir !== undefined) {
+			navigate({ to: "/recordatorios", search: {}, replace: true });
+		}
+	};
 
 	const { pausar, activar, eliminar } = useRecordatoriosMutations();
 	const ocupado = pausar.isPending || activar.isPending || eliminar.isPending;
@@ -123,10 +154,66 @@ export function RecordatoriosPage() {
 			)}
 
 			<RecordatorioDialog
-				abierto={dialogo !== null}
-				inicial={dialogo && dialogo !== "nuevo" ? dialogo : undefined}
-				onCerrar={() => setDialogo(null)}
+				abierto={dialogo !== null || editarPorUrl !== undefined}
+				inicial={dialogo && dialogo !== "nuevo" ? dialogo : editarPorUrl}
+				onCerrar={() => {
+					setDialogo(null);
+					limpiarIdUrl();
+				}}
 			/>
+
+			<Dialog
+				abierto={soloLectura !== undefined}
+				onCerrar={limpiarIdUrl}
+				titulo={soloLectura?.titulo ?? "Recordatorio"}
+				className="max-w-lg"
+			>
+				{soloLectura && (
+					<div className="space-y-3 text-sm text-tinta-suave">
+						<div className="flex flex-wrap items-center gap-2">
+							{soloLectura.organizacionNombre ? (
+								<Badge variant="purple" className="gap-1">
+									<Building2 className="h-3 w-3" />
+									{soloLectura.organizacionNombre}
+								</Badge>
+							) : (
+								<Badge className="gap-1">
+									<User className="h-3 w-3" />
+									Personal
+								</Badge>
+							)}
+						</div>
+						{soloLectura.descripcion && (
+							<p className="whitespace-pre-wrap text-tinta">
+								{soloLectura.descripcion}
+							</p>
+						)}
+						<div className="space-y-1.5 text-xs text-tinta-tenue">
+							<p className="flex items-center gap-1.5">
+								<AlarmClock className="h-3.5 w-3.5" />
+								{formatearFechaHoraProxima(
+									soloLectura.proximaOcurrencia,
+									soloLectura.zonaHoraria,
+								)
+									? `Próximo: ${formatearFechaHoraProxima(soloLectura.proximaOcurrencia, soloLectura.zonaHoraria)} (${soloLectura.zonaHoraria})`
+									: `${soloLectura.fechaInicio} ${soloLectura.horaLocal} (${soloLectura.zonaHoraria})`}
+							</p>
+							<p className="flex items-center gap-1.5">
+								<Repeat className="h-3.5 w-3.5" />
+								{formatearRepeticion(soloLectura)}
+							</p>
+							{soloLectura.organizacionId !== null && (
+								<p className="flex items-center gap-1.5">
+									<Users className="h-3.5 w-3.5" />
+									{soloLectura.paraTodos
+										? "Toda la organización"
+										: soloLectura.destinatarios.map((d) => d.nombre).join(", ")}
+								</p>
+							)}
+						</div>
+					</div>
+				)}
+			</Dialog>
 
 			<ConfirmDialog
 				abierto={aBorrar !== null}

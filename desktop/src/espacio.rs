@@ -479,6 +479,12 @@ impl Espacio {
             .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
     }
 
+    pub fn abrir_recordatorio(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.ir(Seccion::Recordatorios, cx);
+        self.recordatorios(window, cx)
+            .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+    }
+
     pub fn abrir_en_organizacion(
         &mut self,
         org_id: i64,

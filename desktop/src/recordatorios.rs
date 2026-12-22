@@ -125,6 +125,34 @@ impl RecordatoriosView {
         .detach();
     }
 
+    pub fn abrir_por_id(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        let vista = cx.entity().downgrade();
+        cx.spawn_in(window, async move |_, cx| {
+            let r = cx
+                .background_spawn(async move {
+                    api.get::<Recordatorio>(&format!("/recordatorios/{id}"))
+                })
+                .await;
+            cx.update(|window, cx| match r {
+                Ok(rec) if rec.puede_editar => {
+                    vista
+                        .update(cx, |v, cx| v.abrir_formulario(Some(rec), window, cx))
+                        .ok();
+                }
+                Ok(rec) => {
+                    window.push_notification(
+                        Notification::info(format!("Recordatorio: {}", rec.titulo)),
+                        cx,
+                    );
+                }
+                Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     pub fn abrir_formulario(
         &mut self,
         inicial: Option<Recordatorio>,

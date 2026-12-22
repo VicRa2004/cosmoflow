@@ -31,6 +31,14 @@ export function useRecordatoriosQuery(params: ObtenerRecordatoriosParams = {}) {
 	});
 }
 
+export function useRecordatorioQuery(id?: number) {
+	return useQuery({
+		queryKey: recordatoriosKeys.detalle(id ?? 0),
+		queryFn: () => recordatoriosApi.obtenerUno(id as number),
+		enabled: id !== undefined,
+	});
+}
+
 export function useRecordatoriosMutations() {
 	const queryClient = useQueryClient();
 	const invalidar = () =>

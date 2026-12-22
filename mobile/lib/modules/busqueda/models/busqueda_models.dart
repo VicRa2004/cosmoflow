@@ -1,4 +1,4 @@
-/// Resultado con título (tareas y notas) de `GET /api/busqueda`.
+/// Resultado con título (tareas, notas y recordatorios) de `GET /api/busqueda`.
 class ResultadoTituloDto {
   const ResultadoTituloDto({required this.id, required this.titulo});
 
@@ -39,20 +39,30 @@ class ResultadosBusquedaDto {
   const ResultadosBusquedaDto({
     this.tareas = const <ResultadoTituloDto>[],
     this.notas = const <ResultadoTituloDto>[],
+    this.recordatorios = const <ResultadoTituloDto>[],
     this.proyectos = const <ResultadoOrganizacionDto>[],
     this.equipos = const <ResultadoOrganizacionDto>[],
   });
 
   final List<ResultadoTituloDto> tareas;
   final List<ResultadoTituloDto> notas;
+  final List<ResultadoTituloDto> recordatorios;
   final List<ResultadoOrganizacionDto> proyectos;
   final List<ResultadoOrganizacionDto> equipos;
 
   bool get isEmpty =>
-      tareas.isEmpty && notas.isEmpty && proyectos.isEmpty && equipos.isEmpty;
+      tareas.isEmpty &&
+      notas.isEmpty &&
+      recordatorios.isEmpty &&
+      proyectos.isEmpty &&
+      equipos.isEmpty;
 
   int get total =>
-      tareas.length + notas.length + proyectos.length + equipos.length;
+      tareas.length +
+      notas.length +
+      recordatorios.length +
+      proyectos.length +
+      equipos.length;
 
   factory ResultadosBusquedaDto.fromJson(Map<String, dynamic> json) {
     List<T> parsear<T>(
@@ -69,6 +79,7 @@ class ResultadosBusquedaDto {
     return ResultadosBusquedaDto(
       tareas: parsear(json['tareas'], ResultadoTituloDto.fromJson),
       notas: parsear(json['notas'], ResultadoTituloDto.fromJson),
+      recordatorios: parsear(json['recordatorios'], ResultadoTituloDto.fromJson),
       proyectos: parsear(json['proyectos'], ResultadoOrganizacionDto.fromJson),
       equipos: parsear(json['equipos'], ResultadoOrganizacionDto.fromJson),
     );

@@ -16,6 +16,7 @@ interface Resultados {
 	notas: { titulo: string }[];
 	proyectos: { nombre: string }[];
 	equipos: { nombre: string }[];
+	recordatorios: { titulo: string }[];
 }
 
 describe("Búsqueda global (e2e)", () => {
@@ -40,6 +41,7 @@ describe("Búsqueda global (e2e)", () => {
 			notas: r.notas.map((x) => x.titulo).sort(),
 			proyectos: r.proyectos.map((x) => x.nombre).sort(),
 			equipos: r.equipos.map((x) => x.nombre).sort(),
+			recordatorios: r.recordatorios.map((x) => x.titulo).sort(),
 		};
 	};
 
@@ -126,6 +128,39 @@ describe("Búsqueda global (e2e)", () => {
 			method: "DELETE",
 			token: t.caro,
 		});
+
+		const baseRecordatorio = {
+			fechaInicio: "2030-01-15",
+			horaLocal: "09:00",
+			zonaHoraria: "UTC",
+			tipoRepeticion: "una_vez",
+		};
+		await post("/api/recordatorios", t.zoe, {
+			...baseRecordatorio,
+			titulo: "Recordatorio alfa de zoe",
+		});
+		await post("/api/recordatorios", t.ana, {
+			...baseRecordatorio,
+			titulo: "Recordatorio alfa global",
+			organizacionId: acme,
+			paraTodos: true,
+		});
+		await post("/api/recordatorios", t.beto, {
+			...baseRecordatorio,
+			titulo: "Recordatorio de pago",
+			descripcion: "Revisar factura ALFA",
+			organizacionId: acme,
+			paraTodos: false,
+			destinatarioIds: [id.beto],
+		});
+		const recordatorioBorrado = await post("/api/recordatorios", t.caro, {
+			...baseRecordatorio,
+			titulo: "Recordatorio alfa borrado",
+		});
+		await api(`/api/recordatorios/${recordatorioBorrado}`, {
+			method: "DELETE",
+			token: t.caro,
+		});
 	});
 
 	it("miembro de equipo y proyecto: lo suyo, sin distinguir mayúsculas y por contenido", async () => {
@@ -134,6 +169,7 @@ describe("Búsqueda global (e2e)", () => {
 			notas: ["Acta"],
 			proyectos: ["Lanzamiento Alfa"],
 			equipos: ["Plataforma Alfa", "Ventas Alfa"],
+			recordatorios: ["Recordatorio alfa global", "Recordatorio de pago"],
 		});
 	});
 
@@ -147,6 +183,7 @@ describe("Búsqueda global (e2e)", () => {
 			notas: [],
 			proyectos: [],
 			equipos: ["Ventas Alfa"],
+			recordatorios: ["Recordatorio alfa global"],
 		});
 	});
 
@@ -156,6 +193,7 @@ describe("Búsqueda global (e2e)", () => {
 			notas: ["Acta"],
 			proyectos: ["Lanzamiento Alfa"],
 			equipos: ["Plataforma Alfa", "Ventas Alfa"],
+			recordatorios: ["Recordatorio alfa global", "Recordatorio de pago"],
 		});
 	});
 
@@ -165,6 +203,7 @@ describe("Búsqueda global (e2e)", () => {
 			notas: ["Nota alfa de zoe"],
 			proyectos: [],
 			equipos: [],
+			recordatorios: ["Recordatorio alfa de zoe"],
 		});
 	});
 

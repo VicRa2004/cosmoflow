@@ -261,6 +261,9 @@ pub struct ReferenciaOrganizacion {
 pub struct ResultadosBusqueda {
     pub tareas: Vec<Referencia>,
     pub notas: Vec<Referencia>,
+    /// Un servidor anterior no lo envía.
+    #[serde(default)]
+    pub recordatorios: Vec<Referencia>,
     pub proyectos: Vec<ReferenciaOrganizacion>,
     pub equipos: Vec<ReferenciaOrganizacion>,
 }

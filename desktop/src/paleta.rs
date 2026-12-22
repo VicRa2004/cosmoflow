@@ -1,5 +1,5 @@
 //! Paleta (Ctrl/Cmd+K): comandos y, desde 2 caracteres, búsqueda global (`GET /api/busqueda`)
-//! en tareas, notas, proyectos y equipos, como `PaletaComandos` de la web.
+//! en tareas, notas, recordatorios, proyectos y equipos, como `PaletaComandos` de la web.
 
 use std::time::Duration;
 
@@ -29,6 +29,7 @@ enum Destino {
     Comando(usize),
     Tarea(i64),
     Nota(i64),
+    Recordatorio(i64),
     Organizacion(i64, DetalleOrg),
 }
 
@@ -138,6 +139,7 @@ impl Paleta {
                 }
                 Destino::Tarea(id) => e.abrir_tarea(id, window, cx),
                 Destino::Nota(id) => e.abrir_nota(id, window, cx),
+                Destino::Recordatorio(id) => e.abrir_recordatorio(id, window, cx),
                 Destino::Organizacion(org, detalle) => {
                     e.abrir_en_organizacion(org, detalle, window, cx)
                 }
@@ -160,7 +162,7 @@ impl Render for Paleta {
             // Filtra `grupos`: el servidor también busca en el contenido, que aquí no se ve.
             .filterable(false)
             .bordered(false)
-            .placeholder("Buscar tareas, notas, proyectos, equipos o comandos…")
+            .placeholder("Buscar tareas, notas, recordatorios, proyectos, equipos o comandos…")
             .max_h(px(400.))
             .empty(|_, _, cx| {
                 div()
@@ -247,6 +249,10 @@ fn grupos(
         let titulo = n.titulo.clone().into();
         (titulo, IconName::StickyNote, Destino::Nota(n.id))
     });
+    let recordatorios = r.recordatorios.iter().map(|r| {
+        let titulo = r.titulo.clone().into();
+        (titulo, IconName::AlarmClock, Destino::Recordatorio(r.id))
+    });
     let proyectos = r.proyectos.iter().map(|p| {
         let destino = Destino::Organizacion(p.organizacion_id, DetalleOrg::Proyecto(p.id));
         (p.nombre.clone().into(), IconName::Folder, destino)
@@ -259,6 +265,7 @@ fn grupos(
         ("Comandos", comandos),
         ("Tareas", tareas.collect()),
         ("Notas", notas.collect()),
+        ("Recordatorios", recordatorios.collect()),
         ("Proyectos", proyectos.collect()),
         ("Equipos", equipos.collect()),
     ];
@@ -292,6 +299,7 @@ mod tests {
         let r: ResultadosBusqueda = serde_json::from_value(serde_json::json!({
             "tareas": [{ "id": 4, "titulo": "Compra" }],
             "notas": [],
+            "recordatorios": [{ "id": 7, "titulo": "Pagar dominio" }],
             "proyectos": [{ "id": 2, "nombre": "Web", "organizacionId": 9 }],
             "equipos": [{ "id": 3, "nombre": "Diseño", "organizacionId": 9 }],
         }))
@@ -302,6 +310,7 @@ mod tests {
             destinos,
             [
                 ("Tareas", Destino::Tarea(4)),
+                ("Recordatorios", Destino::Recordatorio(7)),
                 (
                     "Proyectos",
                     Destino::Organizacion(9, DetalleOrg::Proyecto(2))

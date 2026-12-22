@@ -1113,6 +1113,9 @@ model Recordatorio {
   @@index([usuarioId])
   @@index([organizacionId])
   @@index([estado, deletedAt, proximaOcurrencia])
+  /// Búsqueda global: `contains` sin distinguir mayúsculas = ILIKE, que usa estos índices de pg_trgm
+  @@index([titulo(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([descripcion(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("recordatorio")
 }
 
