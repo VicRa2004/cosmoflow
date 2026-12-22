@@ -95,10 +95,10 @@ Un login correcto o restablecer la contraseña reinician el contador.
 
 ## Tokens
 
-| Token | Duración | Dónde vive | Configurable en |
-|-------|----------|------------|-----------------|
-| Access (JWT) | 15 min | No se guarda en BD; la web lo persiste en `localStorage` para sobrevivir a recargas | `JwtService.ts` → `expiresIn` |
-| Refresh (opaco) | 30 días | Hash en la tabla `refresh_token`; en el navegador, solo en la cookie httpOnly | `DIAS_EXPIRACION_REFRESH_TOKEN` en `EmisorSesion.ts` y `maxAge` en `refreshTokenCookie.ts` |
+| Token           | Duración | Dónde vive                                                                          | Configurable en                                                                            |
+| --------------- | -------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Access (JWT)    | 15 min   | No se guarda en BD; la web lo persiste en `localStorage` para sobrevivir a recargas | `JwtService.ts` → `expiresIn`                                                              |
+| Refresh (opaco) | 30 días  | Hash en la tabla `refresh_token`; en el navegador, solo en la cookie httpOnly       | `DIAS_EXPIRACION_REFRESH_TOKEN` en `EmisorSesion.ts` y `maxAge` en `refreshTokenCookie.ts` |
 
 - El access token no se puede cancelar antes de que expire; el refresh se revoca con
   `revocado = true`.
