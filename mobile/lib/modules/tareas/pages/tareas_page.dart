@@ -74,6 +74,7 @@ class _TareasPageState extends State<TareasPage> {
   int _totalElementos = 0;
   // Como en la web: por defecto, solo las pendientes.
   EstadoTarea? _filtroEstado = EstadoTarea.pendiente;
+  OrdenTareas? _orden;
   bool _soloAsignadas = false;
   bool _soloFijadas = false;
   bool _enTablero = false;
@@ -134,6 +135,7 @@ class _TareasPageState extends State<TareasPage> {
         limite: _enTablero ? _limiteTablero : 25,
         busqueda: _busqueda.text,
         estado: _enTablero ? null : _filtroEstado,
+        orden: _enTablero ? null : _orden,
         asignadas: _soloAsignadas,
         fijada: _soloFijadas ? true : null,
         organizacionId: widget.organizacionId,
@@ -255,7 +257,7 @@ class _TareasPageState extends State<TareasPage> {
     return BarraFiltros(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       children: <Widget>[
-        if (!_enTablero)
+        if (!_enTablero) ...<Widget>[
           FiltroDesplegable<EstadoTarea>(
             titulo: 'Estado',
             textoTodos: 'Todos los estados',
@@ -266,6 +268,22 @@ class _TareasPageState extends State<TareasPage> {
               _cargar();
             },
           ),
+          FiltroDesplegable<OrdenTareas>(
+            titulo: 'Ordenar',
+            textoTodos: OrdenTareas.vencimiento.etiqueta,
+            icono: LucideIcons.arrowUpDown,
+            opciones: const <OrdenTareas, String>{
+              OrdenTareas.vencimientoDesc: 'Vencimiento más lejano',
+              OrdenTareas.recientes: 'Más recientes',
+              OrdenTareas.antiguas: 'Más antiguas',
+            },
+            valor: _orden,
+            onChanged: (orden) {
+              setState(() => _orden = orden);
+              _cargar();
+            },
+          ),
+        ],
         if (!widget.mostrarAppBar)
           FilterChip(
             avatar: Icon(

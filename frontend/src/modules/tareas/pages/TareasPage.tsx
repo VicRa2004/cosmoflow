@@ -83,6 +83,7 @@ export function TareasPage({
 		soloFijadas,
 		tagId,
 		responsableId,
+		orden,
 		seleccionadas,
 		filtros,
 		limpiarSeleccion,
@@ -93,6 +94,7 @@ export function TareasPage({
 		cambiarTag,
 		cambiarResponsable,
 		cambiarBusqueda,
+		cambiarOrden,
 		toggleSoloFijadas,
 		resetearPorContexto,
 	} = useFiltrosTareas(contexto);
@@ -190,6 +192,7 @@ export function TareasPage({
 				tagId={tagId}
 				responsableId={responsableId}
 				busqueda={busqueda}
+				orden={orden}
 				soloFijadas={soloFijadas}
 				onCambioContexto={(search) => {
 					resetearPorContexto();
@@ -199,6 +202,7 @@ export function TareasPage({
 				onCambioTag={cambiarTag}
 				onCambioResponsable={cambiarResponsable}
 				onCambioBusqueda={cambiarBusqueda}
+				onCambioOrden={cambiarOrden}
 				onToggleFijadas={toggleSoloFijadas}
 			/>
 

@@ -20,6 +20,29 @@ export type PrioridadTarea = TareaDto["prioridad"];
 export type RecurrenciaTarea = NonNullable<TareaDto["recurrencia"]>;
 export type SubtareaDto = TareaDto["subtareas"][number];
 
+export type TipoDestinoPendiente =
+	"personal" | "organizacion" | "equipo" | "proyecto";
+
+export interface ObtenerPendientesParams {
+	pagina?: number;
+	limite?: number;
+	sinRevision?: boolean;
+	todas?: boolean;
+	venceDesde?: string;
+	venceHasta?: string;
+	sinFecha?: boolean;
+	tipo?: TipoDestinoPendiente;
+	organizacionId?: number;
+	equipoId?: number;
+	proyectoId?: number;
+	prioridad?: PrioridadTarea;
+	estado?: "pendiente" | "en_progreso";
+	tagId?: number;
+}
+
+export type OrdenTareas =
+	"vencimiento" | "vencimiento_desc" | "recientes" | "antiguas";
+
 export interface ObtenerTareasParams {
 	pagina?: number;
 	limite?: number;
@@ -39,6 +62,7 @@ export interface ObtenerTareasParams {
 	porRevisar?: boolean;
 	equipoId?: number;
 	proyectoId?: number;
+	orden?: OrdenTareas;
 }
 
 /** RN-45: de personal a la organización, a un equipo o a un proyecto. */
@@ -70,12 +94,7 @@ export const tareasApi = {
 	},
 
 	async obtenerPendientes(
-		params: {
-			pagina?: number;
-			limite?: number;
-			sinRevision?: boolean;
-			todas?: boolean;
-		} = {},
+		params: ObtenerPendientesParams = {},
 	): Promise<TareasPagina> {
 		const response = await apiClient.get<TareasPagina>("/tareas/pendientes", {
 			params,

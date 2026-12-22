@@ -7,11 +7,16 @@ import '../../../core/offline/sincronizador_offline.dart';
 import '../../notificaciones/api/notificaciones_api.dart';
 import '../../notificaciones/widgets/boton_notificaciones.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
+import '../../organizaciones/models/organizacion_models.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
+import '../../tags/api/tags_api.dart';
+import '../../tags/models/tag_model.dart';
 import '../../tareas/acciones_tarea.dart';
 import '../../tareas/api/tareas_api.dart';
 import '../../tareas/models/tarea_model.dart';
 import '../../tareas/widgets/selector_destino_tarea_sheet.dart';
+import '../models/filtros_pendientes.dart';
+import '../widgets/barra_filtros_pendientes.dart';
 import '../widgets/pendientes_lista.dart';
 
 /// Portada `/dashboard` («Pendientes»): separada en Por hacer, Por revisar,
@@ -47,6 +52,12 @@ class _DashboardPageState extends State<DashboardPage> {
       widget.organizacionesApi == null
       ? null
       : ContextoOrganizacionCache(organizacionesApi: widget.organizacionesApi!);
+  late final TagsApi _tagsApi = TagsApi(apiClient: widget.tareasApi.apiClient);
+  FiltrosPendientes _filtros = const FiltrosPendientes();
+  Map<String, String> _opcionesDestino = const <String, String>{};
+  List<TagDto> _tagsPersonales = const <TagDto>[];
+  Map<int, List<TagDto>> _tagsPorOrg = const <int, List<TagDto>>{};
+  Map<int, String> _nombresOrg = const <int, String>{};
   List<TareaDto> _porHacer = const <TareaDto>[];
   List<TareaDto> _porRevisar = const <TareaDto>[];
   List<TareaDto> _esperando = const <TareaDto>[];
@@ -66,7 +77,10 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
     _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
     widget.sincronizador?.addListener(_alCambiarSincronizador);
-    if (widget.cargarAlIniciar) _cargar();
+    if (widget.cargarAlIniciar) {
+      _cargar();
+      _cargarOpcionesFiltros();
+    }
   }
 
   void _alCambiarSincronizador() {
@@ -83,22 +97,139 @@ class _DashboardPageState extends State<DashboardPage> {
     super.dispose();
   }
 
+  Map<int, String> get _opcionesTags {
+    final orgSeleccionada = _filtros.organizacionSeleccionadaId;
+    if (orgSeleccionada != null) {
+      final deOrg = _tagsPorOrg[orgSeleccionada] ?? const <TagDto>[];
+      return <int, String>{for (final t in deOrg) t.id: t.nombre};
+    }
+    final mapa = <int, String>{
+      for (final t in _tagsPersonales) t.id: t.nombre,
+    };
+    if (_filtros.tipo == TipoDestinoPendientes.personal) return mapa;
+    for (final entry in _tagsPorOrg.entries) {
+      final prefijo = _nombresOrg[entry.key];
+      for (final t in entry.value) {
+        mapa[t.id] = prefijo == null ? t.nombre : '$prefijo · ${t.nombre}';
+      }
+    }
+    return mapa;
+  }
+
+  Future<void> _cargarOpcionesFiltros() async {
+    try {
+      final personales = await _tagsApi
+          .obtenerTodos(limite: 100)
+          .then((p) => p.datos)
+          .catchError((_) => const <TagDto>[]);
+      if (mounted) {
+        setState(() => _tagsPersonales = personales);
+      }
+
+      final orgApi = widget.organizacionesApi;
+      if (orgApi == null) return;
+
+      final orgs = await orgApi
+          .obtenerTodas(pagina: 1, limite: 10, orden: 'recientes')
+          .then((p) => p.datos)
+          .catchError((_) => const <OrganizacionDto>[]);
+      final yo = widget.sesionStore.usuario?.id;
+      final destinos = <String, String>{};
+      final tagsOrg = <int, List<TagDto>>{};
+      final nombresOrg = <int, String>{};
+
+      await Future.wait(
+        orgs.map((org) async {
+          nombresOrg[org.id] = org.nombre;
+          final res = await Future.wait<dynamic>(<Future<dynamic>>[
+            orgApi
+                .obtenerEquipos(org.id)
+                .catchError((_) => const <EquipoDto>[]),
+            orgApi
+                .obtenerProyectos(org.id)
+                .catchError((_) => const <ProyectoDto>[]),
+            _tagsApi
+                .obtenerTodos(limite: 100, organizacionId: org.id)
+                .then((p) => p.datos)
+                .catchError((_) => const <TagDto>[]),
+          ]);
+          final equipos = (res[0] as List<EquipoDto>)
+              .where((e) => yo == null || e.miembros.any((m) => m.usuarioId == yo))
+              .toList(growable: false);
+          final equipoIds = equipos.map((e) => e.id).toSet();
+          final proyectos = (res[1] as List<ProyectoDto>)
+              .where(
+                (p) =>
+                    (yo != null && p.integranteIds.contains(yo)) ||
+                    p.equipoIds.any(equipoIds.contains),
+              )
+              .toList(growable: false);
+          tagsOrg[org.id] = res[2] as List<TagDto>;
+
+          destinos['o:${org.id}'] = '${org.nombre} · organización';
+          for (final eq in equipos) {
+            destinos['e:${org.id}:${eq.id}'] = '${org.nombre} · Equipo: ${eq.nombre}';
+          }
+          for (final pr in proyectos) {
+            destinos['p:${org.id}:${pr.id}'] = '${org.nombre} · Proyecto: ${pr.nombre}';
+          }
+        }),
+      );
+
+      if (mounted) {
+        setState(() {
+          _opcionesDestino = destinos;
+          _tagsPorOrg = tagsOrg;
+          _nombresOrg = nombresOrg;
+        });
+      }
+    } catch (_) {
+      // Opciones auxiliares opcionales: si fallan en caché/tests, no bloquean Pendientes.
+    }
+  }
+
+  Future<void> _aplicarFiltros(FiltrosPendientes nuevos) async {
+    setState(() => _filtros = nuevos);
+    await _cargar();
+  }
+
   Future<void> _cargar() async {
     final primeraCarga =
         _porHacer.isEmpty &&
         _porRevisar.isEmpty &&
         _esperando.isEmpty &&
-        _todas.isEmpty;
+        _todas.isEmpty &&
+        !_filtros.hayFiltrosActivos;
     setState(() {
       _isCargando = primeraCarga;
       _mensajeError = null;
     });
+    final venceDesde = _filtros.venceDesdeApi();
+    final venceHasta = _filtros.venceHastaApi();
+    final sinFecha = _filtros.sinFechaApi;
+    final tipo = _filtros.tipo?.valorApi;
+    final organizacionId = _filtros.organizacionIdApi;
+    final equipoId = _filtros.equipoIdApi;
+    final proyectoId = _filtros.proyectoIdApi;
+    final prioridad = _filtros.prioridad;
+    final estado = _filtros.estado;
+    final tagId = _filtros.tagId;
     try {
       final resultados = await Future.wait<PaginaTareas>(<Future<PaginaTareas>>[
         widget.tareasApi.obtenerPendientes(
           pagina: 1,
           limite: 20,
           sinRevision: true,
+          venceDesde: venceDesde,
+          venceHasta: venceHasta,
+          sinFecha: sinFecha,
+          tipo: tipo,
+          organizacionId: organizacionId,
+          equipoId: equipoId,
+          proyectoId: proyectoId,
+          prioridad: prioridad,
+          estado: estado,
+          tagId: tagId,
         ),
         widget.tareasApi.obtenerPorRevisar(pagina: 1, limite: 20),
         widget.tareasApi.obtenerEsperandoRevision(pagina: 1, limite: 20),
@@ -107,6 +238,16 @@ class _DashboardPageState extends State<DashboardPage> {
           limite: 20,
           sinRevision: true,
           todas: true,
+          venceDesde: venceDesde,
+          venceHasta: venceHasta,
+          sinFecha: sinFecha,
+          tipo: tipo,
+          organizacionId: organizacionId,
+          equipoId: equipoId,
+          proyectoId: proyectoId,
+          prioridad: prioridad,
+          estado: estado,
+          tagId: tagId,
         ),
       ]);
       if (mounted) {
@@ -352,6 +493,15 @@ class _DashboardPageState extends State<DashboardPage> {
               cola: widget.tareasApi.cola,
               conectividad: widget.tareasApi.conectividad,
               sincronizador: widget.sincronizador,
+              barraFiltros: BarraFiltrosPendientes(
+                filtros: _filtros,
+                opcionesDestino: _opcionesDestino,
+                opcionesTags: _opcionesTags,
+                onCambio: _aplicarFiltros,
+                onLimpiar: () => _aplicarFiltros(_filtros.limpiar()),
+              ),
+              hayFiltrosActivos: _filtros.hayFiltrosActivos,
+              onLimpiarFiltros: () => _aplicarFiltros(_filtros.limpiar()),
               onRecargar: _cargar,
               onAbrir: abrirTarea,
               onAlternarCompletada: _completarConDeshacer,
@@ -401,6 +551,15 @@ class _DashboardPageState extends State<DashboardPage> {
               cola: widget.tareasApi.cola,
               conectividad: widget.tareasApi.conectividad,
               sincronizador: widget.sincronizador,
+              barraFiltros: BarraFiltrosPendientes(
+                filtros: _filtros,
+                opcionesDestino: _opcionesDestino,
+                opcionesTags: _opcionesTags,
+                onCambio: _aplicarFiltros,
+                onLimpiar: () => _aplicarFiltros(_filtros.limpiar()),
+              ),
+              hayFiltrosActivos: _filtros.hayFiltrosActivos,
+              onLimpiarFiltros: () => _aplicarFiltros(_filtros.limpiar()),
               onRecargar: _cargar,
               onAbrir: abrirTarea,
               onAlternarCompletada: _completarDesdeTodas,

@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { destinoDe, type EstadoTarea } from "../api/tareasApi";
+import {
+	destinoDe,
+	type EstadoTarea,
+	type OrdenTareas,
+} from "../api/tareasApi";
 import type { ListaTareasSearch } from "../schemas/tareaSchemas";
 
 /**
@@ -22,6 +26,7 @@ export function useFiltrosTareas(contexto: ListaTareasSearch) {
 	const [soloFijadas, setSoloFijadas] = useState(false);
 	const [tagId, setTagId] = useState("");
 	const [responsableId, setResponsableId] = useState("");
+	const [orden, setOrden] = useState<OrdenTareas>("vencimiento");
 	const [seleccionadas, setSeleccionadas] = useState<Set<number>>(
 		() => new Set(),
 	);
@@ -75,6 +80,12 @@ export function useFiltrosTareas(contexto: ListaTareasSearch) {
 		limpiarSeleccion();
 	};
 
+	const cambiarOrden = (nuevo: OrdenTareas) => {
+		setOrden(nuevo);
+		setPagina(1);
+		limpiarSeleccion();
+	};
+
 	const toggleSoloFijadas = () => {
 		setSoloFijadas((v) => !v);
 		setPagina(1);
@@ -93,6 +104,7 @@ export function useFiltrosTareas(contexto: ListaTareasSearch) {
 		fijada: soloFijadas || undefined,
 		tagId: tagId ? Number(tagId) : undefined,
 		responsableId: responsableId ? Number(responsableId) : undefined,
+		orden: orden === "vencimiento" ? undefined : orden,
 		...(asignadas
 			? { asignadas }
 			: asignadasPorMi
@@ -109,6 +121,7 @@ export function useFiltrosTareas(contexto: ListaTareasSearch) {
 		soloFijadas,
 		tagId,
 		responsableId,
+		orden,
 		seleccionadas,
 		filtros,
 		limpiarSeleccion,
@@ -119,6 +132,7 @@ export function useFiltrosTareas(contexto: ListaTareasSearch) {
 		cambiarTag,
 		cambiarResponsable,
 		cambiarBusqueda,
+		cambiarOrden,
 		toggleSoloFijadas,
 		resetearPorContexto,
 	};

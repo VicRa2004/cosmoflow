@@ -1,5 +1,5 @@
 import type { Paginacion } from "@/core/shared/domain/Paginacion";
-import type { EstadoTarea, PrioridadTarea, Tarea } from "../Tarea";
+import type { EstadoTarea, OrdenTareas, PrioridadTarea, Tarea } from "../Tarea";
 
 export interface TareaFiltros {
 	pagina: number;
@@ -11,6 +11,7 @@ export interface TareaFiltros {
 	fijada?: boolean;
 	/** Las que tienen a este usuario entre sus responsables. */
 	responsableId?: number;
+	orden?: OrdenTareas;
 }
 
 /**
@@ -45,6 +46,27 @@ export interface EstadisticasTareas {
 /** Un equipo o un proyecto concreto. */
 export type GrupoTareas = { equipoId: number } | { proyectoId: number };
 
+/** Dónde vive una tarea para filtrar la vista de pendientes. */
+export type TipoDestinoPendiente =
+	"personal" | "organizacion" | "equipo" | "proyecto";
+
+export interface PendientesFiltros {
+	pagina: number;
+	limite: number;
+	sinRevision?: boolean;
+	todas?: boolean;
+	venceDesde?: string;
+	venceHasta?: string;
+	sinFecha?: boolean;
+	tipo?: TipoDestinoPendiente;
+	organizacionId?: number;
+	equipoId?: number;
+	proyectoId?: number;
+	prioridad?: PrioridadTarea;
+	estado?: "pendiente" | "en_progreso";
+	tagId?: number;
+}
+
 /**
  * Las lecturas ignoran las borradas. Quién puede ver cada tarea lo decide la
  * aplicación (`buscarTareaVisible`): aquí no hay filtro por usuario en `buscarPorId`.
@@ -62,12 +84,7 @@ export interface TareaRepository {
 	 */
 	buscarPendientes: (
 		usuarioId: number,
-		filtros: {
-			pagina: number;
-			limite: number;
-			sinRevision?: boolean;
-			todas?: boolean;
-		},
+		filtros: PendientesFiltros,
 	) => Promise<Paginacion<Tarea>>;
 	/**
 	 * Todo lo que el usuario ve (personales, de sus organizaciones, equipos y

@@ -41,6 +41,18 @@ enum PrioridadTarea {
   }
 }
 
+/// Ordenamiento soportado en `GET /api/tareas`.
+enum OrdenTareas {
+  vencimiento('vencimiento', 'Vencimiento más próximo'),
+  vencimientoDesc('vencimiento_desc', 'Vencimiento más lejano'),
+  recientes('recientes', 'Más recientes'),
+  antiguas('antiguas', 'Más antiguas');
+
+  const OrdenTareas(this.valorApi, this.etiqueta);
+  final String valorApi;
+  final String etiqueta;
+}
+
 /// Subtarea dentro del checklist de una tarea.
 class SubtareaDto {
   const SubtareaDto({this.id, required this.titulo, this.completada = false});

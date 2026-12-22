@@ -28,6 +28,14 @@ export type PrioridadTarea = (typeof PRIORIDADES_TAREA)[number];
 export const RECURRENCIAS_TAREA = ["diaria", "semanal", "mensual"] as const;
 export type RecurrenciaTarea = (typeof RECURRENCIAS_TAREA)[number];
 
+export const ORDENES_TAREA = [
+	"vencimiento",
+	"vencimiento_desc",
+	"recientes",
+	"antiguas",
+] as const;
+export type OrdenTareas = (typeof ORDENES_TAREA)[number];
+
 /** Tarea de la que depende otra (dato de lectura): lo justo para mostrarla. */
 export interface DependenciaTarea {
 	id: number;

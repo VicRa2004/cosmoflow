@@ -2,11 +2,12 @@ import { Pin, Search } from "lucide-react";
 import { Button } from "@/core/components/ui/Button";
 import { Input } from "@/core/components/ui/Input";
 import { Select } from "@/core/components/ui/Select";
-import type { EstadoTarea } from "../api/tareasApi";
+import type { EstadoTarea, OrdenTareas } from "../api/tareasApi";
 import { useMiembrosDestino } from "../hooks/useMiembrosDestino";
 import {
 	type ContextoTareaSearch,
 	ETIQUETAS_ESTADO,
+	ETIQUETAS_ORDEN_TAREA,
 	type ListaTareasSearch,
 } from "../schemas/tareaSchemas";
 import { SelectorContextoTareas } from "./SelectorContextoTareas";
@@ -57,12 +58,14 @@ interface BarraFiltrosTareasProps {
 	tagId: string;
 	responsableId: string;
 	busqueda: string;
+	orden: OrdenTareas;
 	soloFijadas: boolean;
 	onCambioContexto: (search: ContextoTareaSearch) => void;
 	onCambioEstado: (valor: EstadoTarea | "") => void;
 	onCambioTag: (valor: string) => void;
 	onCambioResponsable: (valor: string) => void;
 	onCambioBusqueda: (valor: string) => void;
+	onCambioOrden: (valor: OrdenTareas) => void;
 	onToggleFijadas: () => void;
 }
 
@@ -79,12 +82,14 @@ export function BarraFiltrosTareas({
 	tagId,
 	responsableId,
 	busqueda,
+	orden,
 	soloFijadas,
 	onCambioContexto,
 	onCambioEstado,
 	onCambioTag,
 	onCambioResponsable,
 	onCambioBusqueda,
+	onCambioOrden,
 	onToggleFijadas,
 }: BarraFiltrosTareasProps) {
 	const { organizacionId, equipoId, proyectoId } = contexto;
@@ -144,6 +149,22 @@ export function BarraFiltrosTareas({
 				/>
 				<Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-tinta-tenue" />
 			</div>
+			{enLista && (
+				<div className="w-full sm:w-52">
+					<Select
+						aria-label="Ordenar tareas"
+						className="truncate"
+						value={orden}
+						onChange={(e) => onCambioOrden(e.target.value as OrdenTareas)}
+					>
+						{Object.entries(ETIQUETAS_ORDEN_TAREA).map(([valor, texto]) => (
+							<option key={valor} value={valor}>
+								{texto}
+							</option>
+						))}
+					</Select>
+				</div>
+			)}
 			<Button
 				variant={soloFijadas ? "secondary" : "outline"}
 				aria-pressed={soloFijadas}

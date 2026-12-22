@@ -1,5 +1,8 @@
 import type { Paginacion } from "@/core/shared/domain/Paginacion";
-import type { TareaRepository } from "../../domain/repository/TareaRepository";
+import type {
+	PendientesFiltros,
+	TareaRepository,
+} from "../../domain/repository/TareaRepository";
 import type { TareaDto } from "../dtos/TareaDto";
 import { TareaMapper } from "../mappers/TareaMapper";
 
@@ -9,12 +12,7 @@ export class ObtenerPendientesUseCase {
 
 	async ejecutar(
 		usuarioId: number,
-		filtros: {
-			pagina: number;
-			limite: number;
-			sinRevision?: boolean;
-			todas?: boolean;
-		},
+		filtros: PendientesFiltros,
 	): Promise<Paginacion<TareaDto>> {
 		const resultado = await this.tareaRepository.buscarPendientes(
 			usuarioId,

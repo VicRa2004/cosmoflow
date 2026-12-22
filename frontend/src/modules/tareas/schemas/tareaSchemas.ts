@@ -2,10 +2,18 @@ import { z } from "zod";
 import type { PlantillaTareaDto } from "@/modules/plantillas/api/plantillasApi";
 import type {
 	EstadoTarea,
+	OrdenTareas,
 	PrioridadTarea,
 	RecurrenciaTarea,
 	TareaDto,
 } from "../api/tareasApi";
+
+export const ETIQUETAS_ORDEN_TAREA: Record<OrdenTareas, string> = {
+	vencimiento: "Vencimiento más próximo",
+	vencimiento_desc: "Vencimiento más lejano",
+	recientes: "Más recientes",
+	antiguas: "Más antiguas",
+};
 
 export const ETIQUETAS_ESTADO: Record<EstadoTarea, string> = {
 	pendiente: "Pendiente",
