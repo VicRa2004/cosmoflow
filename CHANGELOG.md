@@ -27,6 +27,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 
 ### Corregido
 - Tiempo real: al recargar la página, la conexión nueva podía dejar de recibir avisos a los pocos segundos.
+- Web: al eliminar una tarea desde su página, a veces salía «Algo salió mal» en vez de volver a la lista.
 
 ## [0.18.0] - 2026-12-07
 

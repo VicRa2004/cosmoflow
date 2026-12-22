@@ -237,15 +237,18 @@ async function main() {
 			esperarHttp(`${urlFrontend}/login`, "frontend"),
 		]);
 
-		const playwright = Bun.spawn(["pnpm", "exec", "playwright", "test"], {
-			cwd: FRONTEND_DIR,
-			env: {
-				...process.env,
-				PLAYWRIGHT_BASE_URL: urlFrontend,
-				PLAYWRIGHT_CORREOS_LOG: archivoCorreosLog,
+		const playwright = Bun.spawn(
+			["pnpm", "exec", "playwright", "test", ...process.argv.slice(2)],
+			{
+				cwd: FRONTEND_DIR,
+				env: {
+					...process.env,
+					PLAYWRIGHT_BASE_URL: urlFrontend,
+					PLAYWRIGHT_CORREOS_LOG: archivoCorreosLog,
+				},
+				stdio: ["inherit", "inherit", "inherit"],
 			},
-			stdio: ["inherit", "inherit", "inherit"],
-		});
+		);
 
 		const codigo = await playwright.exited;
 		process.exitCode = codigo;
