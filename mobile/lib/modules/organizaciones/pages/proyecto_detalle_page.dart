@@ -13,7 +13,10 @@ import '../../tags/models/tag_model.dart';
 import '../../tareas/api/tareas_api.dart';
 import '../../tareas/pages/tareas_page.dart';
 import '../api/organizaciones_api.dart';
+import '../../metricas/widgets/graficos.dart';
 import '../models/organizacion_models.dart';
+import '../widgets/resumen_organizacion_tab.dart';
+import '../widgets/selector_color.dart';
 import 'proyecto_editor_page.dart';
 
 /// Argumentos para abrir `/organizaciones/:id/proyectos/:proyectoId`.
@@ -74,11 +77,13 @@ class _ProyectoDetallePageState extends State<ProyectoDetallePage> {
   late List<MiembroDto> _miembros = widget.args.miembros;
   late List<EquipoDto> _equipos = widget.args.equipos;
   late List<TagDto> _tags = widget.args.tags;
+  List<int> _fijados = const <int>[];
   String? _mensajeError;
 
   @override
   void initState() {
     super.initState();
+    if (widget.cargarAlIniciar) _cargarFijados();
     if (widget.cargarAlIniciar &&
         (_organizacion == null || _proyecto == null || _miembros.isEmpty)) {
       _cargarContexto();
@@ -114,6 +119,30 @@ class _ProyectoDetallePageState extends State<ProyectoDetallePage> {
       }
     }
   }
+
+  Future<void> _cargarFijados() async {
+    try {
+      _ponerFijados(await widget.organizacionesApi.obtenerProyectosFijados());
+    } catch (_) {
+      // Preferencia de interfaz: la estrella sale sin marcar.
+    }
+  }
+
+  void _ponerFijados(ProyectosFijados todos) {
+    if (!mounted) return;
+    setState(() => _fijados = todos[widget.organizacionId] ?? const <int>[]);
+  }
+
+  Future<void> _alternarFijado() => ejecutarConAviso(
+    context,
+    () async => _ponerFijados(
+      await widget.organizacionesApi.alternarProyectoFijado(
+        widget.organizacionId,
+        widget.proyectoId,
+      ),
+    ),
+    error: 'No se pudo cambiar el proyecto fijado.',
+  );
 
   Future<void> _editarProyecto(ProyectoDto proyecto) async {
     final guardado = await context.push<bool>(
@@ -167,6 +196,13 @@ class _ProyectoDetallePageState extends State<ProyectoDetallePage> {
             metadatos,
             style: textTheme.bodySmall?.copyWith(color: colores.tintaTenue),
           ),
+          if (prog.tareas > 0) ...<Widget>[
+            const SizedBox(height: 8),
+            BarraProgreso(
+              valor: prog.proporcion,
+              color: parsearColorHex(proyecto.color),
+            ),
+          ],
           if (proyecto.descripcion.trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: 4),
             Text(
@@ -208,8 +244,21 @@ class _ProyectoDetallePageState extends State<ProyectoDetallePage> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(proyecto.nombre),
+          title: Row(
+            spacing: 8,
+            children: <Widget>[
+              PuntoColor(color: proyecto.color),
+              Flexible(
+                child: Text(proyecto.nombre, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
           actions: <Widget>[
+            BotonFijarProyecto(
+              proyectoId: proyecto.id,
+              fijados: _fijados,
+              onAlternar: _alternarFijado,
+            ),
             if (puedeEditar || puedeEliminar)
               PopupMenuButton<String>(
                 onSelected: (accion) {

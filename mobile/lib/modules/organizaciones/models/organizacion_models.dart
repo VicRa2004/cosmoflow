@@ -340,6 +340,9 @@ class ProgresoProyectoDto {
   final int tareas;
   final int completadas;
 
+  /// De 0 a 1; sin tareas, 0.
+  double get proporcion => tareas == 0 ? 0 : completadas / tareas;
+
   factory ProgresoProyectoDto.fromJson(Map<String, dynamic>? json) {
     if (json == null) {
       return const ProgresoProyectoDto(tareas: 0, completadas: 0);

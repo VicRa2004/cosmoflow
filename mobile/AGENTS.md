@@ -48,7 +48,8 @@ mobile/lib/
 │   ├── dashboard/                  # Portada Pendientes (pestañas Por hacer, Por revisar, Esperando revisión y Todas)
 │   ├── notas/                      # Notas personales y de proyecto: vistas Carpetas (cuadrícula + migas) y Lista (árbol), mover arrastrando (mantener pulsado), editor Crepe
 │   ├── notificaciones/             # Bandeja de notificaciones in-app
-│   ├── organizaciones/             # Organizaciones, equipos, proyectos, miembros, invitaciones, roles, estadísticas y ajustes
+│   ├── metricas/                   # Métricas de organización (pestaña) y propias (`/metricas`): modelo, gráficos y `VistaMetricas`
+│   ├── organizaciones/             # Organizaciones, equipos, proyectos, miembros, invitaciones, roles, resumen (fijados y actividad) y ajustes
 │   ├── papelera/                   # Tareas, notas y recordatorios borrados (restaurar o eliminar definitivamente)
 │   ├── perfil/                     # Perfil de usuario, seguridad y preferencias
 │   ├── plantillas/                 # Plantillas de tareas personales y de organización

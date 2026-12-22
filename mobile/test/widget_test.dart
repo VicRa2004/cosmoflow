@@ -164,6 +164,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Email verificado'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Tags'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Tags'));
       await tester.pumpAndSettle();
       expect(find.text('Sin etiquetas'), findsOneWidget);

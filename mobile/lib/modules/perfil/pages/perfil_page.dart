@@ -360,6 +360,14 @@ class _PerfilPageState extends State<PerfilPage> {
               ),
               if (store.puede('tareas:leer'))
                 _FilaPerfil(
+                  icono: LucideIcons.chartColumn,
+                  colorIcono: colores.indigoMarca,
+                  fondoIcono: colores.indigoSuave,
+                  titulo: 'Mis métricas',
+                  onTap: () => context.push('/metricas'),
+                ),
+              if (store.puede('tareas:leer'))
+                _FilaPerfil(
                   icono: LucideIcons.calendarSync,
                   colorIcono: colores.indigoMarca,
                   fondoIcono: colores.indigoSuave,

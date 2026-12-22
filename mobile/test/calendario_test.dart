@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:cosmoflow_mobile/modules/tareas/pages/calendario_page.dart';
+import 'package:cosmoflow_mobile/modules/tareas/widgets/calendario_tareas.dart';
 
 void main() {
   test('noviembre 2026 empieza en lunes 26-oct y cubre semanas completas', () {

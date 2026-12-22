@@ -9,6 +9,7 @@ import '../../../core/widgets/estados.dart';
 import '../api/organizaciones_api.dart';
 import '../models/organizacion_models.dart';
 import '../widgets/organizacion_card.dart';
+import '../widgets/resumen_organizacion_tab.dart';
 
 /// Vista `/organizaciones`: cabecera limpia con búsqueda desplegable, tarjetas
 /// con avatares y conteo de miembros, y FAB único «Nueva Org».
@@ -31,6 +32,7 @@ class _OrganizacionesPageState extends State<OrganizacionesPage> {
   final FocusNode _focoBusqueda = FocusNode();
   List<OrganizacionDto> _organizaciones = const <OrganizacionDto>[];
   Map<int, List<MiembroDto>> _miembrosPorOrg = const <int, List<MiembroDto>>{};
+  Map<int, List<ProyectoDto>> _fijadosPorOrg = const <int, List<ProyectoDto>>{};
   bool _mostrarBuscador = false;
   bool _isCargando = false;
   String? _mensajeError;
@@ -88,6 +90,7 @@ class _OrganizacionesPageState extends State<OrganizacionesPage> {
       if (!mounted) return;
       setState(() => _organizaciones = pagina.datos);
       unawaited(_cargarMiembros(pagina.datos));
+      unawaited(_cargarFijados(pagina.datos));
     } catch (_) {
       if (mounted) {
         setState(
@@ -116,6 +119,40 @@ class _OrganizacionesPageState extends State<OrganizacionesPage> {
         for (final e in entradas) e.key: e.value,
       };
     });
+  }
+
+  /// Accesos directos: solo pide los proyectos de las organizaciones con fijados.
+  Future<void> _cargarFijados(List<OrganizacionDto> orgs) async {
+    final api = widget.organizacionesApi;
+    try {
+      final fijados = await api.obtenerProyectosFijados();
+      final entradas = await Future.wait(
+        orgs
+            .where((o) => fijados[o.id]?.isNotEmpty ?? false)
+            .map(
+              (o) async => MapEntry<int, List<ProyectoDto>>(
+                o.id,
+                seleccionarProyectosFijados(
+                  await api.obtenerProyectos(o.id),
+                  fijados[o.id]!,
+                ),
+              ),
+            ),
+      );
+      if (mounted) {
+        setState(() => _fijadosPorOrg = Map.fromEntries(entradas));
+      }
+    } catch (_) {
+      // Son atajos: sin ellos se llega igual desde la organización.
+    }
+  }
+
+  Future<void> _abrirProyecto(OrganizacionDto org, ProyectoDto proyecto) async {
+    await context.push<bool>(
+      '/organizaciones/${org.id}/proyectos/${proyecto.id}',
+      extra: proyecto,
+    );
+    if (mounted) await _cargar();
   }
 
   @override
@@ -233,6 +270,23 @@ class _OrganizacionesPageState extends State<OrganizacionesPage> {
                   onTap: () => _abrir(org),
                   onAjustes: org.isAdmin ? () => _abrirAjustes(org) : null,
                 ),
+                if (_fijadosPorOrg[org.id] case final fijados?
+                    when fijados.isNotEmpty)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Row(
+                      spacing: 8,
+                      children: <Widget>[
+                        for (final p in fijados)
+                          ActionChip(
+                            avatar: Center(child: PuntoColor(color: p.color)),
+                            label: Text(p.nombre),
+                            onPressed: () => _abrirProyecto(org, p),
+                          ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 14),
               ],
           ],

@@ -9,6 +9,7 @@ import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../tags/models/tag_model.dart';
 import '../models/organizacion_models.dart';
 import 'organizacion_card.dart';
+import 'resumen_organizacion_tab.dart';
 import 'selector_color.dart';
 
 /// Pestaña de proyectos de una organización en tarjetas modernas con barra de avance.
@@ -18,12 +19,16 @@ class ListaProyectosOrganizacion extends StatefulWidget {
     required this.proyectos,
     required this.onRefresh,
     required this.onAbrirProyecto,
+    required this.fijados,
+    required this.onAlternarFijado,
     this.onCrearProyecto,
   });
 
   final List<ProyectoDto> proyectos;
   final Future<void> Function() onRefresh;
   final ValueChanged<ProyectoDto> onAbrirProyecto;
+  final List<int> fijados;
+  final ValueChanged<ProyectoDto> onAlternarFijado;
   final VoidCallback? onCrearProyecto;
 
   @override
@@ -84,6 +89,11 @@ class _ListaProyectosOrganizacionState
                   proyecto: p,
                   colores: colores,
                   onTap: () => widget.onAbrirProyecto(p),
+                  estrella: BotonFijarProyecto(
+                    proyectoId: p.id,
+                    fijados: widget.fijados,
+                    onAlternar: () => widget.onAlternarFijado(p),
+                  ),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -99,11 +109,13 @@ class _ProyectoCard extends StatelessWidget {
     required this.proyecto,
     required this.colores,
     required this.onTap,
+    required this.estrella,
   });
 
   final ProyectoDto proyecto;
   final ColoresNocheIndigo colores;
   final VoidCallback onTap;
+  final Widget estrella;
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +200,7 @@ class _ProyectoCard extends StatelessWidget {
                         colorTexto: colorEstado,
                         colorFondo: fondoEstado,
                       ),
+                      estrella,
                     ],
                   ),
                   if (porcentaje != null) ...<Widget>[

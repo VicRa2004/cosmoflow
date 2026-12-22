@@ -376,4 +376,68 @@ class OrganizacionesApi {
       '/organizaciones/$organizacionId/proyectos/$proyectoId',
     );
   }
+
+  /// Proyectos fijados por organización, en su orden (`GET /api/preferencias`).
+  Future<ProyectosFijados> obtenerProyectosFijados() async {
+    final response = await apiClient.dio.get<Map<String, dynamic>>(
+      '/preferencias',
+    );
+    return leerProyectosFijados(response.data);
+  }
+
+  /// Fija o desfija un proyecto (`PUT /api/preferencias`). Parte de lo guardado en
+  /// el servidor para no pisar lo que se haya fijado en otro dispositivo.
+  Future<ProyectosFijados> alternarProyectoFijado(
+    int organizacionId,
+    int proyectoId,
+  ) async {
+    final todos = await obtenerProyectosFijados();
+    final fijados = todos[organizacionId] ?? const <int>[];
+    final siguientes = <int, List<int>>{
+      ...todos,
+      organizacionId: fijados.contains(proyectoId)
+          ? fijados.where((id) => id != proyectoId).toList(growable: false)
+          : <int>[...fijados, proyectoId],
+    };
+    final response = await apiClient.dio.put<Map<String, dynamic>>(
+      '/preferencias',
+      data: <String, dynamic>{
+        'proyectosFijados': <String, List<int>>{
+          for (final e in siguientes.entries) '${e.key}': e.value,
+        },
+      },
+    );
+    return leerProyectosFijados(response.data);
+  }
+}
+
+/// Organización → ids de sus proyectos fijados (preferencia de la cuenta).
+typedef ProyectosFijados = Map<int, List<int>>;
+
+/// Igual que `MAX_PROYECTOS_FIJADOS` del backend.
+const int maxProyectosFijados = 5;
+
+ProyectosFijados leerProyectosFijados(Map<String, dynamic>? preferencias) {
+  final json = preferencias?['proyectosFijados'];
+  return <int, List<int>>{
+    if (json is Map)
+      for (final e in json.entries)
+        if (int.tryParse('${e.key}') case final int id when e.value is List)
+          id: (e.value as List<dynamic>)
+              .whereType<num>()
+              .map((n) => n.toInt())
+              .toList(growable: false),
+  };
+}
+
+/// Los [proyectos] fijados que siguen existiendo, en el orden en que se fijaron.
+List<ProyectoDto> seleccionarProyectosFijados(
+  List<ProyectoDto> proyectos,
+  List<int> fijados,
+) {
+  final porId = <int, ProyectoDto>{for (final p in proyectos) p.id: p};
+  return fijados
+      .map((id) => porId[id])
+      .whereType<ProyectoDto>()
+      .toList(growable: false);
 }

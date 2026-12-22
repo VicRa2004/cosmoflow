@@ -104,7 +104,7 @@ void main() {
   });
 
   testWidgets(
-    'OrganizacionDetallePage muestra pestañas Proyectos, Equipos, Tareas y Tags',
+    'OrganizacionDetallePage abre en Resumen y muestra todas sus pestañas',
     (WidgetTester tester) async {
       final sesionStore = SesionStore(
         almacenamientoSeguro: MemoriaAlmacenamientoSeguro(),
@@ -140,22 +140,36 @@ void main() {
         ),
       );
 
+      Finder pestana(String texto) =>
+          find.descendant(of: find.byType(Tab), matching: find.text(texto));
+
       expect(find.text('Saasil'), findsOneWidget);
-      expect(find.text('Proyectos'), findsOneWidget);
-      expect(find.text('Equipos'), findsOneWidget);
-      expect(find.text('Miembros'), findsOneWidget);
-      expect(find.text('Tareas'), findsOneWidget);
-      expect(find.text('Estadísticas'), findsOneWidget);
-      expect(find.text('Tags'), findsOneWidget);
-      expect(find.text('Roles'), findsOneWidget);
-      expect(find.text('Ajustes'), findsOneWidget);
+      for (final t in const <String>[
+        'Resumen',
+        'Proyectos',
+        'Tareas',
+        'Equipos',
+        'Métricas',
+        'Miembros',
+        'Tags',
+        'Roles',
+        'Ajustes',
+      ]) {
+        expect(pestana(t), findsOneWidget);
+      }
+      expect(find.text('Proyectos fijados'), findsOneWidget);
+
+      await tester.tap(pestana('Proyectos'));
+      await tester.pumpAndSettle();
       expect(find.text('Sin proyectos'), findsOneWidget);
 
-      await tester.tap(find.text('Equipos'));
+      await tester.tap(pestana('Equipos'));
       await tester.pumpAndSettle();
       expect(find.text('Sin equipos'), findsOneWidget);
 
-      await tester.tap(find.text('Miembros'));
+      await tester.ensureVisible(pestana('Miembros'));
+      await tester.pumpAndSettle();
+      await tester.tap(pestana('Miembros'));
       await tester.pumpAndSettle();
       expect(find.text('Sin miembros'), findsOneWidget);
 
