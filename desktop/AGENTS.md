@@ -53,7 +53,7 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 
 ## Reglas
 
-- **Lee las skills `gpui-kit` (Coding Guides) y `gpui-kit-design-guides` antes de tocar UI.** Nunca inventes una API: busca la firma real en `~/.cargo/registry/src/*/gpui-component-0.11.0/` o `gpui-base-*`.
+- **Lee las skills `gpui-kit` (Coding Guides) y `gpui-kit-design-guides` antes de tocar UI.** Nunca inventes una API: busca la firma real en `~/.cargo/registry/src/*/gpui-component-1.0.0/` o `gpui-base-*`.
 - Importa `use gpui_kit::component::*; use gpui_kit::*;`. Iconos: `gpui_kit::assets::IconName` (catálogo Lucide completo).
 - Las vistas de sección se crean al visitarlas por primera vez (`Espacio::vista`); solo Inicio y Notificaciones (contador de la campana) arrancan con el espacio.
 - E/S siempre en `cx.background_spawn`; actualiza la entidad en `this.update(...)` y llama a `cx.notify()` una vez. Estados explícitos de carga, vacío y error en cada vista.

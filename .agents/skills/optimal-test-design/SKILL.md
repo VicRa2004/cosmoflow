@@ -45,7 +45,7 @@ describe("CrearUsuarioUseCase", () => {
 
     // Assert (Verificar)
     expect(result.email).toBe(dto.email);
-    expect(mockUsuarioRepository.save).toHaveBeenCalledTimes(1);
+    expect(mockUsuarioRepository.crear).toHaveBeenCalledTimes(1);
   });
 });
 ```
@@ -67,12 +67,12 @@ import { BaseError } from "@/core/shared/domain/error/BaseError";
 
 describe("Email Value Object", () => {
   it("debería instanciarse correctamente con un formato de email válido", () => {
-    const email = Email.create("usuario@cosmoflow.io");
+    const email = new Email("usuario@cosmoflow.io");
     expect(email.value).toBe("usuario@cosmoflow.io");
   });
 
   it("debería lanzar BaseError si el email no contiene arroba", () => {
-    expect(() => Email.create("invalido")).toThrow(BaseError);
+    expect(() => new Email("invalido")).toThrow(BaseError);
   });
 });
 ```
@@ -80,47 +80,10 @@ describe("Email Value Object", () => {
 ### 3.2 Pruebas de Casos de Uso (Application Layer)
 - **Instanciar con `new`:** Construir el caso de uso con `new` y sus dependencias mockeadas; nunca pasar por el contenedor ni por `module.ts` en pruebas unitarias.
 - **Creación de Mocks:** Utilizar `mock()` de `bun:test`.
-- **Limpieza en `beforeEach`:** Siempre ejecutar `mockClear()` o `mockReset()` para evitar fuga de estado entre tests.
-- **Aserción de Excepciones Asíncronas:** **CRÍTICO:** Siempre utilizar `await expect(promesa).rejects.toThrow()`. Si omites el `await`, la aserción no esperará la resolución y puede generar falsos positivos.
+- **Limpieza en `beforeEach`:** Ejecutar `mockClear()` o `mockReset()` para evitar fuga de estado entre tests.
+- **Aserción de Excepciones Asíncronas:** Usar `await expect(promesa).rejects.toThrow()`: sin el `await`, el test puede pasar en falso.
 
-```typescript
-import { describe, expect, it, mock, beforeEach } from "bun:test";
-import { CrearUsuarioUseCase } from "./CrearUsuarioUseCase";
-import { BaseError } from "@/core/shared/domain/error/BaseError";
-
-const mockUsuarioRepository = {
-  buscar: mock(),
-  crear: mock(),
-  buscarPorId: mock(),
-};
-
-const mockPasswordHasher = {
-  hash: mock(),
-  compare: mock(),
-};
-
-describe("CrearUsuarioUseCase", () => {
-  let useCase: CrearUsuarioUseCase;
-
-  beforeEach(() => {
-    mockUsuarioRepository.buscar.mockClear();
-    mockUsuarioRepository.crear.mockClear();
-    mockPasswordHasher.hash.mockClear();
-
-    useCase = new CrearUsuarioUseCase(mockUsuarioRepository as any, mockPasswordHasher as any);
-  });
-
-  it("debería lanzar BaseError (400) si el usuario ya existe", async () => {
-    mockUsuarioRepository.buscar.mockResolvedValue({ datos: [{ id: 1 }], totalElementos: 1 });
-
-    await expect(
-      useCase.ejecutar({ nombre: "Usuario", email: "existing@test.com", password: "123" })
-    ).rejects.toThrow(BaseError);
-
-    expect(mockUsuarioRepository.crear).not.toHaveBeenCalled();
-  });
-});
-```
+Referencia: `backend/src/core/usuario/application/useCases/CrearUsuarioUseCase.spec.ts`.
 
 ---
 
@@ -130,7 +93,7 @@ Para probar la integración HTTP, middlewares de autenticación/autorización y 
 
 1. Importar `app` desde `@/core/shared/infrastructure/http/server`.
 2. Usar `app.request(path, options)` para ejecutar peticiones HTTP nativas en memoria (sin abrir sockets de red).
-3. Si interactúa con base de datos, configurar estrictamente `DATABASE_URL_TEST`.
+3. Si interactúa con base de datos, usar `DATABASE_URL_TEST`, nunca `DATABASE_URL` (se borra en cada ejecución).
 
 ```typescript
 import { describe, expect, it } from "bun:test";
@@ -174,23 +137,6 @@ describe("POST /api/usuarios (E2E)", () => {
 
 ---
 
-## 6. Pipeline de Verificación Cuádruple en Cosmoflow
+## 6. Verificación
 
-Para asegurar que los cambios son estables y no introducen regresiones, ejecutar siempre en este orden riguroso:
-
-1. **Estática & Formato:**
-   ```bash
-   pnpm lint:fix
-   ```
-2. **Tipado Estricto:**
-   ```bash
-   pnpm --filter frontend exec tsc --noEmit
-   ```
-3. **Construcción (Build):**
-   ```bash
-   pnpm build:frontend
-   ```
-4. **Tests Automatizados:**
-   ```bash
-   pnpm test:backend
-   ```
+Antes de dar por cerrado un cambio, `pnpm verify` desde la raíz. El CI añade migraciones, e2e y el build de Docker.

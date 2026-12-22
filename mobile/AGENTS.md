@@ -63,8 +63,8 @@ mobile/lib/
 
 ## Reglas de Desarrollo en Mobile
 
-### 1. Autenticación (Opción 1A — Compatible con el Backend actual sin cambios)
-- El backend entrega `accessToken` en el body JSON (15 min) y `refresh_token` en una cookie `HttpOnly` (`Path=/api/auth`, 7 días).
+### 1. Autenticación
+- El backend entrega `accessToken` en el body JSON (15 min) y `refresh_token` en una cookie `HttpOnly` (`Path=/api/auth`, 30 días).
 - El interceptor HTTP (`core/api/`) captura el header `set-cookie` en `/api/auth/login`, `/api/auth/registro` y `/api/auth/refresh`, extrae `refresh_token` y lo persiste de forma segura en `FlutterSecureStorage`.
 - Ante un `401`, el interceptor serializa la renovación (una sola petición `/api/auth/refresh` en vuelo enviando `Cookie: refresh_token=...`) y reintenta las peticiones encoladas. Si `/api/auth/refresh` devuelve `401`, limpia la sesión y redirige a `/login`.
 

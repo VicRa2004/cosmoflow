@@ -4,7 +4,7 @@ Monorepo con `backend/`, `frontend/`, `mobile/` (Flutter) y `desktop/` (Rust + G
 
 ## Stack
 
-- **Gestor del monorepo e instalación:** pnpm (v11+). El `pnpm-lock.yaml` de la raíz es la única fuente de verdad.
+- **Gestor del monorepo e instalación:** pnpm (v12+). El `pnpm-lock.yaml` de la raíz es la única fuente de verdad.
 - **Backend:** Bun + Hono + Prisma 7 + PostgreSQL. Se **ejecuta** con Bun, ver `backend/AGENTS.md`.
 - **Frontend:** Vite + React 19 + TypeScript + TanStack Suite (Query, Router, Form) + Tailwind CSS v4. Se ejecuta con Vite en dev (`pnpm dev:frontend`), ver `frontend/AGENTS.md`.
 - **Linter/formatter:** Biome en la raíz (`biome.json`). Sin configs locales.
