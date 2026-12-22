@@ -2,16 +2,20 @@ import type { AppModule } from "@/core/shared/infrastructure/di/AppModule";
 import { TOKENS } from "@/core/shared/infrastructure/di/tokens";
 import { AUTH_TOKENS } from "@/modules/auth";
 import { EnviarEmailBienvenida } from "./application/subscribers/EnviarEmailBienvenida";
+import { ActualizarPerfilUseCase } from "./application/useCases/ActualizarPerfilUseCase";
 import { CambiarAvatarUseCase } from "./application/useCases/CambiarAvatarUseCase";
 import { CrearUsuarioUseCase } from "./application/useCases/CrearUsuarioUseCase";
 import { EliminarUsuarioUseCase } from "./application/useCases/EliminarUsuarioUseCase";
 import { ObtenerAvatarUseCase } from "./application/useCases/ObtenerAvatarUseCase";
+import { ObtenerPerfilUseCase } from "./application/useCases/ObtenerPerfilUseCase";
 import { ObtenerUsuariosUseCase } from "./application/useCases/ObtenerUsuariosUseCase";
 import { ObtenerUsuarioUseCase } from "./application/useCases/ObtenerUsuarioUseCase";
 import { ActualizarUsuarioUseCase } from "./application/useCases/ActualizarUsuarioUseCase";
 import { AvatarController } from "./infrastructure/http/controllers/AvatarController";
+import { PerfilController } from "./infrastructure/http/controllers/PerfilController";
 import { UsuarioController } from "./infrastructure/http/controllers/UsuarioController";
 import { AvatarRouter } from "./infrastructure/http/routes/AvatarRouter";
+import { PerfilRouter } from "./infrastructure/http/routes/PerfilRouter";
 import { UsuarioRouter } from "./infrastructure/http/routes/UsuarioRouter";
 import { PrismaUsuarioRepository } from "./infrastructure/repository/PrismaUsuarioRepository";
 import { BcryptPasswordHasherService } from "./infrastructure/service/BcryptPasswordHasherService";
@@ -68,5 +72,14 @@ export const usuarioModule: AppModule = {
 			}),
 		);
 		app.route("/api/avatares", avatares.router);
+
+		const perfil = new PerfilRouter(
+			container.get(AUTH_TOKENS.AuthMiddleware),
+			new PerfilController({
+				obtener: new ObtenerPerfilUseCase(usuarios),
+				actualizar: new ActualizarPerfilUseCase(usuarios, eventBus, uow),
+			}),
+		);
+		app.route("/api/perfil", perfil.router);
 	},
 };

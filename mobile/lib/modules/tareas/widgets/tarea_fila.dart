@@ -26,6 +26,7 @@ class TareaFila extends StatelessWidget {
     this.seleccionada = false,
     this.animarSalida = false,
     this.ubicacion,
+    this.responsables = const <String>[],
     this.pendienteSync = false,
   });
 
@@ -45,6 +46,7 @@ class TareaFila extends StatelessWidget {
   /// Si es `true` (p. ej. en Pendientes), deslizar retira la fila suavemente.
   final bool animarSalida;
   final UbicacionTarea? ubicacion;
+  final List<String> responsables;
   final bool pendienteSync;
 
   @override
@@ -64,6 +66,11 @@ class TareaFila extends StatelessWidget {
         enRevision &&
         puedeActualizar &&
         (onDevolver != null || onAprobar != null);
+    final esperandoRevision =
+        enRevision &&
+        puedeActualizar &&
+        !puedeRevisar &&
+        !tarea.esRevisor(yoId);
     final esDeslizable = !modoSeleccion && puedeMarcar;
     final mostrarSlotIzquierdo = modoSeleccion || !puedeMarcar;
 
@@ -180,6 +187,7 @@ class TareaFila extends StatelessWidget {
                         tarea: tarea,
                         mostrarEstado: mostrarEstado,
                         ubicacion: ubicacion,
+                        responsables: responsables,
                       ),
                       if (puedeRevisar && !modoSeleccion) ...<Widget>[
                         const SizedBox(height: 10),
@@ -217,6 +225,21 @@ class TareaFila extends StatelessWidget {
                                 label: const Text('Aprobar'),
                               ),
                           ],
+                        ),
+                      ] else if (esperandoRevision &&
+                          !modoSeleccion) ...<Widget>[
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                          ),
+                          onPressed: null,
+                          icon: const Icon(LucideIcons.hourglass, size: 15),
+                          label: const Text('En revisión'),
                         ),
                       ],
                     ],
@@ -316,11 +339,13 @@ class _Metadatos extends StatelessWidget {
     required this.tarea,
     required this.mostrarEstado,
     this.ubicacion,
+    this.responsables = const <String>[],
   });
 
   final TareaDto tarea;
   final bool mostrarEstado;
   final UbicacionTarea? ubicacion;
+  final List<String> responsables;
 
   @override
   Widget build(BuildContext context) {
@@ -365,6 +390,15 @@ class _Metadatos extends StatelessWidget {
             icono: iconoUbicacion,
             colorTexto: colores.indigoMarca,
             colorFondo: colores.indigoSuave,
+          ),
+        if (responsables.isNotEmpty)
+          InsigniaPill(
+            texto: responsables.join(', '),
+            icono: responsables.length == 1
+                ? LucideIcons.user
+                : LucideIcons.users,
+            colorTexto: colores.tintaSuave,
+            colorFondo: colores.elevada,
           ),
       ],
     );

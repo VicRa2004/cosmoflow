@@ -1,0 +1,43 @@
+# Changelog
+
+Todos los cambios notables de **Cosmoflow** se documentan en este archivo.
+El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
+Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones.md).
+
+## [Unreleased]
+
+### Añadido
+- Tiempo real (SSE) extendido en API y web a **notificaciones**, **notas** y **recordatorios** mediante una única conexión e invalidación selectiva por recurso.
+- Sidebar web con organizaciones desplegables, proyectos fijados (hasta 5 visibles), selector de organización y popover de secciones en modo colapsado.
+- Páginas propias para **Organización** (resumen, notas, tareas, menú lateral y pestañas píldora) y **Proyecto** (vistas Lista, Tablero, Calendario y Línea de tiempo con arrastre).
+- Métricas de tareas en API y web (**Mis métricas** y apartado de **Métricas** por organización) con marcas de inicio, revisión y fin.
+- Pestaña **Todas** en Pendientes (web, móvil y escritorio) para separar lo asignado directamente del resto de tareas visibles.
+- Cliente de escritorio: modo sin conexión, adjuntos, vista tablero, acciones en lote, comentarios editables con menciones `@`, actividad paginada y mover tarea.
+- Cliente de escritorio: búsqueda global en la paleta (`Ctrl+K`), notas en cuadrícula de carpetas con arrastrar para mover, historial de versiones y enlaces `[[Título]]` con las notas que enlazan a cada una.
+- Decoración navideña configurable en la web (nieve, luces, gorro y saludo de fiestas).
+- Fecha de nacimiento opcional y privada en el perfil web, con felicitación animada el día del cumpleaños.
+
+### Cambiado
+- Rediseño móvil en tablas web, editor de notas (corrección de listas con `Backspace` y menú contextual) y navegación.
+- Tablas en Markdown de notas y tareas con bordes más visibles y encabezado destacado.
+- Página de privacidad actualizada para declarar archivos adjuntos y unificación del logo en el login móvil.
+
+### Seguridad
+- Parches de vulnerabilidades de producción en dependencias del monorepo.
+
+### Corregido
+- Tiempo real: al recargar la página, la conexión nueva podía dejar de recibir avisos a los pocos segundos.
+- Web: al eliminar una tarea desde su página, a veces salía «Algo salió mal» en vez de volver a la lista.
+
+## [0.18.0] - 2026-12-07
+
+### Añadido
+- App móvil: modo sin conexión completo para notas, carpetas y tareas personales.
+- Organizaciones: permiso `tareas:asignar` y bloqueo de autoescalada de roles.
+- MCP: herramienta `enlace_para_adjuntar` para archivos grandes o adjuntos enviados desde el chat.
+
+### Corregido
+- La vista **Pendientes** vuelve a incluir todas las tareas visibles del usuario.
+
+[Unreleased]: https://github.com/VicRa2004/cosmoflow/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/VicRa2004/cosmoflow/releases/tag/v0.18.0

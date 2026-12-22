@@ -22,6 +22,7 @@ export const preferenciasInterfazSchema = z
 			z.string().regex(/^\d+$/),
 			z.array(z.number().int().positive()).max(MAX_PROYECTOS_FIJADOS),
 		),
+		decoracionNavidena: z.boolean(),
 	})
 	.openapi("PreferenciasInterfaz");
 

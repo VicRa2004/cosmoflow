@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, NotebookPen, Star } from "lucide-react";
+import { ChevronLeft, NotebookPen, Package, Star } from "lucide-react";
 import { Badge } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
@@ -72,7 +72,7 @@ export function ProyectoPage({
 				</Link>
 				<div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 					<div className="min-w-0">
-						<h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-tinta">
+						<h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-tinta">
 							<PuntoColor color={proyecto.color} />
 							<span className="truncate">{proyecto.nombre}</span>
 							<Badge variant={VARIANTE_ESTADO[proyecto.estado]}>
@@ -86,7 +86,7 @@ export function ProyectoPage({
 						)}
 						<ProgresoProyecto proyecto={proyecto} />
 					</div>
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex shrink-0 flex-wrap items-center gap-2">
 						<Button
 							variant="ghost"
 							size="sm"
@@ -102,7 +102,7 @@ export function ProyectoPage({
 							<Star
 								className={cn(
 									"h-4 w-4",
-									fijado && "fill-amber-400 text-amber-400",
+									fijado && "fill-yellow-400 text-yellow-400",
 								)}
 							/>
 							{fijado ? "Fijado" : "Fijar"}
@@ -120,6 +120,22 @@ export function ProyectoPage({
 						>
 							<NotebookPen className="h-4 w-4" />
 							Notas
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() =>
+								navigate({
+									to: "/organizaciones/$id/proyectos/$proyectoId/releases",
+									params: {
+										id: String(organizacionId),
+										proyectoId: String(proyectoId),
+									},
+								})
+							}
+						>
+							<Package className="h-4 w-4" />
+							Builds
 						</Button>
 						<MenuNuevo soloTareas contexto={contexto} />
 					</div>

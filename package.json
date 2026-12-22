@@ -4,7 +4,7 @@
 	"private": true,
 	"author": "Victor Raúl",
 	"license": "MIT",
-	"packageManager": "pnpm@12.14.0",
+	"packageManager": "pnpm@12.30.1",
 	"scripts": {
 		"lint": "biome check ./backend ./frontend",
 		"lint:fix": "biome check --write ./backend ./frontend",
@@ -47,8 +47,8 @@
 	"keywords": [],
 	"description": "Monorepo Cosmoflow: backend (Bun + Hono + Prisma) y frontend (Vite + React + TanStack).",
 	"devDependencies": {
-		"@biomejs/biome": "2.5.15",
-		"knip": "6.42.1",
+		"@biomejs/biome": "2.6.11",
+		"knip": "6.56.2",
 		"openapi-typescript": "7.13.0",
 		"typescript": "5.9.3"
 	}

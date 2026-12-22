@@ -1,4 +1,5 @@
 ---
+
 name: testing-backend
 description: "Convenciones de tests del backend con bun:test: ubicación de los specs, tests unitarios de casos de uso con mocks y E2E de rutas HTTP contra Postgres real (DATABASE_URL_TEST, pnpm test:e2e). Úsala al escribir, ejecutar o depurar tests en backend/."
 ---
@@ -32,8 +33,8 @@ src/core/usuario/
 └── infrastructure/http/
     ├── routes/
     │   └── UsuarioRouter.e2e.spec.ts
-    └── controllers/
-        └── CreateUserController.spec.ts
+    └── schemas/
+        └── usuarioSchemas.spec.ts
 ```
 
 ---
@@ -42,53 +43,10 @@ src/core/usuario/
 
 Instanciar con `new` directamente, sin container. Mockear repositorios de infra.
 
-```typescript
-import { describe, expect, it, mock, beforeEach } from "bun:test";
-import { CrearUsuarioUseCase } from "./CrearUsuarioUseCase";
-import { UserAlreadyExistsError } from "../../domain/error/UserAlreadyExistsError";
+Referencia: `src/core/usuario/application/useCases/CrearUsuarioUseCase.spec.ts`. Lo que no es evidente:
 
-const mockUsuarioRepository = {
-  buscarPorEmail: mock(),
-  save: mock(),
-};
-
-describe("CrearUsuarioUseCase", () => {
-  let useCase: CrearUsuarioUseCase;
-
-  beforeEach(() => {
-    mockUsuarioRepository.buscarPorEmail.mockReset();
-    mockUsuarioRepository.save.mockReset();
-    useCase = new CrearUsuarioUseCase(mockUsuarioRepository as any);
-  });
-
-  it("lanza UserAlreadyExistsError si el email ya existe", async () => {
-    mockUsuarioRepository.buscarPorEmail.mockResolvedValue({
-      id: "1",
-      email: "test@test.com",
-    });
-
-    await expect(
-      useCase.ejecutar({ email: "test@test.com", password: "123", rolId: "USUARIO" }),
-    ).rejects.toThrow(UserAlreadyExistsError);
-
-    expect(mockUsuarioRepository.save).not.toHaveBeenCalled();
-  });
-
-  it("crea el usuario y devuelve el DTO", async () => {
-    mockUsuarioRepository.buscarPorEmail.mockResolvedValue(null);
-    mockUsuarioRepository.save.mockResolvedValue(undefined);
-
-    const result = await useCase.ejecutar({
-      email: "new@test.com",
-      password: "123",
-      rolId: "USUARIO",
-    });
-
-    expect(result.email).toBe("new@test.com");
-    expect(mockUsuarioRepository.save).toHaveBeenCalledTimes(1);
-  });
-});
-```
+- El caso de uso recibe también el bus y la unidad de trabajo. Doble mínimo del `uow`: `{ ejecutar: (trabajo: () => Promise<unknown>) => trabajo() } as never`.
+- `mockUsuarioRepository.crear` devuelve la entidad creada (con id): simularla con `Usuario.reconstituir(...)`.
 
 ---
 
@@ -101,6 +59,7 @@ describe("CrearUsuarioUseCase", () => {
 
 1. Define en `backend/.env` una BD **distinta** de la de desarrollo (se borra entera en cada ejecución;
    el script se niega si coincide con `DATABASE_URL`). Prisma la crea si no existe:
+
    ```bash
    DATABASE_URL_TEST="postgresql://cosmoflow:cambia_esta_password@localhost:5433/cosmoflow_db_test?schema=public"
    ```
@@ -127,19 +86,21 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { api, crearUsuario, login, vaciarUsuarios } from "@/test/e2e";
 
 describe("Usuarios (e2e)", () => {
-  let token: string;
+	let token: string;
 
-  beforeAll(async () => {
-    await vaciarUsuarios();
-    await crearUsuario("admin@e2e.dev", "ADMIN");
-    token = await login("admin@e2e.dev");
-  });
+	beforeAll(async () => {
+		await vaciarUsuarios();
+		await crearUsuario("admin@e2e.dev", "ADMIN");
+		token = await login("admin@e2e.dev");
+	});
 
-  it("sin permiso → 403", async () => {
-    await crearUsuario("nobody@e2e.dev");
-    const res = await api("/api/usuarios", { token: await login("nobody@e2e.dev") });
-    expect(res.status).toBe(403);
-  });
+	it("sin permiso → 403", async () => {
+		await crearUsuario("nobody@e2e.dev");
+		const res = await api("/api/usuarios", {
+			token: await login("nobody@e2e.dev"),
+		});
+		expect(res.status).toBe(403);
+	});
 });
 ```
 
@@ -149,5 +110,5 @@ describe("Usuarios (e2e)", () => {
 
 - `mockReset()` en cada `beforeEach` — limpia contadores e implementación
 - `await expect(...).rejects.toThrow()` — sin `await` el test puede pasar en falso
-- Errores: siempre `throw new DomainError()`, nunca `return null` como señal de fallo
+- Errores: lanzar un `BaseError` (o una subclase), no `return null` como señal de fallo
 - E2E: nunca tocar `DATABASE_URL`, usar `DATABASE_URL_TEST` (se resetea en cada ejecución)

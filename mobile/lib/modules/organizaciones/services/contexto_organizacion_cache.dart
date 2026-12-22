@@ -208,6 +208,47 @@ class ContextoOrganizacionCache {
     return datos?.miembros ?? const <MiembroDto>[];
   }
 
+  /// Resuelve los nombres de los responsables de cada tarea compartida
+  /// (deduplicando y reutilizando la caché de miembros por organización).
+  Future<Map<int, List<String>>> resolverResponsablesParaTareas(
+    List<TareaDto> tareas,
+  ) async {
+    final orgIds = tareas
+        .where((t) => t.responsableIds.isNotEmpty)
+        .map((t) => t.organizacionId)
+        .whereType<int>()
+        .toSet();
+    if (orgIds.isEmpty) return const <int, List<String>>{};
+    final cargados = <int, _DatosOrganizacion>{};
+    await Future.wait(
+      orgIds.map((orgId) async {
+        final datos = await _cargar(orgId);
+        if (datos != null) cargados[orgId] = datos;
+      }),
+    );
+    final resultado = <int, List<String>>{};
+    for (final tarea in tareas) {
+      final orgId = tarea.organizacionId;
+      if (orgId == null || tarea.responsableIds.isEmpty) continue;
+      final datos = cargados[orgId];
+      if (datos == null) continue;
+      final nombres = tarea.responsableIds
+          .map(
+            (id) => datos.miembros
+                .where((m) => m.usuarioId == id)
+                .firstOrNull
+                ?.nombre,
+          )
+          .whereType<String>()
+          .where((n) => n.isNotEmpty)
+          .toList(growable: false);
+      if (nombres.isNotEmpty) {
+        resultado[tarea.id] = nombres;
+      }
+    }
+    return resultado;
+  }
+
   /// Devuelve los miembros elegibles para el destino de la tarea (RN-23):
   /// equipo, proyecto o toda la organización si no hay grupo específico.
   Future<List<ResponsableCandidato>> obtenerMencionables({

@@ -22,6 +22,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 			pendientesOrganizaciones: null,
 			ordenNotas: "nombre",
 			proyectosFijados: {},
+			decoracionNavidena: true,
 		});
 	});
 
@@ -54,7 +55,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 		for (const body of [
 			{ markdownFuente: "comic" },
 			{ otra: true },
-			{ proyectosFijados: { "1": [1, 2, 3, 4] } },
+			{ proyectosFijados: { "1": [1, 2, 3, 4, 5, 6] } },
 		]) {
 			expect(
 				(await api(ruta, { method: "PUT", token: t.ana, body })).status,

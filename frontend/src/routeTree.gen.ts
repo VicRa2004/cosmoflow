@@ -37,6 +37,7 @@ import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticat
 import { Route as LoginGoogleRouteImport } from './routes/login_.google'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedDashboardEsperandoRevisionRouteImport } from './routes/_authenticated/dashboard/esperando-revision'
+import { Route as AuthenticatedDashboardMetricasRouteImport } from './routes/_authenticated/dashboard/metricas'
 import { Route as AuthenticatedDashboardPorRevisarRouteImport } from './routes/_authenticated/dashboard/por-revisar'
 import { Route as AuthenticatedDashboardTodasRouteImport } from './routes/_authenticated/dashboard/todas'
 import { Route as AuthenticatedNotasIndexRouteImport } from './routes/_authenticated/notas/index'
@@ -68,6 +69,7 @@ import { Route as AuthenticatedTareasIdEditarRouteImport } from './routes/_authe
 import { Route as AuthenticatedOrganizacionesIdEquiposIndexRouteImport } from './routes/_authenticated/organizaciones/$id/equipos/index'
 import { Route as AuthenticatedOrganizacionesIdEquiposEquipoIdRouteImport } from './routes/_authenticated/organizaciones/$id/equipos/$equipoId'
 import { Route as AuthenticatedOrganizacionesIdProyectosProyectoIdRouteImport } from './routes/_authenticated/organizaciones/$id_/proyectos/$proyectoId'
+import { Route as AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRouteImport } from './routes/_authenticated/organizaciones/$id_/proyectos/$proyectoId_/releases'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -211,6 +213,12 @@ const AuthenticatedDashboardEsperandoRevisionRoute =
   AuthenticatedDashboardEsperandoRevisionRouteImport.update({
     id: '/esperando-revision',
     path: '/esperando-revision',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardMetricasRoute =
+  AuthenticatedDashboardMetricasRouteImport.update({
+    id: '/metricas',
+    path: '/metricas',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardPorRevisarRoute =
@@ -395,6 +403,12 @@ const AuthenticatedOrganizacionesIdProyectosProyectoIdRoute =
     path: '/organizaciones/$id/proyectos/$proyectoId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute =
+  AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRouteImport.update({
+    id: '/organizaciones/$id_/proyectos/$proyectoId_/releases',
+    path: '/organizaciones/$id/proyectos/$proyectoId/releases',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -423,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/login/google': typeof LoginGoogleRoute
   '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/dashboard/metricas': typeof AuthenticatedDashboardMetricasRoute
   '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
@@ -455,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/organizaciones/$id/equipos/$equipoId': typeof AuthenticatedOrganizacionesIdEquiposEquipoIdRoute
   '/organizaciones/$id/proyectos/$proyectoId': typeof AuthenticatedOrganizacionesIdProyectosProyectoIdRoute
   '/organizaciones/$id/equipos/': typeof AuthenticatedOrganizacionesIdEquiposIndexRoute
+  '/organizaciones/$id/proyectos/$proyectoId/releases': typeof AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -480,6 +496,7 @@ export interface FileRoutesByTo {
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/login/google': typeof LoginGoogleRoute
   '/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/dashboard/metricas': typeof AuthenticatedDashboardMetricasRoute
   '/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/notas/$id': typeof AuthenticatedNotasIdRoute
@@ -511,6 +528,7 @@ export interface FileRoutesByTo {
   '/organizaciones/$id/equipos/$equipoId': typeof AuthenticatedOrganizacionesIdEquiposEquipoIdRoute
   '/organizaciones/$id/proyectos/$proyectoId': typeof AuthenticatedOrganizacionesIdProyectosProyectoIdRoute
   '/organizaciones/$id/equipos': typeof AuthenticatedOrganizacionesIdEquiposIndexRoute
+  '/organizaciones/$id/proyectos/$proyectoId/releases': typeof AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -541,6 +559,7 @@ export interface FileRoutesById {
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/login_/google': typeof LoginGoogleRoute
   '/_authenticated/dashboard/esperando-revision': typeof AuthenticatedDashboardEsperandoRevisionRoute
+  '/_authenticated/dashboard/metricas': typeof AuthenticatedDashboardMetricasRoute
   '/_authenticated/dashboard/por-revisar': typeof AuthenticatedDashboardPorRevisarRoute
   '/_authenticated/dashboard/todas': typeof AuthenticatedDashboardTodasRoute
   '/_authenticated/notas/$id': typeof AuthenticatedNotasIdRoute
@@ -573,6 +592,7 @@ export interface FileRoutesById {
   '/_authenticated/organizaciones/$id/equipos/$equipoId': typeof AuthenticatedOrganizacionesIdEquiposEquipoIdRoute
   '/_authenticated/organizaciones/$id_/proyectos/$proyectoId': typeof AuthenticatedOrganizacionesIdProyectosProyectoIdRoute
   '/_authenticated/organizaciones/$id/equipos/': typeof AuthenticatedOrganizacionesIdEquiposIndexRoute
+  '/_authenticated/organizaciones/$id_/proyectos/$proyectoId_/releases': typeof AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -603,6 +623,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/login/google'
     | '/dashboard/esperando-revision'
+    | '/dashboard/metricas'
     | '/dashboard/por-revisar'
     | '/dashboard/todas'
     | '/notas/$id'
@@ -635,6 +656,7 @@ export interface FileRouteTypes {
     | '/organizaciones/$id/equipos/$equipoId'
     | '/organizaciones/$id/proyectos/$proyectoId'
     | '/organizaciones/$id/equipos/'
+    | '/organizaciones/$id/proyectos/$proyectoId/releases'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -660,6 +682,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/login/google'
     | '/dashboard/esperando-revision'
+    | '/dashboard/metricas'
     | '/dashboard/por-revisar'
     | '/dashboard/todas'
     | '/notas/$id'
@@ -691,6 +714,7 @@ export interface FileRouteTypes {
     | '/organizaciones/$id/equipos/$equipoId'
     | '/organizaciones/$id/proyectos/$proyectoId'
     | '/organizaciones/$id/equipos'
+    | '/organizaciones/$id/proyectos/$proyectoId/releases'
   id:
     | '__root__'
     | '/'
@@ -720,6 +744,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usuarios'
     | '/login_/google'
     | '/_authenticated/dashboard/esperando-revision'
+    | '/_authenticated/dashboard/metricas'
     | '/_authenticated/dashboard/por-revisar'
     | '/_authenticated/dashboard/todas'
     | '/_authenticated/notas/$id'
@@ -752,6 +777,7 @@ export interface FileRouteTypes {
     | '/_authenticated/organizaciones/$id/equipos/$equipoId'
     | '/_authenticated/organizaciones/$id_/proyectos/$proyectoId'
     | '/_authenticated/organizaciones/$id/equipos/'
+    | '/_authenticated/organizaciones/$id_/proyectos/$proyectoId_/releases'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -964,6 +990,13 @@ declare module '@tanstack/react-router' {
       path: '/esperando-revision'
       fullPath: '/dashboard/esperando-revision'
       preLoaderRoute: typeof AuthenticatedDashboardEsperandoRevisionRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/metricas': {
+      id: '/_authenticated/dashboard/metricas'
+      path: '/metricas'
+      fullPath: '/dashboard/metricas'
+      preLoaderRoute: typeof AuthenticatedDashboardMetricasRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
     '/_authenticated/dashboard/por-revisar': {
@@ -1183,6 +1216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrganizacionesIdProyectosProyectoIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/organizaciones/$id_/proyectos/$proyectoId_/releases': {
+      id: '/_authenticated/organizaciones/$id_/proyectos/$proyectoId_/releases'
+      path: '/organizaciones/$id/proyectos/$proyectoId/releases'
+      fullPath: '/organizaciones/$id/proyectos/$proyectoId/releases'
+      preLoaderRoute: typeof AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -1210,6 +1250,7 @@ const AuthenticatedNotasRouteRouteWithChildren =
 
 interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardEsperandoRevisionRoute: typeof AuthenticatedDashboardEsperandoRevisionRoute
+  AuthenticatedDashboardMetricasRoute: typeof AuthenticatedDashboardMetricasRoute
   AuthenticatedDashboardPorRevisarRoute: typeof AuthenticatedDashboardPorRevisarRoute
   AuthenticatedDashboardTodasRoute: typeof AuthenticatedDashboardTodasRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -1219,6 +1260,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
     AuthenticatedDashboardEsperandoRevisionRoute:
       AuthenticatedDashboardEsperandoRevisionRoute,
+    AuthenticatedDashboardMetricasRoute: AuthenticatedDashboardMetricasRoute,
     AuthenticatedDashboardPorRevisarRoute:
       AuthenticatedDashboardPorRevisarRoute,
     AuthenticatedDashboardTodasRoute: AuthenticatedDashboardTodasRoute,
@@ -1321,6 +1363,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedTareasIndexRoute: typeof AuthenticatedTareasIndexRoute
   AuthenticatedTareasIdEditarRoute: typeof AuthenticatedTareasIdEditarRoute
   AuthenticatedOrganizacionesIdProyectosProyectoIdRoute: typeof AuthenticatedOrganizacionesIdProyectosProyectoIdRoute
+  AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute: typeof AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -1348,6 +1391,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedTareasIdEditarRoute: AuthenticatedTareasIdEditarRoute,
   AuthenticatedOrganizacionesIdProyectosProyectoIdRoute:
     AuthenticatedOrganizacionesIdProyectosProyectoIdRoute,
+  AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute:
+    AuthenticatedOrganizacionesIdProyectosProyectoIdReleasesRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

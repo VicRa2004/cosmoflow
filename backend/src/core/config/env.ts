@@ -43,6 +43,8 @@ const EnvSchema = z
 		STORAGE_DIR: z.string().default("uploads"),
 		// Tamaño máximo de un archivo adjunto a una tarea o nota (las imágenes del texto, 5 MB).
 		ADJUNTO_MAX_MB: z.coerce.number().positive().default(25),
+		// Tamaño máximo de cada artefacto de release (.aab, .apk, instaladores, etc.).
+		RELEASE_ARTEFACTO_MAX_MB: z.coerce.number().positive().default(150),
 		S3_BUCKET: z.string().optional(),
 		S3_ENDPOINT: z.url().optional(),
 		S3_REGION: z.string().optional(),
@@ -97,6 +99,8 @@ const envPrev = {
 	RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
 	MAIL_FROM: process.env.MAIL_FROM || undefined,
 	STORAGE_DIR: process.env.STORAGE_DIR || undefined,
+	ADJUNTO_MAX_MB: process.env.ADJUNTO_MAX_MB || undefined,
+	RELEASE_ARTEFACTO_MAX_MB: process.env.RELEASE_ARTEFACTO_MAX_MB || undefined,
 	S3_BUCKET: process.env.S3_BUCKET || undefined,
 	S3_ENDPOINT: process.env.S3_ENDPOINT || undefined,
 	S3_REGION: process.env.S3_REGION || undefined,

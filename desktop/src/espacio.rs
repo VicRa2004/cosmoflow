@@ -22,7 +22,8 @@ use crate::inicio::InicioView;
 use crate::modelos::Usuario;
 use crate::notas::NotasView;
 use crate::notificaciones::{EventoNotificaciones, NotificacionesView};
-use crate::organizaciones::OrganizacionesView;
+use crate::organizaciones::{DetalleOrg, OrganizacionesView};
+use crate::paleta::Paleta;
 use crate::papelera::PapeleraView;
 use crate::perfil::{EventoPerfil, PerfilView};
 use crate::plantillas::PlantillasView;
@@ -87,7 +88,7 @@ pub fn registrar_atajos(cx: &mut App) {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Seccion {
+enum Seccion {
     Inicio,
     Tareas,
     Notas,
@@ -112,7 +113,7 @@ pub enum EventoEspacio {
 }
 impl EventEmitter<EventoEspacio> for Espacio {}
 
-pub(crate) type Comando = Rc<dyn Fn(&mut Espacio, &mut Window, &mut Context<Espacio>)>;
+pub type Comando = Rc<dyn Fn(&mut Espacio, &mut Window, &mut Context<Espacio>)>;
 
 pub struct Espacio {
     usuario: Usuario,
@@ -293,15 +294,11 @@ impl Espacio {
             .clone()
     }
 
-    pub(crate) fn tareas(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Entity<TareasView> {
+    fn tareas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<TareasView> {
         Self::vista(&mut self.tareas, window, cx, TareasView::new)
     }
 
-    pub(crate) fn notas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<NotasView> {
+    fn notas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<NotasView> {
         Self::vista(&mut self.notas, window, cx, NotasView::new)
     }
 
@@ -325,7 +322,7 @@ impl Espacio {
         Self::vista(&mut self.plantillas, window, cx, PlantillasView::new)
     }
 
-    pub(crate) fn recordatorios(
+    fn recordatorios(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -370,7 +367,7 @@ impl Espacio {
         perfil
     }
 
-    pub(crate) fn ir(&mut self, seccion: Seccion, cx: &mut Context<Self>) {
+    fn ir(&mut self, seccion: Seccion, cx: &mut Context<Self>) {
         if seccion != self.seccion {
             self.historial.push(self.seccion);
             if self.historial.len() > MAX_HISTORIAL {
@@ -465,17 +462,39 @@ impl Espacio {
         match enlace {
             Enlace::NuevaTarea => self.nueva_tarea(window, cx),
             Enlace::TareaRapida => crate::tarea_rapida::abrir(cx),
-            Enlace::Tarea(id) => {
-                self.ir(Seccion::Tareas, cx);
-                self.tareas(window, cx)
-                    .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
-            }
-            Enlace::Nota(id) => {
-                self.ir(Seccion::Notas, cx);
-                self.notas(window, cx)
-                    .update(cx, |v, cx| v.seleccionar(id, window, cx));
-            }
+            Enlace::Tarea(id) => self.abrir_tarea(id, window, cx),
+            Enlace::Nota(id) => self.abrir_nota(id, window, cx),
         }
+    }
+
+    pub fn abrir_tarea(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.ir(Seccion::Tareas, cx);
+        self.tareas(window, cx)
+            .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+    }
+
+    pub fn abrir_nota(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.ir(Seccion::Notas, cx);
+        self.notas(window, cx)
+            .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+    }
+
+    pub fn abrir_recordatorio(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.ir(Seccion::Recordatorios, cx);
+        self.recordatorios(window, cx)
+            .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
+    }
+
+    pub fn abrir_en_organizacion(
+        &mut self,
+        org_id: i64,
+        detalle: DetalleOrg,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ir(Seccion::Organizaciones, cx);
+        self.organizaciones(window, cx)
+            .update(cx, |v, cx| v.abrir_detalle(org_id, detalle, window, cx));
     }
 
     fn nueva_nota(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -606,19 +625,7 @@ impl Espacio {
     }
 
     fn abrir_paleta(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let espacio = cx.entity().downgrade();
-        let paleta =
-            cx.new(|cx| crate::paleta::PaletaView::new(espacio, Self::comandos(), window, cx));
-        let foco_input = paleta.read(cx).input().clone();
-        window.open_dialog(cx, move |dialog, _, _| {
-            dialog
-                .w(px(520.))
-                .p_0()
-                .close_button(false)
-                .child(paleta.clone())
-        });
-        // `open_dialog` enfoca el propio diálogo; sin esto las flechas no llegan a la paleta.
-        foco_input.update(cx, |s, cx| s.focus(window, cx));
+        Paleta::abrir(cx.entity().downgrade(), Self::comandos(), window, cx);
     }
 }
 

@@ -31,18 +31,23 @@ const preparar = () => {
 			return n;
 		}),
 	};
+	const eventBus = {
+		publish: mock(async () => {}),
+		publishAll: mock(async () => {}),
+	};
 	const useCase = new ImportarNotasUseCase(
 		notaRepo as never,
 		carpetaRepo as never,
 		new ProyectosNota(notaRepo as never, { contexto: mock(async () => null) }),
 		{ ejecutar: (trabajo) => trabajo() },
+		eventBus,
 	);
-	return { useCase, carpetaRepo, notas };
+	return { useCase, carpetaRepo, notas, eventBus };
 };
 
 describe("ImportarNotasUseCase", () => {
 	it("reutiliza las carpetas existentes y crea solo las que faltan", async () => {
-		const { useCase, carpetaRepo, notas } = preparar();
+		const { useCase, carpetaRepo, notas, eventBus } = preparar();
 		const resultado = await useCase.ejecutar(USUARIO, {
 			notas: [
 				{
@@ -62,6 +67,12 @@ describe("ImportarNotasUseCase", () => {
 		});
 		expect(notas.map((n) => n.getDatos().carpetaId)).toEqual([10, 10, null]);
 		expect(notas[0]?.getDatos().contenido).toBe("[[Oporto]]");
+		expect(eventBus.publish).toHaveBeenCalledWith(
+			expect.objectContaining({
+				eventName: "nota.importadas",
+				data: { usuarioId: USUARIO, organizacionId: null, cantidad: 3 },
+			}),
+		);
 	});
 
 	it("rechaza un destino que no es del ámbito", async () => {

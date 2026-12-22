@@ -10,6 +10,7 @@ export const notasKeys = {
 	lists: () => [...notasKeys.all, "list"] as const,
 	list: (params: ObtenerNotasParams) => [...notasKeys.lists(), params] as const,
 	detalle: (id: number) => [...notasKeys.all, "detalle", id] as const,
+	lectura: (id: number) => [...notasKeys.all, "lectura", id] as const,
 	enlaces: (id: number) => [...notasKeys.all, "enlaces", id] as const,
 	versiones: (id: number) => [...notasKeys.all, "versiones", id] as const,
 	explorador: () => [...notasKeys.all, "explorador"] as const,
@@ -36,10 +37,17 @@ export function useExploradorNotas(params: ObtenerIndiceParams) {
 /**
  * Sin `id` no pide nada (alta). El editor solo lee el valor inicial: sin caché al
  * reabrir ni refresco al volver a la pestaña, para no autoguardar sobre datos viejos.
+ * En modo `lectura` usa una clave propia para que SSE sí la refresque sin tocar el editor.
  */
-export function useNotaQuery(id?: number) {
+export function useNotaQuery(
+	id?: number,
+	modo: "editor" | "lectura" = "editor",
+) {
 	return useQuery({
-		queryKey: notasKeys.detalle(id ?? 0),
+		queryKey:
+			modo === "lectura"
+				? notasKeys.lectura(id ?? 0)
+				: notasKeys.detalle(id ?? 0),
 		queryFn: id === undefined ? skipToken : () => notasApi.obtenerUno(id),
 		gcTime: 0,
 		refetchOnWindowFocus: false,

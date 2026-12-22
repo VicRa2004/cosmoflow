@@ -9,7 +9,7 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { openApiConfig } from "@/core/config/openapi";
 import { env } from "@/core/config/env";
 import { prisma } from "@/core/config/prisma";
-import { serveStatic } from "hono/bun";
+import { serveStatic } from "@hono/bun";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { existsSync } from "node:fs";
 import path from "node:path";

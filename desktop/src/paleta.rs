@@ -1,366 +1,322 @@
-//! Paleta de comandos (Ctrl+K / Cmd+K) con búsqueda global (`GET /api/busqueda`).
+//! Paleta (Ctrl/Cmd+K): comandos y, desde 2 caracteres, búsqueda global (`GET /api/busqueda`)
+//! en tareas, notas, recordatorios, proyectos y equipos, como `PaletaComandos` de la web.
 
-use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{ActiveTheme, Icon, h_flex, v_flex};
+use gpui_kit::component::*;
+use gpui_kit::component::{
+    ActiveTheme,
+    command::{Command, CommandGroup, CommandItem, CommandState},
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::espacio::{Comando, Espacio, Seccion};
+use crate::espacio::{Comando, Espacio};
 use crate::modelos::ResultadosBusqueda;
+use crate::organizaciones::DetalleOrg;
 
-const MIN_CARACTERES: usize = 2;
-const DEBOUNCE_MS: u64 = 200;
+/// Límites de `q` en el backend.
+const MIN_CONSULTA: usize = 2;
+const MAX_CONSULTA: usize = 100;
+/// Pausa al escribir antes de consultar al servidor.
+const ESPERA: Duration = Duration::from_millis(250);
 
-#[derive(Clone)]
-enum Accion {
-    Comando(Comando),
+/// Adónde lleva una fila de la paleta.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Destino {
+    /// Posición en la lista de comandos.
+    Comando(usize),
     Tarea(i64),
     Nota(i64),
     Recordatorio(i64),
-    Organizaciones,
+    Organizacion(i64, DetalleOrg),
 }
 
-#[derive(Clone)]
-struct ElementoPaleta {
-    etiqueta: SharedString,
-    icono: IconName,
-    grupo: &'static str,
-    accion: Accion,
-}
+type Fila = (SharedString, IconName, Destino);
 
-pub struct PaletaView {
+pub struct Paleta {
+    estado: Entity<CommandState>,
     espacio: WeakEntity<Espacio>,
     comandos: Vec<(&'static str, IconName, Comando)>,
-    busqueda: Entity<InputState>,
-    resultados: Option<ResultadosBusqueda>,
-    cargando: bool,
+    consulta: String,
+    resultados: ResultadosBusqueda,
     error: Option<SharedString>,
-    revision: u64,
-    activo: usize,
-    _sub: Subscription,
+    /// Al sustituirla se cancela la búsqueda anterior.
+    _busqueda: Task<()>,
 }
 
-impl PaletaView {
-    pub fn new(
+impl Paleta {
+    /// Abre la paleta en un diálogo con el cursor en el buscador.
+    pub fn abrir(
         espacio: WeakEntity<Espacio>,
         comandos: Vec<(&'static str, IconName, Comando)>,
         window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let busqueda = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Buscar tareas, notas, recordatorios, proyectos, comandos…")
-        });
-        let sub = cx.subscribe_in(&busqueda, window, |this, _, e, window, cx| {
-            if matches!(e, InputEvent::Change) {
-                this.al_cambiar_texto(window, cx);
-            }
-        });
-        Self {
+        cx: &mut App,
+    ) {
+        let estado = cx.new(|cx| CommandState::new(window, cx));
+        let paleta = cx.new(|_| Self {
+            estado: estado.clone(),
             espacio,
             comandos,
-            busqueda,
-            resultados: None,
-            cargando: false,
+            consulta: String::new(),
+            resultados: ResultadosBusqueda::default(),
             error: None,
-            revision: 0,
-            activo: 0,
-            _sub: sub,
-        }
+            _busqueda: Task::ready(()),
+        });
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .w(px(520.))
+                .p_0()
+                .close_button(false)
+                .child(paleta.clone())
+        });
+        // `open_dialog` enfoca el propio diálogo; sin esto las flechas no llegan a la paleta.
+        estado.update(cx, |s, cx| s.focus(window, cx));
     }
 
-    pub fn input(&self) -> &Entity<InputState> {
-        &self.busqueda
+    fn cargando(&self, valor: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.estado
+            .update(cx, |s, cx| s.set_loading(valor, window, cx));
     }
 
-    fn al_cambiar_texto(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.activo = 0;
-        self.revision += 1;
-        let revision = self.revision;
-        let consulta = self.busqueda.read(cx).value().trim().to_string();
-        if consulta.chars().count() < MIN_CARACTERES {
-            self.cargando = false;
-            self.error = None;
-            self.resultados = None;
+    fn consultar(&mut self, texto: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.consulta = texto.trim().chars().take(MAX_CONSULTA).collect();
+        self.error = None;
+        if self.consulta.chars().count() < MIN_CONSULTA {
+            self._busqueda = Task::ready(());
+            self.resultados = ResultadosBusqueda::default();
+            self.cargando(false, window, cx);
             cx.notify();
             return;
         }
-        self.cargando = true;
-        self.error = None;
-        cx.notify();
-
+        // Los resultados anteriores se quedan hasta que lleguen los nuevos.
+        self.cargando(true, window, cx);
         let api = crate::api(cx);
-        cx.spawn_in(window, async move |this, cx| {
-            cx.background_spawn(async move {
-                std::thread::sleep(Duration::from_millis(DEBOUNCE_MS));
-            })
-            .await;
-
-            let sigue_vigente = this
-                .read_with(cx, |v, _| v.revision == revision)
-                .unwrap_or(false);
-            if !sigue_vigente {
-                return;
-            }
-
-            let ruta = format!("/busqueda?q={}", crate::api::codificar(&consulta));
-            let res = cx
+        let ruta = format!("/busqueda?q={}", crate::api::codificar(&self.consulta));
+        self._busqueda = cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(ESPERA).await;
+            let r = cx
                 .background_spawn(async move { api.get::<ResultadosBusqueda>(&ruta) })
                 .await;
-
-            this.update(cx, |this, cx| {
-                if this.revision != revision {
-                    return;
-                }
-                this.cargando = false;
-                match res {
-                    Ok(datos) => {
-                        this.resultados = Some(datos);
-                        this.activo = 0;
-                    }
+            this.update_in(cx, |this, window, cx| {
+                this.cargando(false, window, cx);
+                match r {
+                    Ok(resultados) => this.resultados = resultados,
                     Err(e) => {
-                        this.resultados = None;
-                        this.error = Some(e.mensaje.into());
+                        this.resultados = ResultadosBusqueda::default();
+                        this.error = Some(
+                            if e.estado.is_none() {
+                                "Sin conexión: solo se muestran los comandos.".to_string()
+                            } else {
+                                format!("No se pudo buscar: {}", e.mensaje)
+                            }
+                            .into(),
+                        );
                     }
                 }
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
-    }
-
-    fn elementos(&self, cx: &App) -> Vec<ElementoPaleta> {
-        let filtro = self.busqueda.read(cx).value().trim().to_lowercase();
-        let mut lista = Vec::new();
-
-        for (etiqueta, icono, comando) in &self.comandos {
-            if filtro.is_empty() || etiqueta.to_lowercase().contains(&filtro) {
-                lista.push(ElementoPaleta {
-                    etiqueta: (*etiqueta).into(),
-                    icono: *icono,
-                    grupo: "Comandos",
-                    accion: Accion::Comando(Rc::clone(comando)),
-                });
-            }
-        }
-
-        if let Some(res) = &self.resultados {
-            for t in &res.tareas {
-                lista.push(ElementoPaleta {
-                    etiqueta: t.titulo.clone().into(),
-                    icono: IconName::ListTodo,
-                    grupo: "Tareas",
-                    accion: Accion::Tarea(t.id),
-                });
-            }
-            for n in &res.notas {
-                lista.push(ElementoPaleta {
-                    etiqueta: n.titulo.clone().into(),
-                    icono: IconName::StickyNote,
-                    grupo: "Notas",
-                    accion: Accion::Nota(n.id),
-                });
-            }
-            for r in &res.recordatorios {
-                lista.push(ElementoPaleta {
-                    etiqueta: r.titulo.clone().into(),
-                    icono: IconName::AlarmClock,
-                    grupo: "Recordatorios",
-                    accion: Accion::Recordatorio(r.id),
-                });
-            }
-            for p in &res.proyectos {
-                lista.push(ElementoPaleta {
-                    etiqueta: p.nombre.clone().into(),
-                    icono: IconName::Folder,
-                    grupo: "Proyectos",
-                    accion: Accion::Organizaciones,
-                });
-            }
-            for e in &res.equipos {
-                lista.push(ElementoPaleta {
-                    etiqueta: e.nombre.clone().into(),
-                    icono: IconName::Users,
-                    grupo: "Equipos",
-                    accion: Accion::Organizaciones,
-                });
-            }
-        }
-
-        lista
-    }
-
-    fn ejecutar(&self, accion: Accion, window: &mut Window, cx: &mut Context<Self>) {
-        window.close_dialog(cx);
-        let _ = self.espacio.update(cx, |espacio, cx| match accion {
-            Accion::Comando(cmd) => cmd(espacio, window, cx),
-            Accion::Tarea(id) => {
-                espacio.ir(Seccion::Tareas, cx);
-                espacio
-                    .tareas(window, cx)
-                    .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
-            }
-            Accion::Nota(id) => {
-                espacio.ir(Seccion::Notas, cx);
-                espacio
-                    .notas(window, cx)
-                    .update(cx, |v, cx| v.seleccionar(id, window, cx));
-            }
-            Accion::Recordatorio(id) => {
-                espacio.ir(Seccion::Recordatorios, cx);
-                espacio
-                    .recordatorios(window, cx)
-                    .update(cx, |v, cx| v.abrir_por_id(id, window, cx));
-            }
-            Accion::Organizaciones => {
-                espacio.ir(Seccion::Organizaciones, cx);
-            }
         });
+        cx.notify();
+    }
+
+    fn elegir(&mut self, destino: Destino, window: &mut Window, cx: &mut Context<Self>) {
+        window.close_dialog(cx);
+        // Los comandos se ejecutan aquí: el diálogo no está dentro del árbol del espacio, así
+        // que una Action despachada desde la paleta no le llegaría.
+        let comando = match destino {
+            Destino::Comando(i) => self.comandos.get(i).map(|(_, _, c)| c.clone()),
+            _ => None,
+        };
+        self.espacio
+            .update(cx, |e, cx| match destino {
+                Destino::Comando(_) => {
+                    if let Some(comando) = comando {
+                        comando(e, window, cx);
+                    }
+                }
+                Destino::Tarea(id) => e.abrir_tarea(id, window, cx),
+                Destino::Nota(id) => e.abrir_nota(id, window, cx),
+                Destino::Recordatorio(id) => e.abrir_recordatorio(id, window, cx),
+                Destino::Organizacion(org, detalle) => {
+                    e.abrir_en_organizacion(org, detalle, window, cx)
+                }
+            })
+            .ok();
     }
 }
 
-impl Render for PaletaView {
+impl Render for Paleta {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let items = self.elementos(cx);
-        let total = items.len();
-        let indice = if total == 0 {
-            0
-        } else {
-            self.activo.min(total - 1)
-        };
-        let items_tecla = items.clone();
-
-        let mut filas: Vec<AnyElement> = Vec::new();
-        let mut grupo_actual: Option<&'static str> = None;
-        for (i, item) in items.into_iter().enumerate() {
-            if grupo_actual != Some(item.grupo) {
-                grupo_actual = Some(item.grupo);
-                filas.push(
-                    div()
-                        .px_3()
-                        .pt_2()
-                        .pb_1()
-                        .text_xs()
-                        .font_semibold()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(item.grupo)
-                        .into_any_element(),
-                );
-            }
-            let seleccionado = i == indice;
-            let accion = item.accion;
-            filas.push(
-                h_flex()
-                    .id(("paleta-item", i))
-                    .mx_2()
-                    .px_2p5()
-                    .py_1p5()
-                    .gap_2p5()
-                    .rounded_md()
-                    .cursor_pointer()
-                    .when(seleccionado, |d| d.bg(cx.theme().accent))
-                    .hover(|d| d.bg(cx.theme().accent))
-                    .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                        if this.activo != i {
-                            this.activo = i;
-                            cx.notify();
-                        }
-                    }))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.ejecutar(accion.clone(), window, cx);
-                    }))
-                    .child(
-                        Icon::new(item.icono)
-                            .small()
-                            .text_color(cx.theme().muted_foreground),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .truncate()
-                            .text_sm()
-                            .text_color(cx.theme().foreground)
-                            .child(item.etiqueta),
-                    )
-                    .into_any_element(),
+        let grupos = grupos(
+            &self.consulta,
+            self.comandos.iter().map(|(t, i, _)| (*t, *i)),
+            &self.resultados,
+        );
+        let error = self.error.clone();
+        let paleta = cx.entity().downgrade();
+        let paleta_consulta = paleta.clone();
+        let mut command = Command::new(&self.estado)
+            // Filtra `grupos`: el servidor también busca en el contenido, que aquí no se ve.
+            .filterable(false)
+            .bordered(false)
+            .placeholder("Buscar tareas, notas, recordatorios, proyectos, equipos o comandos…")
+            .max_h(px(400.))
+            .empty(|_, _, cx| {
+                div()
+                    .py_6()
+                    .text_center()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("Sin resultados")
+            });
+        for (titulo, filas) in &grupos {
+            command = command.group(
+                CommandGroup::new().label(*titulo).items(
+                    filas
+                        .iter()
+                        .map(|(t, i, _)| CommandItem::new().label(t.clone()).icon(*i)),
+                ),
             );
         }
-
-        v_flex()
-            .w_full()
-            .capture_key_down(cx.listener(move |this, e: &KeyDownEvent, window, cx| {
-                match e.keystroke.key.as_str() {
-                    "escape" => {
-                        window.close_dialog(cx);
-                    }
-                    "up" if !items_tecla.is_empty() => {
-                        cx.stop_propagation();
-                        this.activo = if indice == 0 {
-                            items_tecla.len() - 1
-                        } else {
-                            indice - 1
-                        };
-                        cx.notify();
-                    }
-                    "down" if !items_tecla.is_empty() => {
-                        cx.stop_propagation();
-                        this.activo = (indice + 1) % items_tecla.len();
-                        cx.notify();
-                    }
-                    "enter" => {
-                        if let Some(item) = items_tecla.get(indice) {
-                            cx.stop_propagation();
-                            this.ejecutar(item.accion.clone(), window, cx);
-                        }
-                    }
-                    _ => {}
-                }
-            }))
-            .child(
-                div()
-                    .p_2()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .child(
-                        Input::new(&self.busqueda)
-                            .cleanable(true)
-                            .when(self.cargando, |i| i.suffix(Spinner::new().small())),
-                    ),
-            )
-            .when_some(self.error.clone(), |d, err| {
-                d.child(
+        command
+            .when_some(error, |c, e| {
+                c.footer(move |_, _, cx| {
                     div()
                         .px_3()
                         .py_2()
                         .text_xs()
-                        .text_color(cx.theme().danger)
-                        .child(err),
-                )
+                        .text_color(cx.theme().muted_foreground)
+                        .child(e.clone())
+                })
             })
-            .child(
-                div()
-                    .id("paleta-lista")
-                    .max_h(px(360.))
-                    .overflow_y_scroll()
-                    .py_1()
-                    .children(filas)
-                    .when(total == 0 && !self.cargando, |d| {
-                        d.child(
-                            div()
-                                .px_3()
-                                .py_6()
-                                .text_center()
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .child("Sin resultados"),
-                        )
-                    }),
-            )
+            .on_query(move |texto, window, cx| {
+                paleta_consulta
+                    .update(cx, |p, cx| p.consultar(texto, window, cx))
+                    .ok();
+            })
+            .on_cancel(|window, cx| window.close_dialog(cx))
+            .on_confirm(move |indice, window, cx| {
+                let destino = grupos
+                    .get(indice.section)
+                    .and_then(|(_, filas)| filas.get(indice.row))
+                    .map(|(_, _, d)| *d);
+                if let Some(destino) = destino {
+                    paleta
+                        .update(cx, |p, cx| p.elegir(destino, window, cx))
+                        .ok();
+                }
+            })
+    }
+}
+
+/// Minúsculas y sin tildes: «telefono» encuentra «Teléfono».
+fn normalizar(texto: &str) -> String {
+    texto
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' => 'a',
+            'é' => 'e',
+            'í' => 'i',
+            'ó' => 'o',
+            'ú' | 'ü' => 'u',
+            'ñ' => 'n',
+            _ => c,
+        })
+        .collect()
+}
+
+/// Grupos con filas, en orden: los comandos que coinciden y lo encontrado por tipo.
+fn grupos(
+    consulta: &str,
+    comandos: impl Iterator<Item = (&'static str, IconName)>,
+    r: &ResultadosBusqueda,
+) -> Vec<(&'static str, Vec<Fila>)> {
+    let consulta = normalizar(consulta);
+    let comandos: Vec<Fila> = comandos
+        .enumerate()
+        .filter(|(_, (t, _))| normalizar(t).contains(&consulta))
+        .map(|(i, (t, icono))| (t.into(), icono, Destino::Comando(i)))
+        .collect();
+    let tareas = r.tareas.iter().map(|t| {
+        let titulo = t.titulo.clone().into();
+        (titulo, IconName::ListTodo, Destino::Tarea(t.id))
+    });
+    let notas = r.notas.iter().map(|n| {
+        let titulo = n.titulo.clone().into();
+        (titulo, IconName::StickyNote, Destino::Nota(n.id))
+    });
+    let recordatorios = r.recordatorios.iter().map(|r| {
+        let titulo = r.titulo.clone().into();
+        (titulo, IconName::AlarmClock, Destino::Recordatorio(r.id))
+    });
+    let proyectos = r.proyectos.iter().map(|p| {
+        let destino = Destino::Organizacion(p.organizacion_id, DetalleOrg::Proyecto(p.id));
+        (p.nombre.clone().into(), IconName::Folder, destino)
+    });
+    let equipos = r.equipos.iter().map(|e| {
+        let destino = Destino::Organizacion(e.organizacion_id, DetalleOrg::Equipo(e.id));
+        (e.nombre.clone().into(), IconName::Users, destino)
+    });
+    let mut grupos = vec![
+        ("Comandos", comandos),
+        ("Tareas", tareas.collect()),
+        ("Notas", notas.collect()),
+        ("Recordatorios", recordatorios.collect()),
+        ("Proyectos", proyectos.collect()),
+        ("Equipos", equipos.collect()),
+    ];
+    grupos.retain(|(_, filas)| !filas.is_empty());
+    grupos
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Destino, DetalleOrg, IconName, ResultadosBusqueda, grupos};
+
+    const COMANDOS: [(&str, IconName); 2] = [
+        ("Ir a configuración", IconName::Settings),
+        ("Nueva nota", IconName::FilePlus),
+    ];
+
+    #[test]
+    fn filtra_comandos_sin_tildes_y_conserva_su_posicion() {
+        let vacio = ResultadosBusqueda::default();
+        let g = grupos("", COMANDOS.into_iter(), &vacio);
+        assert_eq!((g.len(), g[0].1.len()), (1, 2));
+        let g = grupos("NOTA", COMANDOS.into_iter(), &vacio);
+        assert_eq!(g[0].1[0].2, Destino::Comando(1));
+        let g = grupos("configuracion", COMANDOS.into_iter(), &vacio);
+        assert_eq!(g[0].1[0].2, Destino::Comando(0));
+        assert!(grupos("zzz", COMANDOS.into_iter(), &vacio).is_empty());
+    }
+
+    #[test]
+    fn muestra_lo_encontrado_aunque_el_titulo_no_coincida_y_omite_grupos_vacios() {
+        let r: ResultadosBusqueda = serde_json::from_value(serde_json::json!({
+            "tareas": [{ "id": 4, "titulo": "Compra" }],
+            "notas": [],
+            "recordatorios": [{ "id": 7, "titulo": "Pagar dominio" }],
+            "proyectos": [{ "id": 2, "nombre": "Web", "organizacionId": 9 }],
+            "equipos": [{ "id": 3, "nombre": "Diseño", "organizacionId": 9 }],
+        }))
+        .unwrap();
+        let g = grupos("zzz", COMANDOS.into_iter(), &r);
+        let destinos: Vec<_> = g.iter().map(|(t, f)| (*t, f[0].2)).collect();
+        assert_eq!(
+            destinos,
+            [
+                ("Tareas", Destino::Tarea(4)),
+                ("Recordatorios", Destino::Recordatorio(7)),
+                (
+                    "Proyectos",
+                    Destino::Organizacion(9, DetalleOrg::Proyecto(2))
+                ),
+                ("Equipos", Destino::Organizacion(9, DetalleOrg::Equipo(3))),
+            ]
+        );
     }
 }

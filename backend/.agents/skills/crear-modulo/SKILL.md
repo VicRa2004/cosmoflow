@@ -1,5 +1,6 @@
 ---
-nombre: crear-modulo
+
+name: crear-modulo
 description: "Guía paso a paso para crear un módulo nuevo del backend (domain → application → infrastructure, cableado en su module.ts y checklist). Úsala al crear o ampliar un módulo en src/modules/ o src/core/, o al añadir una entidad, caso de uso, repositorio, controlador o router."
 ---
 
@@ -42,9 +43,9 @@ src/modules/<nombre>/
 
 ---
 
-## Nota:
+## ¿`core/` o `modules/`?
 
-Un modulo puede ir dentro de core si va ser usando por otros modulos o tiene mucha logica compartida.
+Un módulo va en `src/core/` solo si lo usan otros módulos o tiene mucha lógica compartida; si no, en `src/modules/`.
 
 ## Orden de creación: de adentro hacia afuera
 
@@ -61,19 +62,7 @@ Un modulo puede ir dentro de core si va ser usando por otros modulos o tiene muc
 - **Mappers** — transforman Entidad → DTO
 - **Use Cases** — método obligatorio `ejecutar`. Reciben las interfaces del dominio por constructor (sin decoradores)
 
-```typescript
-export class CrearUsuarioUseCase {
-  constructor(
-    private readonly usuarioRepository: UsuarioRepository,
-  ) {}
-
-  async ejecutar(dto: CrearUsuarioDto): Promise<UsuarioDto> {
-    const usuario = Usuario.crear(dto);
-    await this.usuarioRepository.crear(usuario);
-    return UsuarioMapper.toDto(usuario);
-  }
-}
-```
+Referencia: `src/core/usuario/application/useCases/CrearUsuarioUseCase.ts` (comprueba duplicados, y guarda y publica los eventos dentro del mismo `uow.ejecutar`).
 
 ### 3. Infrastructure
 
@@ -81,7 +70,7 @@ export class CrearUsuarioUseCase {
 
 ```typescript
 export class PrismaUsuarioRepository implements UsuarioRepository {
-  // implementación con PrismaClient
+	// implementación con PrismaClient
 }
 ```
 
@@ -89,24 +78,27 @@ export class PrismaUsuarioRepository implements UsuarioRepository {
 
 ```typescript
 export class UsuarioController extends BaseController {
-  // Objeto con nombres y no posicional: varios casos de uso tienen la misma forma (`ejecutar(id)`).
-  constructor(
-    private readonly useCases: { crear: CrearUsuarioUseCase; obtenerUno: ObtenerUsuarioUseCase },
-  ) {
-    super();
-  }
+	// Objeto con nombres y no posicional: varios casos de uso tienen la misma forma (`ejecutar(id)`).
+	constructor(
+		private readonly useCases: {
+			crear: CrearUsuarioUseCase;
+			obtenerUno: ObtenerUsuarioUseCase;
+		},
+	) {
+		super();
+	}
 
-  crear = (c: Context): Promise<Response> =>
-    this.executeSafely(c, async () => {
-      const dto = validate(crearUsuarioSchema, await c.req.json());
-      return this.created(c, await this.useCases.crear.ejecutar(dto));
-    });
+	crear = (c: Context): Promise<Response> =>
+		this.executeSafely(c, async () => {
+			const dto = validate(crearUsuarioSchema, await c.req.json());
+			return this.created(c, await this.useCases.crear.ejecutar(dto));
+		});
 
-  obtenerUno = (c: Context): Promise<Response> =>
-    this.executeSafely(c, async () => {
-      const { id } = validate(usuarioIdSchema, c.req.param());
-      return this.ok(c, await this.useCases.obtenerUno.ejecutar(id));
-    });
+	obtenerUno = (c: Context): Promise<Response> =>
+		this.executeSafely(c, async () => {
+			const { id } = validate(usuarioIdSchema, c.req.param());
+			return this.ok(c, await this.useCases.obtenerUno.ejecutar(id));
+		});
 }
 ```
 
@@ -114,20 +106,24 @@ export class UsuarioController extends BaseController {
 
 ```typescript
 export class UsuarioRouter {
-  public readonly router = new OpenAPIHono();
+	public readonly router = new OpenAPIHono();
 
-  constructor(private readonly controller: UsuarioController) {
-    // Documentación OpenAPI generada desde los mismos schemas Zod del controlador
-    this.router.openAPIRegistry.registerPath({
-      method: "post",
-      path: "/",
-      tags: ["Usuarios"],
-      summary: "Crear un nuevo usuario",
-      request: { body: { content: { "application/json": { schema: crearUsuarioSchema } } } },
-      responses: { 201: jsonResponse(usuarioDtoSchema, "Usuario creado") },
-    });
-    this.router.post("/", this.controller.crear);
-  }
+	constructor(private readonly controller: UsuarioController) {
+		// Documentación OpenAPI generada desde los mismos schemas Zod del controlador
+		this.router.openAPIRegistry.registerPath({
+			method: "post",
+			path: "/",
+			tags: ["Usuarios"],
+			summary: "Crear un nuevo usuario",
+			request: {
+				body: {
+					content: { "application/json": { schema: crearUsuarioSchema } },
+				},
+			},
+			responses: { 201: jsonResponse(usuarioDtoSchema, "Usuario creado") },
+		});
+		this.router.post("/", this.controller.crear);
+	}
 }
 ```
 

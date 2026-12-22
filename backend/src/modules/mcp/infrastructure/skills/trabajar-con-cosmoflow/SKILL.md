@@ -1,4 +1,5 @@
 ---
+
 name: trabajar-con-cosmoflow
 description: Cómo usar las herramientas de Cosmoflow (tareas, notas, proyectos y equipos) sin inventar ids ni romper datos. Úsala antes de crear, mover o editar tareas o notas de Cosmoflow, o cuando el usuario pida ver sus pendientes.
 ---

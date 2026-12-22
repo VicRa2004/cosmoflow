@@ -87,6 +87,7 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 				password: randomBytes(32).toString("hex"),
 				googleId: null,
 				avatar: null,
+				fechaNacimiento: null,
 				emailVerificadoEn: null,
 				isActivo: false,
 				deletedAt: new Date(),
@@ -100,69 +101,84 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 	}
 
 	async exportar(usuarioId: number): Promise<DatosExportados> {
-		const [tareas, notas, carpetas, recordatorios] = await Promise.all([
-			prisma.tarea.findMany({
-				where: { usuarioId, deletedAt: null },
-				orderBy: { id: "asc" },
-				select: {
-					id: true,
-					titulo: true,
-					contenido: true,
-					estado: true,
-					prioridad: true,
-					fechaInicio: true,
-					fechaVencimiento: true,
-					organizacionId: true,
-					equipoId: true,
-					proyectoId: true,
-					createdAt: true,
-					updatedAt: true,
-					subtareas: {
-						orderBy: { orden: "asc" },
-						select: { titulo: true, completada: true },
+		const [usuario, tareas, notas, carpetas, recordatorios] = await Promise.all(
+			[
+				prisma.usuario.findUniqueOrThrow({
+					where: { id: usuarioId },
+					select: { fechaNacimiento: true },
+				}),
+				prisma.tarea.findMany({
+					where: { usuarioId, deletedAt: null },
+					orderBy: { id: "asc" },
+					select: {
+						id: true,
+						titulo: true,
+						contenido: true,
+						estado: true,
+						prioridad: true,
+						fechaInicio: true,
+						fechaVencimiento: true,
+						organizacionId: true,
+						equipoId: true,
+						proyectoId: true,
+						createdAt: true,
+						updatedAt: true,
+						subtareas: {
+							orderBy: { orden: "asc" },
+							select: { titulo: true, completada: true },
+						},
 					},
-				},
-			}),
-			prisma.nota.findMany({
-				where: { usuarioId, deletedAt: null },
-				orderBy: { id: "asc" },
-				select: {
-					id: true,
-					titulo: true,
-					contenido: true,
-					carpetaId: true,
-					organizacionId: true,
-					proyectoId: true,
-					createdAt: true,
-					updatedAt: true,
-				},
-			}),
-			prisma.carpetaNota.findMany({
-				where: { usuarioId, deletedAt: null },
-				select: { id: true, nombre: true, padreId: true },
-			}),
-			prisma.recordatorio.findMany({
-				where: { usuarioId, deletedAt: null },
-				orderBy: { id: "asc" },
-				select: {
-					id: true,
-					titulo: true,
-					descripcion: true,
-					estado: true,
-					zonaHoraria: true,
-					fechaInicio: true,
-					horaLocal: true,
-					tipoRepeticion: true,
-					intervalo: true,
-					diasSemana: true,
-					fechaFin: true,
-					maxRepeticiones: true,
-					organizacionId: true,
-					createdAt: true,
-					updatedAt: true,
-				},
-			}),
-		]);
-		return { tareas, notas, carpetas, recordatorios };
+				}),
+				prisma.nota.findMany({
+					where: { usuarioId, deletedAt: null },
+					orderBy: { id: "asc" },
+					select: {
+						id: true,
+						titulo: true,
+						contenido: true,
+						carpetaId: true,
+						organizacionId: true,
+						proyectoId: true,
+						createdAt: true,
+						updatedAt: true,
+					},
+				}),
+				prisma.carpetaNota.findMany({
+					where: { usuarioId, deletedAt: null },
+					select: { id: true, nombre: true, padreId: true },
+				}),
+				prisma.recordatorio.findMany({
+					where: { usuarioId, deletedAt: null },
+					orderBy: { id: "asc" },
+					select: {
+						id: true,
+						titulo: true,
+						descripcion: true,
+						estado: true,
+						zonaHoraria: true,
+						fechaInicio: true,
+						horaLocal: true,
+						tipoRepeticion: true,
+						intervalo: true,
+						diasSemana: true,
+						fechaFin: true,
+						maxRepeticiones: true,
+						organizacionId: true,
+						createdAt: true,
+						updatedAt: true,
+					},
+				}),
+			],
+		);
+		return {
+			perfil: {
+				fechaNacimiento:
+					usuario.fechaNacimiento?.toISOString().slice(0, 10) ?? null,
+			},
+			tareas,
+			notas,
+			carpetas,
+			recordatorios,
+		};
 	}
 }

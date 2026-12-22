@@ -47,7 +47,9 @@ export function TareaLecturaPage({ id }: { id: number }) {
 	const volver = () =>
 		puedeVolver ? router.history.back() : navigate({ to: "/tareas" });
 
-	if (error) throw error;
+	// Al borrarla su recarga da 404: lanzarlo desmontaría la página y no se ejecutaría `volver`.
+	const seEstaBorrando = eliminar.variables === id && !eliminar.isError;
+	if (error && !seEstaBorrando) throw error;
 	if (!tarea) {
 		return (
 			<div className="flex justify-center py-16 text-tinta-tenue">

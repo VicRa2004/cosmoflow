@@ -57,4 +57,11 @@ describe("ContenidoMarkdown", () => {
 			"[Plan (Q1)](wikilink:Plan%20%28Q1%29) y [el plan](wikilink:Plan%23Fase%202) ![[foto.png]]",
 		);
 	});
+
+	it("envuelve las tablas en un contenedor con scroll lateral", () => {
+		const salida = html("| Col A | Col B |\n| --- | --- |\n| 1 | 2 |");
+
+		expect(salida).toContain('<div class="markdown-tabla"><table>');
+		expect(salida).toContain("<th>Col A</th>");
+	});
 });

@@ -1,4 +1,5 @@
 ---
+
 name: planear-semana
 description: Reparte las tareas pendientes de Cosmoflow en los próximos 7 días según prioridad y vencimiento, y propone fechas nuevas. Úsala cuando el usuario quiera planear la semana u organizar su carga de trabajo.
 ---

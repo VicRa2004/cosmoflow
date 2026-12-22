@@ -6,19 +6,20 @@ export function PrivacidadPage() {
 	return (
 		<PaginaLegal
 			titulo="Política de privacidad"
-			subtitulo="Qué datos guarda Cosmoflow (web, escritorio y Android) y qué puedes hacer con ellos. Última actualización: 29 de noviembre de 2026."
+			subtitulo="Qué datos guarda Cosmoflow (web, escritorio y Android) y qué puedes hacer con ellos. Última actualización: 19 de diciembre de 2026."
 		>
 			<Seccion titulo="Qué datos guardamos">
 				<ul>
 					<li>
 						<strong>Cuenta:</strong> nombre, correo, contraseña (cifrada con
-						hash, nunca en claro) y foto de perfil si la subes. Si entras con
-						Google, recibimos tu nombre y tu correo de Google.
+						hash, nunca en claro), foto de perfil si la subes y fecha de
+						nacimiento si la indicas (solo la ves tú). Si entras con Google,
+						recibimos tu nombre y tu correo de Google.
 					</li>
 					<li>
 						<strong>Tu contenido:</strong> tareas, notas, carpetas, tags,
-						comentarios, imágenes adjuntas y las organizaciones, equipos y
-						proyectos en los que participas.
+						comentarios, las imágenes y archivos que adjuntas (con su nombre) y
+						las organizaciones, equipos y proyectos en los que participas.
 					</li>
 					<li>
 						<strong>Datos técnicos:</strong> sesiones y tokens de acceso, el

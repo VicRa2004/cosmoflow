@@ -4,7 +4,7 @@ Monorepo con `backend/`, `frontend/`, `mobile/` (Flutter) y `desktop/` (Rust + G
 
 ## Stack
 
-- **Gestor del monorepo e instalación:** pnpm (v11+). El `pnpm-lock.yaml` de la raíz es la única fuente de verdad.
+- **Gestor del monorepo e instalación:** pnpm (v12+). El `pnpm-lock.yaml` de la raíz es la única fuente de verdad.
 - **Backend:** Bun + Hono + Prisma 7 + PostgreSQL. Se **ejecuta** con Bun, ver `backend/AGENTS.md`.
 - **Frontend:** Vite + React 19 + TypeScript + TanStack Suite (Query, Router, Form) + Tailwind CSS v4. Se ejecuta con Vite en dev (`pnpm dev:frontend`), ver `frontend/AGENTS.md`.
 - **Linter/formatter:** Biome en la raíz (`biome.json`). Sin configs locales.
@@ -71,6 +71,8 @@ Bun solo ejecuta el backend: `dev`, `test`, `start`, `scripts/*`, `prisma.seed`.
 Una sola versión SemVer para todo el monorepo, empezando en `0.0.1`. Vive en `package.json` (raíz, `backend/`, `frontend/`), `mobile/pubspec.yaml` (`X.Y.Z+1`) y `desktop/Cargo.toml`; la web la muestra en el menú de usuario y la app en Perfil.
 
 Para publicar: `pnpm version:bump X.Y.Z` (actualiza todos), commit, y `git tag vX.Y.Z && git push --tags`. El workflow `APK Android` (`.github/workflows/mobile.yml`) comprueba que tag y archivos coinciden, compila el APK y lo adjunta a un Release de GitHub. También se puede lanzar a mano desde Actions (deja el APK como artefacto). Además genera el `.aab` para Google Play: proceso y requisitos en [docs/google-play.md](docs/google-play.md).
+
+La política completa de versionado, ramas/tags y mantenimiento del historial de cambios está en [docs/actualizaciones.md](docs/actualizaciones.md) y [CHANGELOG.md](CHANGELOG.md).
 
 ## Idioma del código
 

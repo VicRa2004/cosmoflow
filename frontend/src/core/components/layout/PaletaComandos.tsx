@@ -2,7 +2,9 @@ import { useNavigate } from "@tanstack/react-router";
 import {
 	AlarmClock,
 	Building2,
+	ChartColumn,
 	FolderKanban,
+	LayoutTemplate,
 	ListTodo,
 	type LucideIcon,
 	Plus,
@@ -141,6 +143,20 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 			icono: AlarmClock,
 			visible: puede("recordatorios:leer"),
 			ejecutar: () => navigate({ to: "/recordatorios" }),
+		},
+		{
+			id: "metricas",
+			etiqueta: "Mis métricas",
+			icono: ChartColumn,
+			visible: puede("tareas:leer"),
+			ejecutar: () => navigate({ to: "/dashboard/metricas" }),
+		},
+		{
+			id: "plantillas",
+			etiqueta: "Ver plantillas",
+			icono: LayoutTemplate,
+			visible: puede("tareas:leer"),
+			ejecutar: () => navigate({ to: "/plantillas" }),
 		},
 	];
 	const filtro = normalizar(texto.trim());

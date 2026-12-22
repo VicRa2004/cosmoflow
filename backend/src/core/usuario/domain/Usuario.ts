@@ -4,6 +4,7 @@ import { EntityId } from "@/core/shared/domain/EntityId";
 import { UsuarioActualizadoEvent } from "./event/UsuarioActualizadoEvent";
 import { UsuarioCreadoEvent } from "./event/UsuarioCreadoEvent";
 import { UsuarioEliminadoEvent } from "./event/UsuarioEliminadoEvent";
+import { validarFechaNacimiento } from "./value-objects/FechaNacimiento";
 
 export class Usuario extends Entity {
 	private nombre: string;
@@ -15,6 +16,8 @@ export class Usuario extends Entity {
 	private emailVerificado: boolean;
 	/** Clave del archivo en el almacenamiento, o `null` sin avatar. */
 	private avatar: string | null;
+	/** Día civil (`AAAA-MM-DD`) de nacimiento, privado del propio usuario. */
+	private fechaNacimiento: string | null;
 
 	// El constructor es privado para forzar el uso del Factory Method
 	private constructor(
@@ -26,6 +29,7 @@ export class Usuario extends Entity {
 		roles: string[],
 		emailVerificado: boolean,
 		avatar: string | null,
+		fechaNacimiento: string | null,
 	) {
 		super(id);
 		this.nombre = nombre;
@@ -35,6 +39,7 @@ export class Usuario extends Entity {
 		this.roles = roles;
 		this.emailVerificado = emailVerificado;
 		this.avatar = avatar;
+		this.fechaNacimiento = fechaNacimiento;
 	}
 
 	// Crear un usuario NUEVO desde la interfaz de usuario
@@ -56,6 +61,7 @@ export class Usuario extends Entity {
 			roles,
 			false,
 			null,
+			null,
 		);
 
 		return usuario;
@@ -71,6 +77,7 @@ export class Usuario extends Entity {
 		roles: string[],
 		emailVerificado = false,
 		avatar: string | null = null,
+		fechaNacimiento: string | null = null,
 	): Usuario {
 		const entityId = new EntityId(id);
 		const emailVo = new Email(emailTexto);
@@ -84,6 +91,7 @@ export class Usuario extends Entity {
 			roles,
 			emailVerificado,
 			avatar,
+			fechaNacimiento,
 		);
 	}
 
@@ -107,6 +115,9 @@ export class Usuario extends Entity {
 	}
 	getAvatar() {
 		return this.avatar;
+	}
+	getFechaNacimiento() {
+		return this.fechaNacimiento;
 	}
 
 	// Comportamiento de dominio
@@ -134,6 +145,17 @@ export class Usuario extends Entity {
 		this.avatar = clave;
 		this.addDomainEvent(
 			new UsuarioActualizadoEvent({ id: this.getId(), campos: ["avatar"] }),
+		);
+	}
+
+	public cambiarFechaNacimiento(fecha: string | null, hoy?: string): void {
+		this.fechaNacimiento =
+			fecha === null ? null : validarFechaNacimiento(fecha, hoy);
+		this.addDomainEvent(
+			new UsuarioActualizadoEvent({
+				id: this.getId(),
+				campos: ["fechaNacimiento"],
+			}),
 		);
 	}
 

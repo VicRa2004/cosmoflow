@@ -53,6 +53,9 @@ const recordatorioExportadoSchema = z.object({
 
 export const datosExportadosSchema = z
 	.object({
+		perfil: z.object({
+			fechaNacimiento: z.iso.date().nullable(),
+		}),
 		tareas: z.array(tareaExportadaSchema),
 		notas: z.array(notaExportadaSchema),
 		carpetas: z.array(

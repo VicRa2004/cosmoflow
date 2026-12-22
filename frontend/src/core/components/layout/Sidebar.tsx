@@ -2,9 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { usePermisos } from "@/core/auth/usePermisos";
 import { cn } from "@/core/utils/cn";
-import { Marca } from "./Marca";
-import { OrganizacionesNav } from "@/modules/organizaciones/components/OrganizacionesNav";
-import { claseEnlaceLateral, NAVEGACION } from "./navegacion";
+import { OrganizacionActivaNav } from "@/modules/organizaciones/components/OrganizacionActivaNav";
+import { SelectorOrganizacion } from "@/modules/organizaciones/components/SelectorOrganizacion";
+import { useOrganizacionSeleccionada } from "@/modules/organizaciones/hooks/useOrganizacionSeleccionada";
+import {
+	claseEnlaceLateral,
+	type GrupoNavegacion,
+	NAVEGACION_ADMIN,
+	NAVEGACION_PERSONAL,
+} from "./navegacion";
 
 interface SidebarProps {
 	colapsado?: boolean;
@@ -14,68 +20,52 @@ interface SidebarProps {
 	onNavegar?: () => void;
 }
 
-/** Contenido del menú lateral: marca, grupos visibles según permisos y botón de colapsar. */
+/** Contenido del menú lateral: selector de organización, navegación y botón de colapsar. */
 export function Sidebar({
 	colapsado = false,
 	onAlternar,
 	onNavegar,
 }: SidebarProps) {
 	const { puede, esAdmin } = usePermisos();
-	const grupos = NAVEGACION.map((grupo) => ({
+	const { habilitado, organizacionActiva } = useOrganizacionSeleccionada();
+
+	const filtrar = (grupo: GrupoNavegacion): GrupoNavegacion => ({
 		...grupo,
 		items: grupo.items.filter(
 			(item) => puede(item.permiso) && (!item.soloAdmin || esAdmin),
 		),
-	})).filter((grupo) => grupo.items.length > 0);
+	});
+
+	const personal = filtrar(NAVEGACION_PERSONAL);
+	const admin = filtrar(NAVEGACION_ADMIN);
 
 	return (
 		<div className="flex h-full flex-col bg-lateral [color-scheme:dark]">
-			<Link
-				to="/"
-				onClick={onNavegar}
-				className={cn(
-					"flex h-14 shrink-0 items-center gap-2.5 px-4 text-[15px] font-semibold tracking-tight text-lateral-tinta",
-					colapsado && "justify-center px-0",
-				)}
-			>
-				<Marca />
-				<span className={cn(colapsado && "sr-only")}>Cosmoflow</span>
-			</Link>
+			<SelectorOrganizacion colapsado={colapsado} onNavegar={onNavegar} />
 
-			<nav aria-label="Principal" className="flex-1 overflow-y-auto px-3 pb-4">
-				{grupos.map((grupo) => (
-					<div key={grupo.titulo} className="mt-4 first:mt-1">
-						{colapsado ? (
-							<hr className="mx-2 mb-3 border-lateral-borde" />
-						) : (
-							<p className="px-2 pb-1.5 text-xs font-medium text-lateral-tenue">
-								{grupo.titulo}
-							</p>
-						)}
-						<ul className="space-y-0.5">
-							{grupo.items.map(({ to, etiqueta, icono: Icono }) => (
-								<li key={to}>
-									<Link
-										to={to}
-										onClick={onNavegar}
-										title={colapsado ? etiqueta : undefined}
-										className={claseEnlaceLateral(colapsado)}
-									>
-										<Icono
-											aria-hidden
-											className="size-4 shrink-0 text-lateral-tenue group-[.active]:text-lateral-acento"
-										/>
-										<span className={cn("truncate", colapsado && "sr-only")}>
-											{etiqueta}
-										</span>
-									</Link>
-								</li>
-							))}
-						</ul>
-					</div>
-				))}
-				{puede("organizaciones:leer") && (
-					<OrganizacionesNav colapsado={colapsado} onNavegar={onNavegar} />
+			<nav aria-label="Principal" className="flex-1 overflow-y-auto px-3 py-3">
+				{personal.items.length > 0 && (
+					<GrupoSidebar
+						grupo={personal}
+						colapsado={colapsado}
+						onNavegar={onNavegar}
+					/>
+				)}
+
+				{habilitado && (
+					<OrganizacionActivaNav
+						organizacion={organizacionActiva}
+						colapsado={colapsado}
+						onNavegar={onNavegar}
+					/>
+				)}
+
+				{admin.items.length > 0 && (
+					<GrupoSidebar
+						grupo={admin}
+						colapsado={colapsado}
+						onNavegar={onNavegar}
+					/>
 				)}
 			</nav>
 
@@ -101,6 +91,48 @@ export function Sidebar({
 					</button>
 				</div>
 			)}
+		</div>
+	);
+}
+
+function GrupoSidebar({
+	grupo,
+	colapsado,
+	onNavegar,
+}: {
+	grupo: GrupoNavegacion;
+	colapsado: boolean;
+	onNavegar?: () => void;
+}) {
+	return (
+		<div className="mt-4 first:mt-0">
+			{colapsado ? (
+				<hr className="mx-2 mb-3 border-lateral-borde" />
+			) : (
+				<p className="px-2 pb-1.5 text-xs font-medium text-lateral-tenue">
+					{grupo.titulo}
+				</p>
+			)}
+			<ul className="space-y-0.5">
+				{grupo.items.map(({ to, etiqueta, icono: Icono }) => (
+					<li key={to}>
+						<Link
+							to={to}
+							onClick={onNavegar}
+							title={colapsado ? etiqueta : undefined}
+							className={claseEnlaceLateral(colapsado)}
+						>
+							<Icono
+								aria-hidden
+								className="size-4 shrink-0 text-lateral-tenue group-[.active]:text-lateral-acento"
+							/>
+							<span className={cn("truncate", colapsado && "sr-only")}>
+								{etiqueta}
+							</span>
+						</Link>
+					</li>
+				))}
+			</ul>
 		</div>
 	);
 }

@@ -202,6 +202,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
         isFijada: tarea.isFijada,
         tagIds: tarea.tagIds,
         responsableIds: tarea.responsableIds,
+        asignadoPor: tarea.asignadoPor,
         revisorIds: tarea.revisorIds,
         subtareas: nuevas,
         organizacionId: tarea.organizacionId,
@@ -381,15 +382,34 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
     final puedeActualizar = store.puede('tareas:actualizar');
     final puedeMarcar =
         puedeActualizar && tarea.estado != EstadoTarea.cancelada;
+    ({String nombre, String? avatarUrl}) resolverPersona(int id) {
+      final dto = _miembrosDto.where((m) => m.usuarioId == id).firstOrNull;
+      if (dto != null) {
+        return (nombre: dto.nombre, avatarUrl: dto.avatarUrl);
+      }
+      final m = _miembros.where((r) => r.id == id).firstOrNull;
+      return (nombre: m?.nombre ?? '…', avatarUrl: null);
+    }
+
     final responsables = tarea.responsableIds
-        .map((id) {
-          final dto = _miembrosDto.where((m) => m.usuarioId == id).firstOrNull;
-          if (dto != null) {
-            return (nombre: dto.nombre, avatarUrl: dto.avatarUrl);
-          }
-          final m = _miembros.where((r) => r.id == id).firstOrNull;
-          return (nombre: m?.nombre ?? '…', avatarUrl: null);
-        })
+        .map(resolverPersona)
+        .toList(growable: false);
+    final yoId = store.usuario?.id;
+    final asignadorIds = <int>[];
+    void agregarAsignador(int? id) {
+      if (id != null && !asignadorIds.contains(id)) asignadorIds.add(id);
+    }
+
+    if (yoId != null) agregarAsignador(tarea.asignadoPor[yoId]);
+    for (final rid in tarea.responsableIds) {
+      agregarAsignador(tarea.asignadoPor[rid]);
+    }
+    for (final id in tarea.asignadoPor.values) {
+      agregarAsignador(id);
+    }
+    final asignadores = asignadorIds
+        .map(resolverPersona)
+        .where((p) => p.nombre != '…')
         .toList(growable: false);
     final tagsTarea = _tags
         .where((t) => tarea.tagIds.contains(t.id))
@@ -451,6 +471,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
         ResumenPropiedadesTarea(
           tarea: tarea,
           responsables: responsables,
+          asignadoPor: asignadores,
           ubicacion: _ubicacion,
           tareaPrincipal: _tareaPrincipal,
           onAbrirPrincipal: tarea.dependeDeId != null

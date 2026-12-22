@@ -192,6 +192,7 @@ class ListaRevision extends StatelessWidget {
     super.key,
     required this.tareas,
     required this.ubicaciones,
+    this.responsables = const <int, List<String>>{},
     required this.cargando,
     required this.mensajeError,
     required this.puedeActualizar,
@@ -208,6 +209,7 @@ class ListaRevision extends StatelessWidget {
 
   final List<TareaDto> tareas;
   final Map<int, UbicacionTarea> ubicaciones;
+  final Map<int, List<String>> responsables;
   final bool cargando;
   final String? mensajeError;
   final bool puedeActualizar;
@@ -248,6 +250,7 @@ class ListaRevision extends StatelessWidget {
                     tarea: tarea,
                     yoId: yoId,
                     ubicacion: ubicaciones[tarea.id],
+                    responsables: responsables[tarea.id] ?? const <String>[],
                     mostrarEstado: false,
                     puedeActualizar: puedeActualizar,
                     onTap: () => onAbrir(tarea),

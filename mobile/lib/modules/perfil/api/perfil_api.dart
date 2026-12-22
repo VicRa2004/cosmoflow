@@ -113,6 +113,40 @@ class PerfilApi {
     await apiClient.dio.delete<void>('/calendario/suscripcion');
   }
 
+  /// Lista los tokens personales y conexiones MCP (`GET /api/tokens-personales`).
+  Future<List<TokenPersonalDto>> obtenerTokensPersonales() async {
+    final response = await apiClient.dio.get<List<dynamic>>(
+      '/tokens-personales',
+    );
+    return (response.data ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(TokenPersonalDto.fromJson)
+        .toList(growable: false);
+  }
+
+  /// Crea un token personal nuevo (`POST /api/tokens-personales`).
+  Future<TokenPersonalCreadoDto> crearTokenPersonal(String nombre) async {
+    final response = await apiClient.dio.post<Map<String, dynamic>>(
+      '/tokens-personales',
+      data: <String, dynamic>{'nombre': nombre.trim()},
+    );
+    return TokenPersonalCreadoDto.fromJson(response.data!);
+  }
+
+  /// Actualiza los alcances de un token o conexión MCP (`PUT /api/tokens-personales/{id}/alcances`).
+  /// `alcances == null` otorga acceso completo.
+  Future<void> actualizarAlcancesToken(int id, List<String>? alcances) async {
+    await apiClient.dio.put<void>(
+      '/tokens-personales/$id/alcances',
+      data: <String, dynamic>{'alcances': alcances},
+    );
+  }
+
+  /// Revoca un token personal o conexión MCP (`DELETE /api/tokens-personales/{id}`).
+  Future<void> revocarTokenPersonal(int id) async {
+    await apiClient.dio.delete<void>('/tokens-personales/$id');
+  }
+
   /// Elimina permanentemente la cuenta (`DELETE /api/cuenta`).
   Future<void> eliminarCuenta(String password) async {
     await apiClient.dio.delete<void>(

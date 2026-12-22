@@ -57,9 +57,9 @@ class AuthLayout extends StatelessWidget {
                             ),
                             alignment: Alignment.center,
                             child: Icon(
-                              LucideIcons.sparkles,
+                              LucideIcons.hexagon,
                               color: colores.sobreAcento,
-                              size: 20,
+                              size: 24,
                             ),
                           ),
                           const SizedBox(width: 12),

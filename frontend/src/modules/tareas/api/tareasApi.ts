@@ -43,9 +43,7 @@ export interface ObtenerTareasParams {
 
 /** RN-45: de personal a la organización, a un equipo o a un proyecto. */
 export type DestinoTarea =
-	| { organizacionId: number }
-	| { equipoId: number }
-	| { proyectoId: number };
+	{ organizacionId: number } | { equipoId: number } | { proyectoId: number };
 
 /** Destino de una tarea compartida: equipo, proyecto o, si no, la organización sola. */
 export const destinoDe = ({

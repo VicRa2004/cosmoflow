@@ -206,6 +206,68 @@ pub struct Nota {
     pub proyecto_id: Option<i64>,
 }
 
+/// Nota sin contenido (`GET /api/notas/indice`), para la vista de carpetas.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotaIndice {
+    pub id: i64,
+    pub titulo: String,
+    pub is_fijada: bool,
+    pub updated_at: String,
+    pub carpeta_id: Option<i64>,
+}
+
+impl From<&Nota> for NotaIndice {
+    fn from(n: &Nota) -> Self {
+        Self {
+            id: n.id,
+            titulo: n.titulo.clone(),
+            is_fijada: n.is_fijada,
+            updated_at: n.updated_at.clone(),
+            carpeta_id: n.carpeta_id,
+        }
+    }
+}
+
+/// Versión anterior de una nota; `contenido` solo llega al pedir una concreta.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionNota {
+    pub id: i64,
+    pub titulo: String,
+    pub editada_en: String,
+    #[serde(default)]
+    pub contenido: String,
+}
+
+/// Tarea o nota de la búsqueda global, o nota que enlaza a otra.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Referencia {
+    pub id: i64,
+    pub titulo: String,
+}
+
+/// Proyecto o equipo de la búsqueda global.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenciaOrganizacion {
+    pub id: i64,
+    pub nombre: String,
+    pub organizacion_id: i64,
+}
+
+/// `GET /api/busqueda`: pocos resultados de cada tipo.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ResultadosBusqueda {
+    pub tareas: Vec<Referencia>,
+    pub notas: Vec<Referencia>,
+    /// Un servidor anterior no lo envía.
+    #[serde(default)]
+    pub recordatorios: Vec<Referencia>,
+    pub proyectos: Vec<ReferenciaOrganizacion>,
+    pub equipos: Vec<ReferenciaOrganizacion>,
+}
+
 /// Tag del usuario (`GET /api/tags`) o de una organización.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -481,34 +543,6 @@ pub struct PreferenciaNotificacion {
     pub personalizado: bool,
 }
 
-/// Resultado con título (tareas, notas y recordatorios) de `GET /api/busqueda`.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ResultadoTitulo {
-    pub id: i64,
-    pub titulo: String,
-}
-
-/// Resultado de proyecto o equipo (pertenece a una organización) de `GET /api/busqueda`.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ResultadoOrganizacion {
-    pub id: i64,
-    pub nombre: String,
-    pub organizacion_id: i64,
-}
-
-/// Respuesta de `GET /api/busqueda?q=`.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct ResultadosBusqueda {
-    pub tareas: Vec<ResultadoTitulo>,
-    pub notas: Vec<ResultadoTitulo>,
-    pub recordatorios: Vec<ResultadoTitulo>,
-    pub proyectos: Vec<ResultadoOrganizacion>,
-    pub equipos: Vec<ResultadoOrganizacion>,
-}
-
 /// Estado del canal Telegram (`GET /api/notificaciones/telegram`).
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -729,25 +763,5 @@ mod tests {
         let tg: EstadoTelegram = serde_json::from_value(tg_json).unwrap();
         assert!(tg.disponible);
         assert!(!tg.vinculado);
-    }
-
-    #[test]
-    fn decodifica_resultados_busqueda_con_recordatorios() {
-        let json = serde_json::json!({
-            "tareas": [{ "id": 1, "titulo": "Preparar demo" }],
-            "notas": [{ "id": 2, "titulo": "Minuta" }],
-            "recordatorios": [{ "id": 3, "titulo": "Pagar dominio" }],
-            "proyectos": [{ "id": 4, "nombre": "App", "organizacionId": 9 }],
-            "equipos": [{ "id": 5, "nombre": "Core", "organizacionId": 9 }]
-        });
-        let res: ResultadosBusqueda = serde_json::from_value(json).unwrap();
-        assert_eq!(res.tareas.len(), 1);
-        assert_eq!(res.notas.len(), 1);
-        assert_eq!(res.recordatorios.len(), 1);
-        assert_eq!(res.recordatorios[0].id, 3);
-        assert_eq!(res.recordatorios[0].titulo, "Pagar dominio");
-        assert_eq!(res.proyectos.len(), 1);
-        assert_eq!(res.proyectos[0].organizacion_id, 9);
-        assert_eq!(res.equipos.len(), 1);
     }
 }

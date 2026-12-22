@@ -69,7 +69,7 @@ export function HistorialNotaDialog({
 				/>
 			) : (
 				<div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
-					<ul className="max-h-96 space-y-1 overflow-y-auto">
+					<ul className="max-h-44 space-y-1 overflow-y-auto sm:max-h-96">
 						{versiones.map((v) => (
 							<li key={v.id}>
 								<button
@@ -89,7 +89,7 @@ export function HistorialNotaDialog({
 							</li>
 						))}
 					</ul>
-					<div className="min-w-0 space-y-3 sm:border-l sm:border-borde sm:pl-4">
+					<div className="min-w-0 space-y-3 border-t border-borde pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
 						{elegida === undefined ? (
 							<p className="text-sm text-tinta-tenue">
 								Elige una versión para verla.

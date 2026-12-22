@@ -1,4 +1,5 @@
 ---
+
 name: disenar-paginas
 description: Decide si una vista del frontend de Cosmoflow va en una sola página o se divide en secciones con pestañas (cada una su propia ruta), como la organización o el perfil. Úsala al crear una página nueva, al añadir tarjetas o bloques a una existente, o cuando una página se sienta saturada.
 ---
@@ -31,6 +32,7 @@ Agrupa por tarea del usuario, no por entidad técnica. Entre 2 y 6 pestañas; co
 Ejemplos vivos: `modules/organizaciones/pages/OrganizacionLayout.tsx` y `modules/usuarios/pages/PerfilLayout.tsx`.
 
 1. **Layout** en `modules/<modulo>/pages/<Nombre>Layout.tsx`: cabecera (`EncabezadoPagina` o la cabecera propia de la entidad) + `Pestanas` + `<Outlet />`.
+
    ```tsx
    <Pestanas etiqueta="Secciones del perfil">
      {SECCIONES.map(({ to, etiqueta }) => (
@@ -39,6 +41,7 @@ Ejemplos vivos: `modules/organizaciones/pages/OrganizacionLayout.tsx` y `modules
    </Pestanas>
    <Outlet />
    ```
+
    `Pestanas` y `pestanaProps` viven en `core/components/ui/Pestanas.tsx`; no copies las clases a mano.
 2. **Rutas**: `routes/_authenticated/<ruta>.tsx` monta el layout y `routes/_authenticated/<ruta>/<seccion>.tsx` cada sección. La ruta de sección solo compone tarjetas existentes (sin lógica ni peticiones).
 3. **Índice**: `<ruta>/index.tsx` redirige a la primera sección con `throw redirect({ to, replace: true })` en `beforeLoad`, así los enlaces antiguos a `/<ruta>` siguen funcionando.

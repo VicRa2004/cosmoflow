@@ -29,16 +29,21 @@ export function PaginaLectura({
 }: PaginaLecturaProps) {
 	return (
 		<article className="mx-auto max-w-3xl space-y-6">
-			<div className="flex items-center justify-between gap-2">
-				<Button variant="ghost" size="sm" onClick={onVolver}>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<Button
+					variant="ghost"
+					size="sm"
+					onClick={onVolver}
+					className="-ml-2 px-2 sm:ml-0 sm:px-3"
+				>
 					<ArrowLeft className="h-4 w-4" />
 					Volver
 				</Button>
-				<div className="flex flex-wrap items-center justify-end gap-2">
+				<div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
 					{acciones}
 				</div>
 			</div>
-			<h1 className="text-3xl font-bold tracking-tight text-tinta">
+			<h1 className="text-2xl font-bold tracking-tight text-tinta sm:text-3xl">
 				{titulo || "Sin título"}
 			</h1>
 			{detalles}

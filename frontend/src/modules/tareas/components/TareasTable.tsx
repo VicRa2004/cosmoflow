@@ -95,6 +95,7 @@ export function TareasTable({
 			: []),
 		{
 			cabecera: "Título",
+			className: "min-w-48",
 			celda: (fila) => (
 				<button
 					type="button"
@@ -119,6 +120,7 @@ export function TareasTable({
 			? [
 					{
 						cabecera: "Dónde",
+						className: "whitespace-nowrap",
 						celda: (fila: TareaDto) =>
 							esCompartida(fila) && <DondeTarea tarea={fila} />,
 					},
@@ -126,24 +128,29 @@ export function TareasTable({
 			: []),
 		{
 			cabecera: "Estado",
+			className: "whitespace-nowrap",
 			celda: (fila) => <EstadoBadge estado={fila.estado} />,
 		},
 		{
 			cabecera: "Prioridad",
+			className: "whitespace-nowrap",
 			celda: (fila) => <PrioridadBadge prioridad={fila.prioridad} />,
 		},
 		{
 			cabecera: "Inicio",
+			className: "whitespace-nowrap",
 			celda: (fila) => <InicioTarea tarea={fila} />,
 		},
 		{
 			cabecera: "Vence",
+			className: "whitespace-nowrap",
 			celda: (fila) => <VencimientoTarea tarea={fila} />,
 		},
 		...(onAsignar
 			? [
 					{
 						cabecera: "Responsables",
+						className: "whitespace-nowrap",
 						celda: (fila: TareaDto) =>
 							esCompartida(fila) && <ResponsablesTarea tarea={fila} />,
 					},
@@ -151,13 +158,14 @@ export function TareasTable({
 			: []),
 		{
 			cabecera: "Tags",
+			className: "min-w-28",
 			celda: (fila) => (
 				<TagsBadges tagIds={fila.tagIds} organizacionId={fila.organizacionId} />
 			),
 		},
 		{
 			cabecera: <span className="sr-only">Acciones</span>,
-			className: "text-right",
+			className: "whitespace-nowrap text-right",
 			celda: (fila) => (
 				<AccionesFila>
 					{onFijar && (

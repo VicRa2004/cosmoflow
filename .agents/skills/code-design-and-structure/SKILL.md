@@ -5,13 +5,13 @@ description: Estándares y directrices para el diseño limpio, estructura modula
 
 # Diseño y Estructura de Código
 
-Esta skill define las reglas de oro para diseñar, estructurar y mantener un código limpio, modular, escalable y robusto en todo el monorepo Cosmoflow.
+Esta skill define las reglas para diseñar, estructurar y mantener un código limpio, modular, escalable y robusto en todo el monorepo Cosmoflow.
 
 ---
 
 ## 1. Principios Fundamentales
 
-1. **Separación Estricta de Responsabilidades (SoC):** Cada capa, módulo y archivo tiene una única razón para cambiar. La lógica de negocio jamás debe convivir con el renderizado visual ni con los detalles de transporte de red.
+1. **Separación Estricta de Responsabilidades (SoC):** Cada capa, módulo y archivo tiene una única razón para cambiar. La lógica de negocio no convive con el renderizado visual ni con los detalles de transporte de red.
 2. **Principio de Código Nativo Primero (Native-First):** Resuelve problemas utilizando las capacidades nativas de Bun, Node y la Web Platform, además de las dependencias ya aprobadas en el proyecto. Solo propón añadir una nueva librería si es estrictamente indispensable y justificado.
 3. **Inversión de Dependencias (DIP):** Las capas de alto nivel no deben depender de capas de bajo nivel; ambas deben depender de abstracciones (interfaces).
 4. **KISS & YAGNI:** Prioriza soluciones legibles y simples antes que abstracciones prematuras o hiperconfiguradas.
@@ -61,7 +61,7 @@ Cuando una página o componente empieza a crecer:
 
 - **Vistas / Páginas (`pages/`):** Solo componen layouts y componentes de presentación. No ejecutan `axios` directo ni definen contratos de red.
 - **Hooks (`hooks/`):** Encapsulan `useQuery` y `useMutation`. Gestionan claves de caché de TanStack Query (`queryKey`) y estados de carga (`isLoading`, `isError`).
-- **Formularios (`components/`):** Integran `useForm` de TanStack Form con validación Zod. Manejan eventos `onChange`, `onBlur` y submit.
+- **Formularios (`components/`):** Usan `useAppForm` (TanStack Form) con validación Zod.
 - **Estado Global (`core/auth/store.ts`):** Gestionado exclusivamente con Zustand para estado de sesión y UI transversal. **Prohibido replicar en Zustand datos que pertenecen al servidor (Server State)**.
 - **Cliente HTTP (`core/api/client.ts`):** Centraliza interceptores de autenticación, renovación automática de tokens JWT y tipado de respuestas.
 

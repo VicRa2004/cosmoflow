@@ -44,7 +44,7 @@ export function FiltrosFecha({
 	onChange: (valor: RangosFecha) => void;
 }) {
 	return (
-		<div className="grid gap-3">
+		<div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 			{CAMPOS.map(({ clave, etiqueta }) => (
 				<Input
 					key={clave}

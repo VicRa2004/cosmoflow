@@ -460,6 +460,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener los datos privados del propio perfil */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Perfil propio */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PerfilPropioDto"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Solo con sesión, no con un token personal */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Actualizar o borrar la fecha de nacimiento propia */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        fechaNacimiento: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Perfil propio actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PerfilPropioDto"];
+                    };
+                };
+                /** @description Fecha inválida, anterior a 1900 o futura */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Solo con sesión, no con un token personal */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -10648,6 +10756,560 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organizaciones/{organizacionId}/proyectos/{proyectoId}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Releases y builds de un proyecto (miembros o admin) */
+        get: {
+            parameters: {
+                query?: {
+                    estado?: components["schemas"]["EstadoRelease"];
+                };
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Releases del proyecto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReleaseDto"][];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Proyecto no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Crear un release para el proyecto */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: string;
+                        /** @default  */
+                        titulo?: string;
+                        /** @default  */
+                        notas?: string;
+                        estado?: components["schemas"]["EstadoRelease"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Release creado */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReleaseDto"];
+                    };
+                };
+                /** @description Datos de versión inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Proyecto no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Ya existe esa versión en el proyecto */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizaciones/{organizacionId}/proyectos/{proyectoId}/releases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener detalle de un release */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Detalle del release */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReleaseDto"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Release o proyecto no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Actualizar versión, título, notas o estado de un release */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version?: string;
+                        titulo?: string;
+                        notas?: string;
+                        estado?: components["schemas"]["EstadoRelease"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Release actualizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReleaseDto"];
+                    };
+                };
+                /** @description Datos inválidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Release o proyecto no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Ya existe esa versión en el proyecto */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Eliminar un release y todos sus artefactos */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Release eliminado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Release o proyecto no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizaciones/{organizacionId}/proyectos/{proyectoId}/releases/{id}/artefactos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subir un artefacto o build al release (multipart, campo «archivo», máx. 150 MB) */
+        post: {
+            parameters: {
+                query?: {
+                    plataforma?: components["schemas"]["PlataformaArtefacto"];
+                };
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        archivo: string;
+                        plataforma?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Artefacto subido */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArtefactoReleaseDto"];
+                    };
+                };
+                /** @description Falta el archivo, tipo no permitido o firma binaria inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Release o proyecto no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description El artefacto supera los 150 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizaciones/{organizacionId}/proyectos/{proyectoId}/releases/{id}/artefactos/{artefactoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Descargar un artefacto de release */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                    id: string;
+                    artefactoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Contenido binario del artefacto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:leer) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Artefacto o release no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Eliminar un artefacto de un release */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizacionId: string;
+                    proyectoId: string;
+                    id: string;
+                    artefactoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Artefacto eliminado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No autenticado */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Permiso denegado (requiere organizaciones:actualizar) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Artefacto o release no encontrado */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recordatorios": {
         parameters: {
             query?: never;
@@ -12008,6 +12670,7 @@ export interface paths {
                         proyectosFijados?: {
                             [key: string]: number[];
                         };
+                        decoracionNavidena?: boolean;
                     };
                 };
             };
@@ -12465,7 +13128,7 @@ export interface paths {
         };
         /**
          * Cambios en tiempo real (SSE)
-         * @description Stream `text/event-stream` del usuario autenticado. Cada evento `cambio` trae `{ recurso }` (hoy solo `tareas`) cuando cambia algo que puede ver; el cliente vuelve a pedir ese recurso. Un comentario cada 25 s mantiene viva la conexión.
+         * @description Stream `text/event-stream` del usuario autenticado. Cada evento `cambio` trae únicamente `{ recurso }` (`tareas`, `notificaciones`, `notas` o `recordatorios`), sin datos; el cliente vuelve a pedir ese recurso con sus permisos. En recursos compartidos (p. ej. tareas de organización o notas de proyecto) el aviso llega a los miembros de la organización. Un comentario cada 25 s mantiene viva la conexión.
          */
         get: {
             parameters: {
@@ -12537,6 +13200,13 @@ export interface components {
             /** @description Id de la petición (sólo en errores 5xx), para reportarlo */
             requestId?: string;
         };
+        PerfilPropioDto: {
+            /**
+             * Format: date
+             * @example 1995-04-12
+             */
+            fechaNacimiento: string | null;
+        };
         AuthResponse: {
             /** @example eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... */
             accessToken: string;
@@ -12566,6 +13236,10 @@ export interface components {
             codigosRestantes: number;
         };
         DatosExportados: {
+            perfil: {
+                /** Format: date */
+                fechaNacimiento: string | null;
+            };
             tareas: {
                 id: number;
                 titulo: string;
@@ -13197,6 +13871,42 @@ export interface components {
         };
         /** @enum {string} */
         EstadoProyecto: "activo" | "en_pausa" | "terminado";
+        ReleaseDto: {
+            id: number;
+            organizacionId: number;
+            proyectoId: number;
+            version: string;
+            titulo: string;
+            notas: string;
+            estado: components["schemas"]["EstadoRelease"];
+            publicadoEn: string | null;
+            createdAt: string;
+            updatedAt: string | null;
+            creadoPor: {
+                id: number;
+                nombre: string;
+            } | null;
+            artefactos: components["schemas"]["ArtefactoReleaseDto"][];
+        };
+        /** @enum {string} */
+        EstadoRelease: "borrador" | "publicado" | "archivado";
+        ArtefactoReleaseDto: {
+            id: number;
+            releaseId: number;
+            nombre: string;
+            tipo: string;
+            plataforma: components["schemas"]["PlataformaArtefacto"];
+            bytes: number;
+            sha256: string;
+            url: string;
+            subidoPor: {
+                id: number;
+                nombre: string;
+            } | null;
+            createdAt: string;
+        };
+        /** @enum {string} */
+        PlataformaArtefacto: "android" | "ios" | "windows" | "linux" | "macos" | "web" | "recursos" | "otro";
         RecordatorioDto: {
             /** @example 1 */
             id: number;
@@ -13390,6 +14100,7 @@ export interface components {
             proyectosFijados: {
                 [key: string]: number[];
             };
+            decoracionNavidena: boolean;
         };
         DestinoConexion: {
             /** @example Claude */
@@ -13434,6 +14145,7 @@ export interface components {
 }
 export type UsuarioDto = components['schemas']['UsuarioDto'];
 export type ErrorResponse = components['schemas']['ErrorResponse'];
+export type PerfilPropioDto = components['schemas']['PerfilPropioDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
 export type DosPasosRequerido = components['schemas']['DosPasosRequerido'];
 export type SesionDto = components['schemas']['SesionDto'];
@@ -13478,6 +14190,10 @@ export type RespuestaInvitacionDto = components['schemas']['RespuestaInvitacionD
 export type EquipoDto = components['schemas']['EquipoDto'];
 export type ProyectoDto = components['schemas']['ProyectoDto'];
 export type EstadoProyecto = components['schemas']['EstadoProyecto'];
+export type ReleaseDto = components['schemas']['ReleaseDto'];
+export type EstadoRelease = components['schemas']['EstadoRelease'];
+export type ArtefactoReleaseDto = components['schemas']['ArtefactoReleaseDto'];
+export type PlataformaArtefacto = components['schemas']['PlataformaArtefacto'];
 export type RecordatorioDto = components['schemas']['RecordatorioDto'];
 export type CrearRecordatorio = components['schemas']['CrearRecordatorio'];
 export type ActualizarRecordatorio = components['schemas']['ActualizarRecordatorio'];
