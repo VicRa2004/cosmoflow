@@ -340,12 +340,7 @@ void main() {
   testWidgets('organizaciones: los fijados son accesos directos', (
     tester,
   ) async {
-    await montar(
-      tester,
-      OrganizacionesPage(
-        organizacionesApi: organizaciones,
-      ),
-    );
+    await montar(tester, OrganizacionesPage(organizacionesApi: organizaciones));
     expect(find.widgetWithText(ActionChip, 'Rediseño móvil'), findsOneWidget);
   });
 
