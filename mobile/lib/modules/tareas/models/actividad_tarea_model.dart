@@ -28,17 +28,29 @@ class EntradaActividadDto {
       );
 }
 
-/// Respuesta paginada por cursor de `GET /api/tareas/{id}/actividad`.
+Map<int, String> _textosPorId(Object? json) => <int, String>{
+  if (json is Map)
+    for (final e in json.entries)
+      if (int.tryParse('${e.key}') case final int id when e.value is String)
+        id: e.value as String,
+};
+
+/// Respuesta paginada por cursor de `GET /api/tareas/{id}/actividad` y
+/// `GET /api/tareas/actividad`.
 class PaginaActividadTarea {
   const PaginaActividadTarea({
     required this.datos,
     required this.nombres,
     required this.hayMas,
+    this.tareas = const <int, String>{},
   });
 
   final List<EntradaActividadDto> datos;
   final Map<int, String> nombres;
   final bool hayMas;
+
+  /// Títulos por id; solo en la actividad de una organización.
+  final Map<int, String> tareas;
 
   factory PaginaActividadTarea.fromJson(Map<String, dynamic> json) {
     final datosRaw = json['datos'];
@@ -48,19 +60,10 @@ class PaginaActividadTarea {
               .map(EntradaActividadDto.fromJson)
               .toList(growable: false)
         : const <EntradaActividadDto>[];
-    final nombresRaw = json['nombres'];
-    final mapaNombres = <int, String>{};
-    if (nombresRaw is Map) {
-      for (final entry in nombresRaw.entries) {
-        final id = int.tryParse(entry.key.toString());
-        if (id != null && entry.value is String) {
-          mapaNombres[id] = entry.value as String;
-        }
-      }
-    }
     return PaginaActividadTarea(
       datos: lista,
-      nombres: mapaNombres,
+      nombres: _textosPorId(json['nombres']),
+      tareas: _textosPorId(json['tareas']),
       hayMas: json['hayMas'] as bool? ?? false,
     );
   }
@@ -102,3 +105,13 @@ String? _etiquetaEstado(String? valor) => switch (valor) {
   'cancelada' => 'Cancelada',
   _ => null,
 };
+
+/// «22/12/2026 · 09:05» en hora local.
+String formatoFechaActividad(DateTime fecha) {
+  final local = fecha.toLocal();
+  final d = local.day.toString().padLeft(2, '0');
+  final m = local.month.toString().padLeft(2, '0');
+  final h = local.hour.toString().padLeft(2, '0');
+  final min = local.minute.toString().padLeft(2, '0');
+  return '$d/$m/${local.year} · $h:$min';
+}

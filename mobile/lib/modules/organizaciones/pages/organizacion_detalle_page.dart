@@ -18,10 +18,11 @@ import '../../tareas/pages/tareas_page.dart';
 import '../api/organizaciones_api.dart';
 import '../models/organizacion_models.dart';
 import '../widgets/ajustes_organizacion_tab.dart';
-import '../widgets/estadisticas_organizacion_tab.dart';
+import '../../metricas/widgets/vista_metricas.dart';
 import '../widgets/lista_miembros_organizacion.dart';
 import '../widgets/lista_roles_organizacion.dart';
 import '../widgets/listas_organizacion.dart';
+import '../widgets/resumen_organizacion_tab.dart';
 import '../widgets/organizacion_card.dart';
 import '../widgets/selector_color.dart';
 import 'equipo_detalle_page.dart';
@@ -67,6 +68,7 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
   List<InvitacionDto> _invitaciones = const <InvitacionDto>[];
   List<RolOrganizacionDto> _roles = const <RolOrganizacionDto>[];
   List<TagDto> _tags = const <TagDto>[];
+  List<int> _fijados = const <int>[];
   bool _isCargando = false;
   String? _mensajeError;
 
@@ -88,6 +90,10 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
         widget.organizacionesApi.obtenerEquipos(widget.id),
         widget.organizacionesApi.obtenerMiembros(widget.id),
         widget.tagsApi.obtenerTodos(organizacionId: widget.id),
+        // Sin los fijados la organización sigue siendo útil.
+        widget.organizacionesApi.obtenerProyectosFijados().catchError(
+          (_) => const <int, List<int>>{},
+        ),
       ]);
       final org = res[0] as OrganizacionDto;
       final extras = await Future.wait<dynamic>(<Future<dynamic>>[
@@ -107,6 +113,7 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
         _equipos = res[2] as List<EquipoDto>;
         _miembros = res[3] as List<MiembroDto>;
         _tags = (res[4] as PaginaTags).datos;
+        _fijados = (res[5] as ProyectosFijados)[widget.id] ?? const <int>[];
         _invitaciones = extras[0] as List<InvitacionDto>;
         _roles = extras[1] as List<RolOrganizacionDto>;
       });
@@ -165,6 +172,18 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
     );
     if (mounted) await _cargar();
   }
+
+  Future<void> _alternarFijado(ProyectoDto proyecto) => ejecutarConAviso(
+    context,
+    () async {
+      final todos = await widget.organizacionesApi.alternarProyectoFijado(
+        widget.id,
+        proyecto.id,
+      );
+      if (mounted) setState(() => _fijados = todos[widget.id] ?? const <int>[]);
+    },
+    error: 'No se pudo cambiar el proyecto fijado.',
+  );
 
   Future<void> _crearEquipo() async {
     final creado = await context.push<bool>(
@@ -235,7 +254,7 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
     final colorBase = parsearColorHex(org.color) ?? colores.indigoMarca;
     final mostrarRoles = org.puede('roles:gestionar');
     final mostrarAjustes = org.puede('organizacion:editar') || org.isAdmin;
-    final totalPestanas = 7 + (mostrarRoles ? 1 : 0) + (mostrarAjustes ? 1 : 0);
+    final totalPestanas = 8 + (mostrarRoles ? 1 : 0) + (mostrarAjustes ? 1 : 0);
     final responsablesOrg = filtrarMiembrosDestino(miembros: _miembros);
     final plantillasApi =
         widget.plantillasApi ??
@@ -361,11 +380,12 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
                 labelColor: colores.indigoMarca,
                 unselectedLabelColor: colores.tintaTenue,
                 tabs: <Widget>[
+                  const Tab(height: 38, text: 'Resumen'),
                   const Tab(height: 38, text: 'Proyectos'),
-                  const Tab(height: 38, text: 'Equipos'),
-                  const Tab(height: 38, text: 'Miembros'),
                   const Tab(height: 38, text: 'Tareas'),
-                  const Tab(height: 38, text: 'Estadísticas'),
+                  const Tab(height: 38, text: 'Equipos'),
+                  const Tab(height: 38, text: 'Métricas'),
+                  const Tab(height: 38, text: 'Miembros'),
                   const Tab(height: 38, text: 'Tags'),
                   const Tab(height: 38, text: 'Plantillas'),
                   if (mostrarRoles) const Tab(height: 38, text: 'Roles'),
@@ -381,13 +401,35 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
             ? EstadoError(mensaje: _mensajeError!, onReintentar: _cargar)
             : TabBarView(
                 children: <Widget>[
+                  ResumenOrganizacionTab(
+                    organizacionId: org.id,
+                    tareasApi: widget.tareasApi,
+                    miembros: _miembros.length,
+                    equipos: _equipos.length,
+                    proyectos: _proyectos.length,
+                    fijados: seleccionarProyectosFijados(_proyectos, _fijados),
+                    onAbrirProyecto: _abrirProyecto,
+                    onRefresh: _cargar,
+                    cargarAlIniciar: widget.cargarAlIniciar,
+                  ),
                   ListaProyectosOrganizacion(
                     proyectos: _proyectos,
+                    fijados: _fijados,
+                    onAlternarFijado: _alternarFijado,
                     onRefresh: _cargar,
                     onAbrirProyecto: _abrirProyecto,
                     onCrearProyecto: org.puede('proyectos:crear')
                         ? _crearProyecto
                         : null,
+                  ),
+                  TareasPage(
+                    sesionStore: widget.sesionStore,
+                    tareasApi: widget.tareasApi,
+                    organizacionId: org.id,
+                    tags: _tags,
+                    responsables: responsablesOrg,
+                    mostrarAppBar: false,
+                    cargarAlIniciar: widget.cargarAlIniciar,
                   ),
                   ListaEquiposOrganizacion(
                     equipos: _equipos,
@@ -398,6 +440,14 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
                     onCrearEquipo: org.puede('equipos:crear')
                         ? _crearEquipo
                         : null,
+                  ),
+                  VistaMetricas(
+                    tareasApi: widget.tareasApi,
+                    organizacionId: org.id,
+                    proyectos: _proyectos,
+                    equipos: _equipos,
+                    miembros: _miembros,
+                    cargarAlIniciar: widget.cargarAlIniciar,
                   ),
                   ListaMiembrosOrganizacion(
                     organizacion: org,
@@ -410,24 +460,6 @@ class _OrganizacionDetallePageState extends State<OrganizacionDetallePage> {
                     onSalirOrganizacion: () {
                       if (mounted) context.pop(true);
                     },
-                  ),
-                  TareasPage(
-                    sesionStore: widget.sesionStore,
-                    tareasApi: widget.tareasApi,
-                    organizacionId: org.id,
-                    tags: _tags,
-                    responsables: responsablesOrg,
-                    mostrarAppBar: false,
-                    cargarAlIniciar: widget.cargarAlIniciar,
-                  ),
-                  EstadisticasDestinoTab(
-                    tareasApi: widget.tareasApi,
-                    miembros: _miembros,
-                    organizacionId: org.id,
-                    totalEquipos: _equipos.length,
-                    totalProyectos: _proyectos.length,
-                    onRefreshExtra: _cargar,
-                    cargarAlIniciar: widget.cargarAlIniciar,
                   ),
                   TagsPage(
                     sesionStore: widget.sesionStore,

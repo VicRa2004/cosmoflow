@@ -2,6 +2,8 @@
 //! estado. Con «Seleccionar» (o Ctrl/Cmd+clic) se eligen varias para cambiar estado,
 //! prioridad o eliminarlas en lote.
 
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
 use gpui_kit::component::{
@@ -85,6 +87,113 @@ fn columnas(tareas: &[Tarea]) -> Vec<EstadoTarea> {
     EstadoTarea::TODOS
         .into_iter()
         .filter(|e| con_revision || *e != EstadoTarea::EnRevision)
+        .collect()
+}
+
+/// Tarjeta del tablero; el menú la mueve a otro estado.
+pub(crate) fn tarjeta(
+    t: &Tarea,
+    marcada: bool,
+    al_pulsar: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    al_mover: impl Fn(EstadoTarea, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let id = t.id;
+    let actual = t.estado;
+    let al_mover = Rc::new(al_mover);
+    v_flex()
+        .id(("tarjeta", id as u64))
+        .gap_1()
+        .p_2()
+        .rounded(cx.theme().radius)
+        .border_1()
+        .border_color(if marcada {
+            cx.theme().primary
+        } else {
+            cx.theme().border
+        })
+        .bg(if marcada {
+            cx.theme().accent
+        } else {
+            cx.theme().background
+        })
+        .hover(|d| d.bg(cx.theme().accent.opacity(0.6)))
+        .on_click(al_pulsar)
+        .child(
+            h_flex()
+                .gap_1()
+                .items_start()
+                .child(div().flex_1().min_w_0().text_sm().child(t.titulo.clone()))
+                .child(
+                    Button::new(("mover", id as u64))
+                        .icon(IconName::EllipsisVertical)
+                        .ghost()
+                        .xsmall()
+                        .tooltip("Mover a…")
+                        .dropdown_menu(move |menu, _, _| {
+                            EstadoTarea::TODOS
+                                .into_iter()
+                                .filter(|e| *e != actual)
+                                .fold(menu.label("Mover a"), |menu, estado| {
+                                    let al_mover = al_mover.clone();
+                                    menu.item(PopupMenuItem::new(estado.etiqueta()).on_click(
+                                        move |_, window, cx| al_mover(estado, window, cx),
+                                    ))
+                                })
+                        }),
+                ),
+        )
+        .child(
+            h_flex()
+                .gap_2()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .when(t.prioridad == Prioridad::Alta, |d| {
+                    d.child(div().text_color(cx.theme().danger).child("Alta"))
+                })
+                .children(t.fecha_vencimiento.clone()),
+        )
+        .into_any_element()
+}
+
+/// Una columna por estado con las tarjetas de sus tareas.
+pub(crate) fn columnas_tablero(
+    tareas: &[Tarea],
+    tarjeta: impl Fn(&Tarea) -> AnyElement,
+    cx: &App,
+) -> Vec<AnyElement> {
+    columnas(tareas)
+        .into_iter()
+        .map(|estado| {
+            let tarjetas: Vec<_> = tareas
+                .iter()
+                .filter(|t| t.estado == estado)
+                .map(&tarjeta)
+                .collect();
+            v_flex()
+                .w(px(280.))
+                .flex_none()
+                .h_full()
+                .rounded(cx.theme().radius)
+                .bg(cx.theme().secondary)
+                .child(div().px_3().py_2().text_sm().font_medium().child(format!(
+                    "{} · {}",
+                    estado.etiqueta(),
+                    tarjetas.len()
+                )))
+                .child(
+                    v_flex()
+                        .id(("columna", estado as u64))
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .px_2()
+                        .pb_2()
+                        .gap_2()
+                        .children(tarjetas),
+                )
+                .into_any_element()
+        })
         .collect()
 }
 
@@ -751,112 +860,33 @@ impl TareasView {
             )
     }
 
-    /// Tarjeta del tablero: clic abre el editor (o marca, en modo selección); el menú la mueve.
-    fn tarjeta(&self, t: &Tarea, cx: &mut Context<Self>) -> impl IntoElement {
-        let id = t.id;
-        let actual = t.estado;
-        let marcada = self.seleccionadas.contains(&id);
-        let vista = cx.entity().downgrade();
-        v_flex()
-            .id(("tarjeta", id as u64))
-            .gap_1()
-            .p_2()
-            .rounded(cx.theme().radius)
-            .border_1()
-            .border_color(if marcada {
-                cx.theme().primary
-            } else {
-                cx.theme().border
-            })
-            .bg(if marcada {
-                cx.theme().accent
-            } else {
-                cx.theme().background
-            })
-            .hover(|d| d.bg(cx.theme().accent.opacity(0.6)))
-            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
-                if this.seleccionando || e.modifiers().secondary(cx) {
-                    this.alternar_seleccion(id, cx);
-                } else {
-                    this.abrir_editar(id, window, cx);
-                }
-            }))
-            .child(
-                h_flex()
-                    .gap_1()
-                    .items_start()
-                    .child(div().flex_1().min_w_0().text_sm().child(t.titulo.clone()))
-                    .child(
-                        Button::new(("mover", id as u64))
-                            .icon(IconName::EllipsisVertical)
-                            .ghost()
-                            .xsmall()
-                            .tooltip("Mover a…")
-                            .dropdown_menu(move |menu, _, _| {
-                                EstadoTarea::TODOS
-                                    .into_iter()
-                                    .filter(|e| *e != actual)
-                                    .fold(menu.label("Mover a"), |menu, estado| {
-                                        let vista = vista.clone();
-                                        menu.item(PopupMenuItem::new(estado.etiqueta()).on_click(
-                                            move |_, window, cx| {
-                                                vista
-                                                    .update(cx, |v, cx| {
-                                                        v.cambiar_estado(id, estado, window, cx)
-                                                    })
-                                                    .ok();
-                                            },
-                                        ))
-                                    })
-                            }),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .when(t.prioridad == Prioridad::Alta, |d| {
-                        d.child(div().text_color(cx.theme().danger).child("Alta"))
-                    })
-                    .children(t.fecha_vencimiento.clone()),
-            )
-    }
-
     fn tablero(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let columnas: Vec<_> = columnas(&self.tareas)
-            .into_iter()
-            .map(|estado| {
-                let tarjetas: Vec<_> = self
-                    .tareas
-                    .iter()
-                    .filter(|t| t.estado == estado)
-                    .map(|t| self.tarjeta(t, cx).into_any_element())
-                    .collect();
-                v_flex()
-                    .w(px(280.))
-                    .flex_none()
-                    .h_full()
-                    .rounded(cx.theme().radius)
-                    .bg(cx.theme().secondary)
-                    .child(div().px_3().py_2().text_sm().font_medium().child(format!(
-                        "{} · {}",
-                        estado.etiqueta(),
-                        tarjetas.len()
-                    )))
-                    .child(
-                        v_flex()
-                            .id(("columna", estado as u64))
-                            .flex_1()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .px_2()
-                            .pb_2()
-                            .gap_2()
-                            .children(tarjetas),
-                    )
-            })
-            .collect();
+        let columnas = columnas_tablero(
+            &self.tareas,
+            |t| {
+                let id = t.id;
+                let vista = cx.entity().downgrade();
+                tarjeta(
+                    t,
+                    self.seleccionadas.contains(&id),
+                    // Clic abre el editor (o marca, en modo selección).
+                    cx.listener(move |this, e: &ClickEvent, window, cx| {
+                        if this.seleccionando || e.modifiers().secondary(cx) {
+                            this.alternar_seleccion(id, cx);
+                        } else {
+                            this.abrir_editar(id, window, cx);
+                        }
+                    }),
+                    move |estado, window, cx| {
+                        vista
+                            .update(cx, |v, cx| v.cambiar_estado(id, estado, window, cx))
+                            .ok();
+                    },
+                    cx,
+                )
+            },
+            cx,
+        );
         h_flex()
             .id("tablero-tareas")
             .flex_1()

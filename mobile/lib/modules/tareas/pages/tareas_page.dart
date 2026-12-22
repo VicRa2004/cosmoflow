@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/offline/aviso_pendientes.dart';
@@ -19,12 +22,24 @@ import '../acciones_tarea.dart';
 import '../api/tareas_api.dart';
 import '../models/tarea_model.dart';
 import '../widgets/barra_lote_tareas.dart';
+import '../widgets/calendario_tareas.dart';
 import '../widgets/selector_destino_tarea_sheet.dart';
 import '../widgets/tablero_tareas.dart';
 import '../widgets/tarea_fila.dart';
 import '../widgets/tarea_form.dart';
 
-/// Vista `/tareas` (o lista/tablero de tareas de organización, equipo o proyecto).
+/// Cómo se ven las tareas de un destino. Con el nombre se guarda la elegida.
+enum VistaTareas {
+  lista('Lista'),
+  tablero('Tablero'),
+  calendario('Calendario');
+
+  const VistaTareas(this.etiqueta);
+
+  final String etiqueta;
+}
+
+/// Vista `/tareas` (o lista/tablero/calendario de organización, equipo o proyecto).
 class TareasPage extends StatefulWidget {
   const TareasPage({
     super.key,
@@ -62,7 +77,7 @@ class TareasPage extends StatefulWidget {
 }
 
 class _TareasPageState extends State<TareasPage> {
-  static const int _limiteTablero = 200;
+  static const int _limiteTodas = 200;
 
   final _busqueda = TextEditingController();
   late final ContextoOrganizacionCache? _contextoCache =
@@ -76,12 +91,20 @@ class _TareasPageState extends State<TareasPage> {
   EstadoTarea? _filtroEstado = EstadoTarea.pendiente;
   bool _soloAsignadas = false;
   bool _soloFijadas = false;
-  bool _enTablero = false;
+  VistaTareas _vista = VistaTareas.lista;
   bool _isCargando = false;
   bool _aplicandoLote = false;
   final Set<int> _seleccionadas = <int>{};
   String? _mensajeError;
   bool _estabaSincronizando = false;
+
+  bool get _enTablero => _vista == VistaTareas.tablero;
+  bool get _enLista => _vista == VistaTareas.lista;
+
+  /// Cada proyecto recuerda su vista (como la web); lo demás abre en lista.
+  String? get _claveVista => widget.proyectoId == null
+      ? null
+      : 'cosmoflow:vista-proyecto:${widget.proyectoId}';
 
   bool get _enModoSeleccion => _seleccionadas.isNotEmpty;
 
@@ -100,7 +123,20 @@ class _TareasPageState extends State<TareasPage> {
     super.initState();
     _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
     widget.sincronizador?.addListener(_alCambiarSincronizador);
-    if (widget.cargarAlIniciar) _cargar();
+    _iniciar();
+  }
+
+  Future<void> _iniciar() async {
+    final clave = _claveVista;
+    if (clave != null) {
+      final nombre = (await SharedPreferences.getInstance()).getString(clave);
+      if (!mounted) return;
+      final guardada = VistaTareas.values
+          .where((v) => v.name == nombre)
+          .firstOrNull;
+      if (guardada != null) setState(() => _vista = guardada);
+    }
+    if (widget.cargarAlIniciar) await _cargar();
   }
 
   void _alCambiarSincronizador() {
@@ -131,9 +167,9 @@ class _TareasPageState extends State<TareasPage> {
     });
     try {
       final pagina = await widget.tareasApi.obtenerTodos(
-        limite: _enTablero ? _limiteTablero : 25,
+        limite: _enLista ? 25 : _limiteTodas,
         busqueda: _busqueda.text,
-        estado: _enTablero ? null : _filtroEstado,
+        estado: _enLista ? _filtroEstado : null,
         asignadas: _soloAsignadas,
         fijada: _soloFijadas ? true : null,
         organizacionId: widget.organizacionId,
@@ -179,9 +215,17 @@ class _TareasPageState extends State<TareasPage> {
     await _recargarSi(_acciones.crearEnDestino(context, destino));
   }
 
-  void _alternarVista() {
+  void _cambiarVista(VistaTareas vista) {
+    final clave = _claveVista;
+    if (clave != null) {
+      unawaited(
+        SharedPreferences.getInstance().then(
+          (p) => p.setString(clave, vista.name),
+        ),
+      );
+    }
     setState(() {
-      _enTablero = !_enTablero;
+      _vista = vista;
       _seleccionadas.clear();
     });
     _cargar();
@@ -255,7 +299,7 @@ class _TareasPageState extends State<TareasPage> {
     return BarraFiltros(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       children: <Widget>[
-        if (!_enTablero)
+        if (_enLista)
           FiltroDesplegable<EstadoTarea>(
             titulo: 'Estado',
             textoTodos: 'Todos los estados',
@@ -265,16 +309,6 @@ class _TareasPageState extends State<TareasPage> {
               setState(() => _filtroEstado = estado);
               _cargar();
             },
-          ),
-        if (!widget.mostrarAppBar)
-          FilterChip(
-            avatar: Icon(
-              _enTablero ? LucideIcons.list : LucideIcons.columns3,
-              size: 15,
-            ),
-            label: Text(_enTablero ? 'Lista' : 'Tablero'),
-            selected: _enTablero,
-            onSelected: (_) => _alternarVista(),
           ),
         FilterChip(
           avatar: const Icon(LucideIcons.pin, size: 15),
@@ -299,9 +333,29 @@ class _TareasPageState extends State<TareasPage> {
 
   Widget _cabeceraControles() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (widget.encabezadoExtra != null) widget.encabezadoExtra!,
+        if (!widget.mostrarAppBar)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<VistaTareas>(
+                showSelectedIcon: false,
+                segments: <ButtonSegment<VistaTareas>>[
+                  for (final v in VistaTareas.values)
+                    ButtonSegment<VistaTareas>(
+                      value: v,
+                      label: Text(v.etiqueta, maxLines: 1),
+                    ),
+                ],
+                selected: <VistaTareas>{_vista},
+                onSelectionChanged: (s) => _cambiarVista(s.first),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: SearchBar(
@@ -427,7 +481,9 @@ class _TareasPageState extends State<TareasPage> {
                   icon: Icon(
                     _enTablero ? LucideIcons.list : LucideIcons.columns3,
                   ),
-                  onPressed: _alternarVista,
+                  onPressed: () => _cambiarVista(
+                    _enTablero ? VistaTareas.lista : VistaTareas.tablero,
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Calendario',
@@ -496,7 +552,21 @@ class _TareasPageState extends State<TareasPage> {
                     const EstadoCargando()
                   else if (_mensajeError != null)
                     EstadoError(mensaje: _mensajeError!, onReintentar: _cargar)
-                  else if (_tareas.isEmpty)
+                  else if (_vista == VistaTareas.calendario) ...<Widget>[
+                    if (_totalElementos > _tareas.length)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          'Se muestran ${_tareas.length} de $_totalElementos tareas. Usa la búsqueda para ver el resto.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    CalendarioTareas(
+                      tareas: _tareas,
+                      onAbrir: (tarea) =>
+                          _recargarSi(_acciones.abrirDetalle(context, tarea)),
+                    ),
+                  ] else if (_tareas.isEmpty)
                     const EstadoVacio(
                       icono: LucideIcons.circleCheck,
                       titulo: 'Sin tareas',

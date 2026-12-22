@@ -40,20 +40,29 @@ struct PaginaComentarios {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Actividad {
-    id: i64,
+pub(crate) struct Actividad {
+    pub id: i64,
     evento: String,
     #[serde(default)]
     datos: Value,
     actor_id: Option<i64>,
-    ocurrido_en: String,
+    pub ocurrido_en: String,
+}
+
+impl Actividad {
+    pub fn tarea_id(&self) -> Option<i64> {
+        self.datos.get("tareaId").and_then(Value::as_i64)
+    }
 }
 
 #[derive(Deserialize)]
-struct PaginaActividad {
-    datos: Vec<Actividad>,
+pub(crate) struct PaginaActividad {
+    pub datos: Vec<Actividad>,
     #[serde(default)]
-    nombres: HashMap<String, String>,
+    pub nombres: HashMap<String, String>,
+    /// Títulos por id; solo en la actividad de una organización.
+    #[serde(default)]
+    pub tareas: HashMap<String, String>,
     #[serde(default, rename = "hayMas")]
     hay_mas: bool,
 }
@@ -652,7 +661,7 @@ fn agrupar(comentarios: &[Comentario]) -> (Vec<&Comentario>, HashMap<i64, Vec<&C
 }
 
 /// Texto de una entrada de actividad (mismos textos que móvil y web).
-fn describir(a: &Actividad, nombres: &HashMap<String, String>) -> String {
+pub(crate) fn describir(a: &Actividad, nombres: &HashMap<String, String>) -> String {
     let actor = match a.actor_id {
         Some(id) => nombres
             .get(&id.to_string())

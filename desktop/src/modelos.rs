@@ -460,6 +460,13 @@ pub struct ProgresoProyecto {
     pub completadas: i64,
 }
 
+impl ProgresoProyecto {
+    /// De 0 a 100; sin tareas, 0.
+    pub fn porcentaje(self) -> f32 {
+        self.completadas as f32 / self.tareas.max(1) as f32 * 100.
+    }
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Proyecto {
@@ -473,42 +480,6 @@ pub struct Proyecto {
     pub progreso: ProgresoProyecto,
     pub equipo_ids: Vec<i64>,
     pub integrante_ids: Vec<i64>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct ResponsableEstadistica {
-    pub usuario_id: i64,
-    pub abiertas: i64,
-    pub completadas: i64,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "snake_case", default)]
-pub struct EstadisticasPorEstado {
-    pub pendiente: i64,
-    pub en_progreso: i64,
-    pub completada: i64,
-    pub cancelada: i64,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct EstadisticasPorPrioridad {
-    pub baja: i64,
-    pub media: i64,
-    pub alta: i64,
-}
-
-/// Respuesta de `GET /api/tareas/estadisticas`.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct EstadisticasTareas {
-    pub total: i64,
-    pub por_estado: EstadisticasPorEstado,
-    pub abiertas_por_prioridad: EstadisticasPorPrioridad,
-    pub vencidas: i64,
-    pub por_responsable: Vec<ResponsableEstadistica>,
 }
 
 fn prioridad_por_defecto() -> Prioridad {
@@ -551,25 +522,6 @@ pub struct EstadoTelegram {
     pub disponible: bool,
     #[serde(default)]
     pub vinculado: bool,
-}
-
-impl EstadisticasTareas {
-    pub fn abiertas(&self) -> i64 {
-        self.por_estado.pendiente + self.por_estado.en_progreso
-    }
-
-    pub fn cerradas(&self) -> i64 {
-        self.por_estado.completada + self.por_estado.cancelada
-    }
-
-    pub fn porcentaje_avance(&self) -> i64 {
-        let cerradas = self.cerradas();
-        if cerradas == 0 {
-            0
-        } else {
-            ((self.por_estado.completada as f64 / cerradas as f64) * 100.0).round() as i64
-        }
-    }
 }
 
 #[cfg(test)]
@@ -672,42 +624,6 @@ mod tests {
         assert_eq!(n.actor.as_ref().map(|a| a.nombre.as_str()), Some("Ana"));
         assert!(!n.leida);
         assert_eq!(n.created_at, "2026-11-20T18:00:00.000Z");
-    }
-
-    #[test]
-    fn decodifica_estadisticas_tareas() {
-        let json = serde_json::json!({
-            "total": 12,
-            "porEstado": {
-                "pendiente": 4,
-                "en_progreso": 2,
-                "completada": 5,
-                "cancelada": 1
-            },
-            "abiertasPorPrioridad": {
-                "baja": 1,
-                "media": 3,
-                "alta": 2
-            },
-            "vencidas": 1,
-            "porResponsable": [
-                { "usuarioId": 7, "abiertas": 3, "completadas": 4 }
-            ]
-        });
-        let est: EstadisticasTareas = serde_json::from_value(json).unwrap();
-        assert_eq!(est.total, 12);
-        assert_eq!(est.por_estado.pendiente, 4);
-        assert_eq!(est.por_estado.en_progreso, 2);
-        assert_eq!(est.por_estado.completada, 5);
-        assert_eq!(est.por_estado.cancelada, 1);
-        assert_eq!(est.abiertas_por_prioridad.baja, 1);
-        assert_eq!(est.abiertas_por_prioridad.media, 3);
-        assert_eq!(est.abiertas_por_prioridad.alta, 2);
-        assert_eq!(est.vencidas, 1);
-        assert_eq!(est.por_responsable.len(), 1);
-        assert_eq!(est.por_responsable[0].usuario_id, 7);
-        assert_eq!(est.por_responsable[0].abiertas, 3);
-        assert_eq!(est.por_responsable[0].completadas, 4);
     }
 
     #[test]

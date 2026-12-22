@@ -1,12 +1,13 @@
 //! Organizaciones: maestro-detalle con pestañas para proyectos, equipos, miembros,
-//! roles, estadísticas y ajustes.
+//! roles, métricas y ajustes. El menú lateral muestra la elegida.
 
+mod ajustes;
 mod datos;
 mod equipos;
-mod estadisticas;
 mod formularios;
 mod miembros;
 mod proyectos;
+mod resumen;
 mod roles;
 
 use std::rc::Rc;
@@ -25,36 +26,56 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::conversacion_tarea::PaginaActividad;
+use crate::editor_tarea::Ambito;
+use crate::metricas::{Contexto, MetricasView};
 use crate::modelos::{
-    CatalogoPermisosOrganizacion, Equipo, EstadisticasTareas, EstadoProyecto, EstadoTarea,
-    InvitacionOrganizacion, MiembroOrganizacion, Organizacion, Pagina, Proyecto, RolOrganizacion,
-    Tag, Tarea,
+    CatalogoPermisosOrganizacion, Equipo, EstadoProyecto, EstadoTarea, InvitacionOrganizacion,
+    MiembroOrganizacion, Organizacion, Pagina, Proyecto, RolOrganizacion, Tag, Tarea,
 };
 
-use datos::{inicial_texto, parsear_color_hex};
+use crate::vistas_tareas::{TareasCambiadas, VistasTareas};
+
+pub(crate) use datos::parsear_color_hex;
+use datos::{Fijados, MAX_FIJADOS, alternar_fijado, inicial_texto};
 use formularios::abrir_dialogo_organizacion;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PestanaOrg {
+    Resumen,
     Proyectos,
+    Tareas,
     Equipos,
+    Metricas,
     Miembros,
     Roles,
-    Estadisticas,
     Ajustes,
 }
 
 impl PestanaOrg {
-    fn etiqueta(self) -> &'static str {
+    pub fn etiqueta(self) -> &'static str {
         match self {
+            Self::Resumen => "Resumen",
             Self::Proyectos => "Proyectos",
+            Self::Tareas => "Tareas",
             Self::Equipos => "Equipos",
             Self::Miembros => "Miembros",
             Self::Roles => "Roles",
-            Self::Estadisticas => "Estadísticas",
+            Self::Metricas => "Métricas",
             Self::Ajustes => "Ajustes",
         }
     }
+}
+
+/// Pide abrir una tarea en su sección (la abre `Espacio`).
+pub struct AbrirTarea(pub i64);
+impl EventEmitter<AbrirTarea> for OrganizacionesView {}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PreferenciasCuenta {
+    #[serde(default)]
+    proyectos_fijados: Fijados,
 }
 
 /// Lo que se abre dentro de una organización.
@@ -73,7 +94,8 @@ struct DetalleCargado {
     invitaciones: Vec<InvitacionOrganizacion>,
     roles: Vec<RolOrganizacion>,
     catalogo_permisos: Option<CatalogoPermisosOrganizacion>,
-    estadisticas: Option<EstadisticasTareas>,
+    actividad: Option<PaginaActividad>,
+    fijados: Option<Fijados>,
 }
 
 pub struct OrganizacionesView {
@@ -94,7 +116,8 @@ pub struct OrganizacionesView {
     pub(crate) roles: Vec<RolOrganizacion>,
     pub(crate) catalogo_permisos: Option<CatalogoPermisosOrganizacion>,
     pub(crate) tags: Vec<Tag>,
-    pub(crate) estadisticas: Option<EstadisticasTareas>,
+    pub(crate) actividad: Option<PaginaActividad>,
+    fijados: Fijados,
     cargando_detalle: bool,
     error_detalle: Option<SharedString>,
     revision_detalle: u64,
@@ -102,10 +125,9 @@ pub struct OrganizacionesView {
     pestana: PestanaOrg,
     pub(crate) filtro_estado_proyecto: Option<EstadoProyecto>,
     pub(crate) proyecto_activo: Option<i64>,
-    pub(crate) tareas_proyecto: Vec<Tarea>,
-    pub(crate) cargando_tareas_proyecto: bool,
-    pub(crate) error_tareas_proyecto: Option<SharedString>,
-    revision_tareas_proyecto: u64,
+    /// Tareas del proyecto abierto o de la organización (pestaña Tareas).
+    vistas: Option<(Entity<VistasTareas>, Subscription)>,
+    metricas: Option<Entity<MetricasView>>,
 
     pub(crate) filtro_tag_equipo: Option<i64>,
     pub(crate) equipo_activo: Option<i64>,
@@ -131,7 +153,7 @@ impl OrganizacionesView {
             busqueda,
             organizaciones: vec![],
             total: 0,
-            seleccion: None,
+            seleccion: crate::preferencias::organizacion_activa(cx),
             cargando_lista: false,
             error_lista: None,
             revision_lista: 0,
@@ -143,17 +165,16 @@ impl OrganizacionesView {
             roles: vec![],
             catalogo_permisos: None,
             tags: vec![],
-            estadisticas: None,
+            actividad: None,
+            fijados: Fijados::new(),
             cargando_detalle: false,
             error_detalle: None,
             revision_detalle: 0,
-            pestana: PestanaOrg::Proyectos,
+            pestana: PestanaOrg::Resumen,
             filtro_estado_proyecto: None,
             proyecto_activo: None,
-            tareas_proyecto: vec![],
-            cargando_tareas_proyecto: false,
-            error_tareas_proyecto: None,
-            revision_tareas_proyecto: 0,
+            vistas: None,
+            metricas: None,
             filtro_tag_equipo: None,
             equipo_activo: None,
             tareas_equipo: vec![],
@@ -266,7 +287,10 @@ impl OrganizacionesView {
         self.seleccion = Some(org_id);
         self.limpiar_detalle();
         match detalle {
-            DetalleOrg::Proyecto(id) => self.proyecto_activo = Some(id),
+            DetalleOrg::Proyecto(id) => {
+                self.pestana = PestanaOrg::Proyectos;
+                self.proyecto_activo = Some(id);
+            }
             DetalleOrg::Equipo(id) => {
                 self.pestana = PestanaOrg::Equipos;
                 self.equipo_activo = Some(id);
@@ -293,11 +317,12 @@ impl OrganizacionesView {
         self.roles.clear();
         self.catalogo_permisos = None;
         self.tags.clear();
-        self.estadisticas = None;
+        self.actividad = None;
         self.error_detalle = None;
-        self.pestana = PestanaOrg::Proyectos;
+        self.pestana = PestanaOrg::Resumen;
         self.proyecto_activo = None;
-        self.tareas_proyecto.clear();
+        self.vistas = None;
+        self.metricas = None;
         self.equipo_activo = None;
         self.tareas_equipo.clear();
         self.filtro_estado_proyecto = None;
@@ -308,6 +333,7 @@ impl OrganizacionesView {
         let Some(org_id) = self.seleccion else {
             return;
         };
+        crate::preferencias::recordar_organizacion_activa(org_id, cx);
         self.revision_detalle += 1;
         let revision = self.revision_detalle;
         self.cargando_detalle = true;
@@ -351,10 +377,14 @@ impl OrganizacionesView {
                     } else {
                         (vec![], None)
                     };
-                    let estadisticas = api
-                        .get::<EstadisticasTareas>(&format!(
-                            "/tareas/estadisticas?organizacionId={org_id}"
+                    let actividad = api
+                        .get::<PaginaActividad>(&format!(
+                            "/tareas/actividad?organizacionId={org_id}&limite=12"
                         ))
+                        .ok();
+                    let fijados = api
+                        .get::<PreferenciasCuenta>("/preferencias")
+                        .map(|p| p.proyectos_fijados)
                         .ok();
 
                     Ok::<DetalleCargado, crate::api::ErrorApi>(DetalleCargado {
@@ -366,7 +396,8 @@ impl OrganizacionesView {
                         invitaciones,
                         roles,
                         catalogo_permisos,
-                        estadisticas,
+                        actividad,
+                        fijados,
                     })
                 })
                 .await;
@@ -391,14 +422,20 @@ impl OrganizacionesView {
                         this.invitaciones = det.invitaciones;
                         this.roles = det.roles;
                         this.catalogo_permisos = det.catalogo_permisos;
-                        this.estadisticas = det.estadisticas;
+                        this.actividad = det.actividad;
+                        if let Some(fijados) = det.fijados {
+                            this.fijados = fijados;
+                        }
+                        // Se vuelve a crear al mostrarla, con los nombres recién cargados.
+                        this.metricas = None;
 
-                        if let Some(pid) = this.proyecto_activo {
-                            if this.proyectos.iter().any(|p| p.id == pid) {
-                                this.cargar_tareas_proyecto(pid, window, cx);
-                            } else {
-                                this.proyecto_activo = None;
-                            }
+                        if let Some(pid) = this.proyecto_activo
+                            && !this.proyectos.iter().any(|p| p.id == pid)
+                        {
+                            this.proyecto_activo = None;
+                        }
+                        if let Some((vistas, _)) = &this.vistas {
+                            vistas.update(cx, |v, cx| v.cargar(window, cx));
                         }
                         if let Some(eid) = this.equipo_activo {
                             if this.equipos.iter().any(|e| e.id == eid) {
@@ -417,43 +454,178 @@ impl OrganizacionesView {
         .detach();
     }
 
-    pub(crate) fn abrir_proyecto(&mut self, pid: i64, window: &mut Window, cx: &mut Context<Self>) {
-        self.proyecto_activo = Some(pid);
-        self.cargar_tareas_proyecto(pid, window, cx);
+    pub fn pestana(&self) -> PestanaOrg {
+        self.pestana
     }
 
-    pub(crate) fn cargar_tareas_proyecto(
-        &mut self,
-        pid: i64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.revision_tareas_proyecto += 1;
-        let revision = self.revision_tareas_proyecto;
-        self.cargando_tareas_proyecto = true;
-        self.error_tareas_proyecto = None;
+    pub fn abrir_pestana(&mut self, pestana: PestanaOrg, cx: &mut Context<Self>) {
+        self.proyecto_activo = None;
+        self.equipo_activo = None;
+        self.pestana = pestana;
         cx.notify();
+    }
 
+    /// La que muestra el menú lateral.
+    pub fn organizacion_activa(&self) -> Option<&Organizacion> {
+        let id = self.seleccion?;
+        self.organizaciones.iter().find(|o| o.id == id)
+    }
+
+    pub fn proyecto_activo(&self) -> Option<i64> {
+        self.proyecto_activo
+    }
+
+    /// Proyectos fijados de la organización que siguen existiendo, en su orden.
+    pub fn proyectos_fijados(&self) -> Vec<&Proyecto> {
+        self.ids_fijados()
+            .iter()
+            .filter_map(|id| self.proyectos.iter().find(|p| p.id == *id))
+            .collect()
+    }
+
+    fn ids_fijados(&self) -> &[i64] {
+        self.seleccion
+            .and_then(|id| self.fijados.get(&id))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// Estrella que fija el proyecto; con el máximo alcanzado solo deja desfijar.
+    pub(crate) fn boton_fijar(&self, proyecto_id: i64, cx: &mut Context<Self>) -> Button {
+        let ids = self.ids_fijados();
+        let fijado = ids.contains(&proyecto_id);
+        let lleno = !fijado && ids.len() >= MAX_FIJADOS;
+        Button::new(("fijar-proyecto", proyecto_id as u64))
+            .ghost()
+            .small()
+            .icon(if fijado {
+                Icon::new(IconName::StarFill).text_color(cx.theme().warning)
+            } else {
+                Icon::new(IconName::Star)
+            })
+            .tooltip(if fijado {
+                "Desfijar proyecto".to_string()
+            } else if lleno {
+                format!("Máximo {MAX_FIJADOS} proyectos fijados")
+            } else {
+                "Fijar proyecto".to_string()
+            })
+            .disabled(lleno)
+            .on_click(cx.listener(move |this, _, w, cx| this.alternar_fijado(proyecto_id, w, cx)))
+    }
+
+    fn alternar_fijado(&mut self, proyecto_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(org_id) = self.seleccion else {
+            return;
+        };
         let api = crate::api(cx);
-        let ruta = format!("/tareas?limite=100&proyectoId={pid}");
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
-                .background_spawn(async move { api.get::<Pagina<Tarea>>(&ruta) })
+                .background_spawn(async move {
+                    // Parte de lo guardado en la cuenta para no pisar lo fijado en otro dispositivo.
+                    let mut fijados = api
+                        .get::<PreferenciasCuenta>("/preferencias")?
+                        .proyectos_fijados;
+                    alternar_fijado(&mut fijados, org_id, proyecto_id);
+                    api.put::<PreferenciasCuenta>(
+                        "/preferencias",
+                        json!({ "proyectosFijados": fijados }),
+                    )
+                })
                 .await;
-            this.update(cx, |this, cx| {
-                if this.revision_tareas_proyecto != revision {
-                    return;
-                }
-                this.cargando_tareas_proyecto = false;
+            this.update_in(cx, |this, window, cx| {
                 match r {
-                    Ok(p) => this.tareas_proyecto = p.datos,
-                    Err(e) => this.error_tareas_proyecto = Some(e.mensaje.into()),
+                    Ok(p) => this.fijados = p.proyectos_fijados,
+                    Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
                 }
                 cx.notify();
             })
             .ok();
         })
         .detach();
+    }
+
+    pub(crate) fn abrir_tarea(&mut self, id: i64, _: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(AbrirTarea(id));
+    }
+
+    pub fn abrir_proyecto(&mut self, pid: i64, cx: &mut Context<Self>) {
+        self.pestana = PestanaOrg::Proyectos;
+        self.equipo_activo = None;
+        self.proyecto_activo = Some(pid);
+        cx.notify();
+    }
+
+    /// Vistas de tareas del ámbito; se conservan mientras no cambie.
+    pub(crate) fn vistas_tareas(
+        &mut self,
+        ambito: Ambito,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<VistasTareas> {
+        if let Some((vistas, _)) = &self.vistas
+            && vistas.read(cx).ambito == ambito
+        {
+            return vistas.clone();
+        }
+        let vistas = cx.new(|cx| VistasTareas::new(ambito, window, cx));
+        let sub = cx.subscribe(&vistas, |this, _, _: &TareasCambiadas, cx| {
+            this.metricas = None;
+            this.recargar_proyectos(cx);
+        });
+        self.vistas = Some((vistas.clone(), sub));
+        vistas
+    }
+
+    /// Pone al día el progreso de los proyectos; si falla, queda el anterior.
+    fn recargar_proyectos(&mut self, cx: &mut Context<Self>) {
+        let Some(org_id) = self.seleccion else {
+            return;
+        };
+        let api = crate::api(cx);
+        cx.spawn(async move |this, cx| {
+            let r = cx
+                .background_spawn(async move {
+                    api.get::<Vec<Proyecto>>(&format!("/organizaciones/{org_id}/proyectos"))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Ok(proyectos) = r
+                    && this.seleccion == Some(org_id)
+                {
+                    this.proyectos = proyectos;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn metricas(
+        &mut self,
+        org_id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<MetricasView> {
+        if let Some(m) = &self.metricas {
+            return m.clone();
+        }
+        let contexto = Contexto {
+            proyectos: self.proyectos.clone(),
+            equipos: self
+                .equipos
+                .iter()
+                .map(|e| (e.id, e.nombre.clone()))
+                .collect(),
+            miembros: self
+                .miembros
+                .iter()
+                .map(|m| (m.usuario_id, m.nombre.clone()))
+                .collect(),
+        };
+        let m = cx.new(|cx| MetricasView::new(Some(org_id), contexto, window, cx));
+        self.metricas = Some(m.clone());
+        m
     }
 
     pub(crate) fn abrir_equipo(&mut self, eid: i64, window: &mut Window, cx: &mut Context<Self>) {
@@ -499,8 +671,7 @@ impl OrganizacionesView {
         &mut self,
         tarea_id: i64,
         estado: EstadoTarea,
-        proyecto_id: Option<i64>,
-        equipo_id: Option<i64>,
+        equipo_id: i64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -515,26 +686,14 @@ impl OrganizacionesView {
             this.update_in(cx, |this, window, cx| {
                 match r {
                     Ok(actualizada) => {
-                        if let Some(pid) = proyecto_id {
-                            if let Some(local) = this
-                                .tareas_proyecto
-                                .iter_mut()
-                                .find(|t| t.id == actualizada.id)
-                            {
-                                *local = actualizada.clone();
-                            }
-                            this.cargar_tareas_proyecto(pid, window, cx);
+                        if let Some(local) = this
+                            .tareas_equipo
+                            .iter_mut()
+                            .find(|t| t.id == actualizada.id)
+                        {
+                            *local = actualizada;
                         }
-                        if let Some(eid) = equipo_id {
-                            if let Some(local) = this
-                                .tareas_equipo
-                                .iter_mut()
-                                .find(|t| t.id == actualizada.id)
-                            {
-                                *local = actualizada;
-                            }
-                            this.cargar_tareas_equipo(eid, window, cx);
-                        }
+                        this.cargar_tareas_equipo(equipo_id, window, cx);
                     }
                     Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
                 }
@@ -872,10 +1031,12 @@ impl OrganizacionesView {
 
     fn pestanas_visibles(org: &Organizacion) -> Vec<PestanaOrg> {
         let mut tabs = vec![
+            PestanaOrg::Resumen,
             PestanaOrg::Proyectos,
+            PestanaOrg::Tareas,
             PestanaOrg::Equipos,
+            PestanaOrg::Metricas,
             PestanaOrg::Miembros,
-            PestanaOrg::Estadisticas,
         ];
         if org.puede("roles:gestionar") {
             tabs.push(PestanaOrg::Roles);
@@ -949,7 +1110,7 @@ impl OrganizacionesView {
             )
     }
 
-    fn render_detalle(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_detalle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(org) = self.organizacion_detalle.clone().or_else(|| {
             self.seleccion
                 .and_then(|id| self.organizaciones.iter().find(|o| o.id == id))
@@ -990,11 +1151,18 @@ impl OrganizacionesView {
                 .into_any_element();
         };
 
+        // Un proyecto abierto es una página propia, sin la cabecera de la organización.
+        if let Some(pid) = self.proyecto_activo
+            && let Some(proyecto) = self.proyectos.iter().find(|p| p.id == pid).cloned()
+        {
+            return proyectos::render_detalle_proyecto(self, &org, &proyecto, window, cx);
+        }
+
         let tabs = Self::pestanas_visibles(&org);
         let pestana_actual = if tabs.contains(&self.pestana) {
             self.pestana
         } else {
-            PestanaOrg::Proyectos
+            PestanaOrg::Resumen
         };
         let indice = tabs.iter().position(|&t| t == pestana_actual).unwrap_or(0);
         let color_avatar = parsear_color_hex(org.color.as_deref());
@@ -1016,12 +1184,24 @@ impl OrganizacionesView {
                 .into_any_element()
         } else {
             match pestana_actual {
+                PestanaOrg::Resumen => resumen::render_resumen(self, cx),
+                PestanaOrg::Tareas => {
+                    let ambito = Ambito {
+                        organizacion_id: Some(org.id),
+                        ..Ambito::default()
+                    };
+                    div()
+                        .size_full()
+                        .p_6()
+                        .child(self.vistas_tareas(ambito, window, cx))
+                        .into_any_element()
+                }
+                PestanaOrg::Metricas => self.metricas(org.id, window, cx).into_any_element(),
                 PestanaOrg::Proyectos => proyectos::render_proyectos(self, &org, cx),
                 PestanaOrg::Equipos => equipos::render_equipos(self, &org, cx),
                 PestanaOrg::Miembros => miembros::render_miembros(self, &org, cx),
                 PestanaOrg::Roles => roles::render_roles(self, &org, cx),
-                PestanaOrg::Estadisticas => estadisticas::render_estadisticas(self, cx),
-                PestanaOrg::Ajustes => estadisticas::render_ajustes(&org, cx),
+                PestanaOrg::Ajustes => ajustes::render_ajustes(&org, cx),
             }
         };
 
@@ -1116,7 +1296,7 @@ impl OrganizacionesView {
 }
 
 impl Render for OrganizacionesView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let filas: Vec<_> = self
             .organizaciones
             .iter()
@@ -1188,13 +1368,17 @@ impl Render for OrganizacionesView {
                     .child(conteo),
             );
 
-        h_flex().items_stretch().size_full().child(lista).child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .child(self.render_detalle(cx)),
-        )
+        h_flex()
+            .items_stretch()
+            .size_full()
+            .when(self.proyecto_activo.is_none(), |d| d.child(lista))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(self.render_detalle(window, cx)),
+            )
     }
 }
 

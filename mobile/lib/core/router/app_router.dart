@@ -10,6 +10,7 @@ import '../../modules/auth/pages/registro_page.dart';
 import '../../modules/busqueda/api/busqueda_api.dart';
 import '../../modules/busqueda/pages/busqueda_page.dart';
 import '../../modules/dashboard/pages/dashboard_page.dart';
+import '../../modules/metricas/pages/mis_metricas_page.dart';
 import '../../modules/notas/api/notas_api.dart';
 import '../../modules/notas/pages/nota_detalle_page.dart';
 import '../../modules/notas/pages/nota_editor_page.dart';
@@ -356,6 +357,14 @@ GoRouter crearAppRouter({
           plantillaId: int.parse(state.pathParameters['id']!),
           plantillasApi: plantillas,
           args: PlantillaEditorArgs.fromExtra(state.extra),
+        ),
+      ),
+      GoRoute(
+        path: '/metricas',
+        builder: (context, state) => MisMetricasPage(
+          tareasApi: tareasApi,
+          organizacionesApi: organizacionesApi,
+          cargarAlIniciar: cargarDatosIniciales,
         ),
       ),
       GoRoute(

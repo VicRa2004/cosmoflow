@@ -19,10 +19,13 @@ use gpui_kit::*;
 
 use crate::calendario::CalendarioView;
 use crate::inicio::InicioView;
+use crate::metricas::{Contexto, MetricasView};
 use crate::modelos::Usuario;
 use crate::notas::NotasView;
 use crate::notificaciones::{EventoNotificaciones, NotificacionesView};
-use crate::organizaciones::{DetalleOrg, OrganizacionesView};
+use crate::organizaciones::{
+    AbrirTarea, DetalleOrg, OrganizacionesView, PestanaOrg, parsear_color_hex,
+};
 use crate::paleta::Paleta;
 use crate::papelera::PapeleraView;
 use crate::perfil::{EventoPerfil, PerfilView};
@@ -93,6 +96,7 @@ enum Seccion {
     Tareas,
     Notas,
     Calendario,
+    Metricas,
     Organizaciones,
     Notificaciones,
     Tags,
@@ -120,13 +124,15 @@ pub struct Espacio {
     seccion: Seccion,
     /// Secciones visitadas, para «Atrás» (la última es la anterior a la actual).
     historial: Vec<Seccion>,
-    // Inicio y notificaciones (contador de la campana) se crean al entrar; el resto, al visitarlas.
+    // Inicio, notificaciones (contador de la campana) y organizaciones (menú lateral) se crean
+    // al entrar; el resto, al visitarlas.
     inicio: Entity<InicioView>,
     notificaciones: Entity<NotificacionesView>,
     tareas: Option<Entity<TareasView>>,
     notas: Option<Entity<NotasView>>,
     calendario: Option<Entity<CalendarioView>>,
-    organizaciones: Option<Entity<OrganizacionesView>>,
+    organizaciones: Entity<OrganizacionesView>,
+    metricas: Option<Entity<MetricasView>>,
     tags: Option<Entity<TagsView>>,
     plantillas: Option<Entity<PlantillasView>>,
     recordatorios: Option<Entity<RecordatoriosView>>,
@@ -159,6 +165,19 @@ impl Espacio {
             },
         );
         crate::sistema::insignia(no_leidas, cx);
+        let usuario_id = usuario.id;
+        let organizaciones = cx.new(|cx| {
+            let mut v = OrganizacionesView::new(window, cx);
+            v.establecer_usuario(usuario_id, cx);
+            v
+        });
+        // El menú lateral sale de ella: organización elegida, pestaña y proyectos fijados.
+        let obs_orgs = cx.observe(&organizaciones, |_, _, cx| cx.notify());
+        let sub_orgs = cx.subscribe_in(
+            &organizaciones,
+            window,
+            |this, _, AbrirTarea(id): &AbrirTarea, window, cx| this.abrir_tarea(*id, window, cx),
+        );
         // Enlace con el que se lanzó la app (o que llegó antes del login).
         cx.defer_in(window, |this, window, cx| {
             this.abrir_enlace_pendiente(window, cx)
@@ -198,7 +217,8 @@ impl Espacio {
             tareas: None,
             notas: None,
             calendario: None,
-            organizaciones: None,
+            organizaciones,
+            metricas: None,
             tags: None,
             plantillas: None,
             recordatorios: None,
@@ -209,7 +229,7 @@ impl Espacio {
             pendientes: 0,
             sincronizando: false,
             foco,
-            _suscripciones: vec![sub_notifs],
+            _suscripciones: vec![sub_notifs, obs_orgs, sub_orgs],
             _sincronizacion,
         }
     }
@@ -334,16 +354,9 @@ impl Espacio {
         Self::vista(&mut self.papelera, window, cx, PapeleraView::new)
     }
 
-    fn organizaciones(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Entity<OrganizacionesView> {
-        let usuario = self.usuario.id;
-        Self::vista(&mut self.organizaciones, window, cx, |window, cx| {
-            let mut v = OrganizacionesView::new(window, cx);
-            v.establecer_usuario(usuario, cx);
-            v
+    fn metricas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<MetricasView> {
+        Self::vista(&mut self.metricas, window, cx, |window, cx| {
+            MetricasView::new(None, Contexto::default(), window, cx)
         })
     }
 
@@ -381,8 +394,7 @@ impl Espacio {
     /// vuelve a la sección anterior.
     fn atras(&mut self, cx: &mut Context<Self>) {
         if self.seccion == Seccion::Organizaciones
-            && let Some(orgs) = &self.organizaciones
-            && orgs.update(cx, |v, cx| v.cerrar_detalle(cx))
+            && self.organizaciones.update(cx, |v, cx| v.cerrar_detalle(cx))
         {
             return;
         }
@@ -408,10 +420,7 @@ impl Espacio {
     fn puede_ir_atras(&self, cx: &App) -> bool {
         !self.historial.is_empty()
             || (self.seccion == Seccion::Organizaciones
-                && self
-                    .organizaciones
-                    .as_ref()
-                    .is_some_and(|o| o.read(cx).tiene_detalle()))
+                && self.organizaciones.read(cx).tiene_detalle())
     }
 
     fn recargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -426,9 +435,10 @@ impl Espacio {
             Seccion::Calendario => self
                 .calendario(window, cx)
                 .update(cx, |v, cx| v.cargar(window, cx)),
-            Seccion::Organizaciones => self
-                .organizaciones(window, cx)
+            Seccion::Metricas => self
+                .metricas(window, cx)
                 .update(cx, |v, cx| v.cargar(window, cx)),
+            Seccion::Organizaciones => self.organizaciones.update(cx, |v, cx| v.cargar(window, cx)),
             Seccion::Notificaciones => self.notificaciones.update(cx, |v, cx| v.cargar(window, cx)),
             Seccion::Tags => self
                 .tags(window, cx)
@@ -493,8 +503,14 @@ impl Espacio {
         cx: &mut Context<Self>,
     ) {
         self.ir(Seccion::Organizaciones, cx);
-        self.organizaciones(window, cx)
+        self.organizaciones
             .update(cx, |v, cx| v.abrir_detalle(org_id, detalle, window, cx));
+    }
+
+    fn ir_a_organizacion(&mut self, pestana: PestanaOrg, cx: &mut Context<Self>) {
+        self.ir(Seccion::Organizaciones, cx);
+        self.organizaciones
+            .update(cx, |v, cx| v.abrir_pestana(pestana, cx));
     }
 
     fn nueva_nota(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -511,7 +527,7 @@ impl Espacio {
 
     fn nueva_organizacion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ir(Seccion::Organizaciones, cx);
-        self.organizaciones(window, cx)
+        self.organizaciones
             .update(cx, |v, cx| v.abrir_nueva(window, cx));
     }
 
@@ -546,6 +562,21 @@ impl Espacio {
                 "Ir a organizaciones",
                 IconName::Building2,
                 Seccion::Organizaciones,
+            ),
+            ir(
+                "Ir a mis métricas",
+                IconName::ChartColumn,
+                Seccion::Metricas,
+            ),
+            (
+                "Ir a proyectos de la organización",
+                IconName::Folder,
+                Rc::new(|e, _, cx| e.ir_a_organizacion(PestanaOrg::Proyectos, cx)),
+            ),
+            (
+                "Ir a métricas de la organización",
+                IconName::ChartColumn,
+                Rc::new(|e, _, cx| e.ir_a_organizacion(PestanaOrg::Metricas, cx)),
             ),
             ir("Ir a tags", IconName::Tag, Seccion::Tags),
             ir(
@@ -658,6 +689,7 @@ impl Render for Espacio {
                 cx,
             ),
             item("Notas", IconName::StickyNote, Seccion::Notas, cx),
+            item("Métricas", IconName::ChartColumn, Seccion::Metricas, cx),
             item("Tags", IconName::Tag, Seccion::Tags, cx),
             item(
                 "Plantillas",
@@ -667,18 +699,14 @@ impl Render for Espacio {
             ),
             item("Papelera", IconName::Trash, Seccion::Papelera, cx),
         ]);
-        let colaboracion = SidebarMenu::new().children([item(
-            "Organizaciones",
-            IconName::Building2,
-            Seccion::Organizaciones,
-            cx,
-        )]);
+        let grupos_organizacion = self.grupos_organizacion(cx);
         let contenido: AnyElement = match self.seccion {
             Seccion::Inicio => self.inicio.clone().into_any_element(),
             Seccion::Tareas => self.tareas(window, cx).into_any_element(),
             Seccion::Notas => self.notas(window, cx).into_any_element(),
             Seccion::Calendario => self.calendario(window, cx).into_any_element(),
-            Seccion::Organizaciones => self.organizaciones(window, cx).into_any_element(),
+            Seccion::Organizaciones => self.organizaciones.clone().into_any_element(),
+            Seccion::Metricas => self.metricas(window, cx).into_any_element(),
             Seccion::Notificaciones => self.notificaciones.clone().into_any_element(),
             Seccion::Tags => self.tags(window, cx).into_any_element(),
             Seccion::Plantillas => self.plantillas(window, cx).into_any_element(),
@@ -734,7 +762,7 @@ impl Render for Espacio {
                             ),
                     )
                     .child(SidebarGroup::new("Personal").child(personal))
-                    .child(SidebarGroup::new("Colaboración").child(colaboracion))
+                    .children(grupos_organizacion)
                     .footer(SidebarFooter::new().child(self.menu_usuario(cx))),
             )
             .child(
@@ -763,6 +791,82 @@ fn marca(cx: &App) -> impl IntoElement {
 }
 
 impl Espacio {
+    /// Menú de la organización elegida (como la web: resumen, proyectos, tareas, equipos y
+    /// métricas), sus proyectos fijados y el acceso a todas.
+    fn grupos_organizacion(&self, cx: &mut Context<Self>) -> Vec<SidebarGroup<SidebarMenu>> {
+        let orgs = self.organizaciones.read(cx);
+        let en_seccion = self.seccion == Seccion::Organizaciones;
+        let abierto = orgs.proyecto_activo().filter(|_| en_seccion);
+        let fijados = orgs.proyectos_fijados();
+        let mut grupos = vec![];
+        let mut activa_en_menu = false;
+
+        if let Some(org) = orgs.organizacion_activa() {
+            let pestanas = [
+                (PestanaOrg::Resumen, IconName::LayoutDashboard),
+                (PestanaOrg::Proyectos, IconName::Folder),
+                (PestanaOrg::Tareas, IconName::ListTodo),
+                (PestanaOrg::Equipos, IconName::Users),
+                (PestanaOrg::Metricas, IconName::ChartColumn),
+            ];
+            let fijado_abierto = abierto.is_some_and(|id| fijados.iter().any(|p| p.id == id));
+            let menu = SidebarMenu::new().children(pestanas.map(|(pestana, icono)| {
+                let activa = en_seccion && !fijado_abierto && orgs.pestana() == pestana;
+                activa_en_menu |= activa || fijado_abierto;
+                let espacio = cx.entity().downgrade();
+                SidebarMenuItem::new(pestana.etiqueta())
+                    .id(("menu-org", pestana as u64))
+                    .icon(icono)
+                    .active(activa)
+                    .on_click(move |_, _, cx| {
+                        espacio
+                            .update(cx, |e, cx| e.ir_a_organizacion(pestana, cx))
+                            .ok();
+                    })
+            }));
+            grupos.push(SidebarGroup::new(org.nombre.clone()).child(menu));
+        }
+        if !fijados.is_empty() {
+            let menu = SidebarMenu::new().children(fijados.into_iter().map(|p| {
+                let id = p.id;
+                let espacio = cx.entity().downgrade();
+                let mut icono = Icon::new(IconName::Folder);
+                if let Some(color) = parsear_color_hex(p.color.as_deref()) {
+                    icono = icono.text_color(color);
+                }
+                SidebarMenuItem::new(p.nombre.clone())
+                    .id(("menu-fijado", id as u64))
+                    .icon(icono)
+                    .active(abierto == Some(id))
+                    .on_click(move |_, _, cx| {
+                        espacio
+                            .update(cx, |e, cx| {
+                                e.ir(Seccion::Organizaciones, cx);
+                                e.organizaciones
+                                    .update(cx, |v, cx| v.abrir_proyecto(id, cx));
+                            })
+                            .ok();
+                    })
+            }));
+            grupos.push(SidebarGroup::new("Proyectos fijados").child(menu));
+        }
+        let espacio = cx.entity().downgrade();
+        let todas = SidebarMenuItem::new("Organizaciones")
+            .icon(IconName::Building2)
+            .active(en_seccion && !activa_en_menu)
+            .on_click(move |_, _, cx| {
+                espacio
+                    .update(cx, |e, cx| {
+                        // La lista para elegir otra no se ve con un proyecto abierto.
+                        e.organizaciones.update(cx, |v, cx| v.cerrar_detalle(cx));
+                        e.ir(Seccion::Organizaciones, cx)
+                    })
+                    .ok();
+            });
+        grupos.push(SidebarGroup::new("Colaboración").child(SidebarMenu::new().child(todas)));
+        grupos
+    }
+
     /// Nombre y email en el pie del sidebar; al pulsar abre Perfil, Configuración y Cerrar sesión.
     fn menu_usuario(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let espacio = cx.entity().downgrade();
