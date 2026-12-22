@@ -7,6 +7,7 @@ import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/models/organizacion_models.dart';
 import '../api/recordatorios_api.dart';
 import '../models/recordatorio_model.dart';
+import '../widgets/recordatorio_fila.dart';
 import '../widgets/recordatorio_form.dart';
 
 /// `/recordatorios/nuevo` y `/recordatorios/:id/editar` a pantalla completa.
@@ -99,6 +100,18 @@ class _RecordatorioEditorPageState extends State<RecordatorioEditorPage> {
                 mensaje: _error ?? 'No se encontró el recordatorio.',
                 onReintentar: _cargar,
               ),
+      );
+    }
+    // Desde la búsqueda se llega también a los de la organización que solo puede ver.
+    if (r != null && !r.puedeEditar) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: const CloseButton(),
+          title: const Text('Recordatorio'),
+        ),
+        body: SingleChildScrollView(
+          child: RecordatorioFila(recordatorio: r, onAccion: (_) {}),
+        ),
       );
     }
     return PaginaEditor(

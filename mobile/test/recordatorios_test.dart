@@ -285,4 +285,32 @@ void main() {
       expect(resultado, isTrue);
     },
   );
+
+  testWidgets('RecordatorioEditorPage muestra sin formulario uno ajeno', (
+    tester,
+  ) async {
+    final apiClient = ApiClient(
+      sesionStore: SesionStore(
+        almacenamientoSeguro: MemoriaAlmacenamientoSeguro(),
+      ),
+    );
+    apiClient.dio.httpClientAdapter = _AdaptadorMock(
+      (_) => <String, dynamic>{..._json(), 'puedeEditar': false},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: TemaApp.claro,
+        home: RecordatorioEditorPage(
+          recordatoriosApi: RecordatoriosApi(apiClient: apiClient),
+          organizacionesApi: OrganizacionesApi(apiClient: apiClient),
+          id: 7,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pagar internet'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Guardar'), findsNothing);
+  });
 }
