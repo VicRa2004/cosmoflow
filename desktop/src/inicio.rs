@@ -160,7 +160,7 @@ pub struct InicioView {
     error: Option<SharedString>,
     revision: u64,
     conversacion: Option<Entity<crate::conversacion_tarea::ConversacionTarea>>,
-    adjuntos: Option<Entity<crate::adjuntos_tarea::AdjuntosTarea>>,
+    adjuntos: Option<Entity<crate::adjuntos::Adjuntos>>,
     _cambios: Subscription,
     _fechas: [Subscription; 2],
 }
@@ -886,9 +886,10 @@ impl InicioView {
                         )),
                 )
                 .child(detalle_tarea_solo_lectura(&t, hoy, cx))
-                .child(crate::adjuntos_tarea::AdjuntosTarea::para(
+                .child(crate::adjuntos::Adjuntos::para(
                     &mut self.adjuntos,
-                    t.id,
+                    crate::adjuntos::Destino::Tarea(t.id),
+                    true,
                     window,
                     cx,
                 ))

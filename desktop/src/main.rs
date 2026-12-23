@@ -2,10 +2,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actualizaciones;
-mod adjuntos_tarea;
+mod adjuntos;
 mod api;
 mod app;
 mod arrastre_tareas;
+mod avatares;
 mod calendario;
 mod conversacion_tarea;
 mod editor_tarea;

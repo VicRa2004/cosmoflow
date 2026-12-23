@@ -9,6 +9,7 @@ use gpui_kit::component::{
     menu::{DropdownMenu as _, PopupMenuItem},
     notification::Notification,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::{Value, json};
 
@@ -23,12 +24,15 @@ impl NotasView {
             .filtro_carpeta
             .and_then(|id| self.carpetas.iter().find(|c| c.id == id))
             .cloned();
-        Button::new("menu-carpetas")
+        let permisos = self.permisos.clone();
+        let visible = permisos.puede("crear")
+            || (actual.is_some() && (permisos.puede("actualizar") || permisos.puede("eliminar")));
+        let boton = Button::new("menu-carpetas")
             .icon(IconName::FolderPlus)
             .small()
             .outline()
             .tooltip("Carpetas")
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu(move |mut menu, _, _| {
                 let accion = |etiqueta: &'static str,
                               icono: IconName,
                               f: fn(&mut NotasView, &mut Window, &mut Context<NotasView>)| {
@@ -39,32 +43,41 @@ impl NotasView {
                             vista.update(cx, |v, cx| f(v, window, cx)).ok();
                         })
                 };
-                let menu = menu.min_w(px(200.)).item(accion(
-                    if actual.is_some() {
-                        "Nueva subcarpeta"
-                    } else {
-                        "Nueva carpeta"
-                    },
-                    IconName::FolderPlus,
-                    |v, w, cx| v.dialogo_carpeta(None, w, cx),
-                ));
+                menu = menu.min_w(px(200.));
+                if permisos.puede("crear") {
+                    menu = menu.item(accion(
+                        if actual.is_some() {
+                            "Nueva subcarpeta"
+                        } else {
+                            "Nueva carpeta"
+                        },
+                        IconName::FolderPlus,
+                        |v, w, cx| v.dialogo_carpeta(None, w, cx),
+                    ));
+                }
                 if actual.is_none() {
                     return menu;
                 }
-                menu.separator()
-                    .item(accion("Renombrar carpeta", IconName::Pencil, |v, w, cx| {
+                menu = menu.separator();
+                if permisos.puede("actualizar") {
+                    menu = menu.item(accion("Renombrar carpeta", IconName::Pencil, |v, w, cx| {
                         let actual = v
                             .filtro_carpeta
                             .and_then(|id| v.carpetas.iter().find(|c| c.id == id))
                             .cloned();
                         v.dialogo_carpeta(actual, w, cx)
-                    }))
-                    .item(accion("Eliminar carpeta", IconName::Trash, |v, w, cx| {
+                    }));
+                }
+                if permisos.puede("eliminar") {
+                    menu = menu.item(accion("Eliminar carpeta", IconName::Trash, |v, w, cx| {
                         if let Some(id) = v.filtro_carpeta {
                             v.confirmar_eliminar_carpeta(id, w, cx);
                         }
-                    }))
-            })
+                    }));
+                }
+                menu
+            });
+        div().when(visible, |d| d.child(boton))
     }
 
     /// `None` = crear (dentro de la carpeta filtrada); `Some` = renombrar.
@@ -127,6 +140,7 @@ impl NotasView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let proyecto_id = self.ambito.proyecto_id();
         let api = crate::api(cx);
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
@@ -134,10 +148,13 @@ impl NotasView {
                     match id {
                         Some(id) => api
                             .put::<Value>(&format!("/carpetas/{id}"), json!({ "nombre": nombre })),
-                        None => api.post::<Value>(
-                            "/carpetas",
-                            json!({ "nombre": nombre, "padreId": padre }),
-                        ),
+                        None => {
+                            let mut cuerpo = json!({ "nombre": nombre, "padreId": padre });
+                            if let Some(id) = proyecto_id {
+                                cuerpo["proyectoId"] = json!(id);
+                            }
+                            api.post::<Value>("/carpetas", cuerpo)
+                        }
                     }
                 })
                 .await;

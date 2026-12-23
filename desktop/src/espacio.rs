@@ -21,7 +21,7 @@ use crate::calendario::CalendarioView;
 use crate::inicio::InicioView;
 use crate::metricas::{Contexto, MetricasView};
 use crate::modelos::Usuario;
-use crate::notas::NotasView;
+use crate::notas::{NotaDeProyecto, NotasView};
 use crate::notificaciones::{EventoNotificaciones, NotificacionesView};
 use crate::organizaciones::{
     AbrirTarea, DetalleOrg, OrganizacionesView, PestanaOrg, parsear_color_hex,
@@ -322,7 +322,22 @@ impl Espacio {
     }
 
     fn notas(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<NotasView> {
-        Self::vista(&mut self.notas, window, cx, NotasView::new)
+        if let Some(vista) = &self.notas {
+            return vista.clone();
+        }
+        let vista = cx.new(|cx| NotasView::new(window, cx));
+        // Una nota de proyecto (búsqueda global o enlace) se abre en su organización.
+        let sub = cx.subscribe_in(
+            &vista,
+            window,
+            |this, _, nota: &NotaDeProyecto, window, cx| {
+                this.ir(Seccion::Organizaciones, cx);
+                this.organizaciones
+                    .update(cx, |v, cx| v.abrir_nota(nota, window, cx));
+            },
+        );
+        self._suscripciones.push(sub);
+        self.notas.insert(vista).clone()
     }
 
     fn calendario(
@@ -810,6 +825,7 @@ impl Espacio {
                 (PestanaOrg::Resumen, IconName::LayoutDashboard),
                 (PestanaOrg::Proyectos, IconName::Folder),
                 (PestanaOrg::Tareas, IconName::ListTodo),
+                (PestanaOrg::Notas, IconName::StickyNote),
                 (PestanaOrg::Equipos, IconName::Users),
                 (PestanaOrg::Metricas, IconName::ChartColumn),
             ];
@@ -828,7 +844,24 @@ impl Espacio {
                             .ok();
                     })
             }));
-            grupos.push(SidebarGroup::new(org.nombre.clone()).child(menu));
+            let (url, nombre, color) = (
+                org.avatar_url.clone(),
+                org.nombre.clone(),
+                org.color.clone(),
+            );
+            grupos.push(
+                SidebarGroup::new(org.nombre.clone())
+                    .suffix(move |_, cx| {
+                        crate::avatares::avatar(
+                            url.as_deref(),
+                            &nombre,
+                            color.as_deref(),
+                            px(20.),
+                            cx,
+                        )
+                    })
+                    .child(menu),
+            );
         }
         if !fijados.is_empty() {
             let menu = SidebarMenu::new().children(fijados.into_iter().map(|p| {

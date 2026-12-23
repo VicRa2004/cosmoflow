@@ -14,6 +14,7 @@ use crate::modelos::{EstadoProyecto, Organizacion, Proyecto};
 use super::OrganizacionesView;
 use super::datos::parsear_color_hex;
 use super::formularios::abrir_dialogo_proyecto;
+use super::releases::ReleasesView;
 
 pub fn render_proyectos(
     vista: &OrganizacionesView,
@@ -253,6 +254,27 @@ pub fn render_detalle_proyecto(
                     h_flex()
                         .gap_1p5()
                         .child(vista.boton_fijar(pid, cx))
+                        .child(
+                            Button::new("notas-proyecto")
+                                .outline()
+                                .small()
+                                .icon(IconName::StickyNote)
+                                .label("Notas")
+                                .on_click(cx.listener(move |this, _, w, cx| {
+                                    this.abrir_notas_de(pid, w, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("releases-proyecto")
+                                .outline()
+                                .small()
+                                .icon(IconName::Package)
+                                .label("Builds")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.viendo_releases = true;
+                                    cx.notify();
+                                })),
+                        )
                         .when(puede_editar, |row| {
                             row.child(
                                 Button::new("editar-proyecto-det")
@@ -310,5 +332,39 @@ pub fn render_detalle_proyecto(
                 }),
         )
         .child(div().flex_1().min_h_0().child(tareas))
+        .into_any_element()
+}
+
+/// «Builds» del proyecto abierto, a todo el ancho.
+pub fn render_releases(
+    vista: &mut OrganizacionesView,
+    org_id: i64,
+    proyecto: &Proyecto,
+    window: &mut Window,
+    cx: &mut Context<OrganizacionesView>,
+) -> AnyElement {
+    let releases = vista
+        .releases
+        .entry(proyecto.id)
+        .or_insert_with(|| cx.new(|cx| ReleasesView::new(org_id, proyecto.id, window, cx)))
+        .clone();
+    v_flex()
+        .size_full()
+        .p_6()
+        .gap_3()
+        .child(
+            h_flex().child(
+                Button::new("volver-proyecto")
+                    .ghost()
+                    .small()
+                    .icon(IconName::ArrowLeft)
+                    .label(proyecto.nombre.clone())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.viendo_releases = false;
+                        cx.notify();
+                    })),
+            ),
+        )
+        .child(div().flex_1().min_h_0().child(releases))
         .into_any_element()
 }

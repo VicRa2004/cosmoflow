@@ -102,7 +102,11 @@ fn se_guarda(ruta: &str) -> bool {
     let de_una_nota = camino
         .strip_prefix("/notas/")
         .is_some_and(|r| r.starts_with(|c: char| c == '-' || c.is_ascii_digit()));
+    // Las notas y carpetas de un proyecto son compartidas: necesitan red.
+    let compartida = matches!(camino, "/notas" | "/notas/indice" | "/carpetas")
+        && parametros(ruta).iter().any(|(k, _)| *k == "proyectoId");
     !de_una_nota
+        && !compartida
         && camino != "/busqueda"
         && !parametros(ruta)
             .iter()
@@ -922,6 +926,9 @@ mod tests {
             "/notas/5",
             "/notas/5/versiones",
             "/notas/5/enlaces-entrantes",
+            "/notas?limite=100&proyectoId=3",
+            "/notas/indice?proyectoId=3",
+            "/carpetas?proyectoId=3",
         ] {
             assert!(!e.guardar_respuesta(ruta, &json!([{ "id": 3 }])), "{ruta}");
         }

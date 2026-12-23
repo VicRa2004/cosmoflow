@@ -14,7 +14,6 @@ use crate::editor_tarea::Ambito;
 use crate::modelos::{Equipo, EstadoTarea, Organizacion};
 
 use super::OrganizacionesView;
-use super::datos::{inicial_texto, parsear_color_hex};
 use super::formularios::{abrir_dialogo_delegados, abrir_dialogo_equipo};
 
 pub fn render_equipos(
@@ -133,8 +132,13 @@ fn fila_equipo(
     cx: &mut Context<OrganizacionesView>,
 ) -> impl IntoElement {
     let eid = eq.id;
-    let color_avatar = parsear_color_hex(eq.color.as_deref());
-    let inicial = inicial_texto(&eq.nombre, 'E');
+    let foto = crate::avatares::avatar(
+        eq.avatar_url.as_deref(),
+        &eq.nombre,
+        eq.color.as_deref(),
+        px(32.),
+        cx,
+    );
     let lider = eq.lider_id.and_then(|lid| {
         vista
             .miembros
@@ -165,24 +169,7 @@ fn fila_equipo(
         .on_click(cx.listener(move |this, _, w, cx| {
             this.abrir_equipo(eid, w, cx);
         }))
-        .child(
-            div()
-                .size_8()
-                .rounded_full()
-                .flex_shrink_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_xs()
-                .font_semibold()
-                .map(|d| match color_avatar {
-                    Some(c) => d.bg(c).text_color(gpui_kit::white()),
-                    None => d
-                        .bg(cx.theme().muted)
-                        .text_color(cx.theme().muted_foreground),
-                })
-                .child(inicial),
-        )
+        .child(foto)
         .child(
             v_flex()
                 .flex_1()
@@ -228,6 +215,13 @@ fn render_detalle_equipo(
     let miembros = vista.miembros.clone();
     let miembros_del = vista.miembros.clone();
     let tags = vista.tags.clone();
+    let foto = crate::avatares::avatar(
+        equipo.avatar_url.as_deref(),
+        &equipo.nombre,
+        equipo.color.as_deref(),
+        px(32.),
+        cx,
+    );
 
     v_flex()
         .size_full()
@@ -253,6 +247,7 @@ fn render_detalle_equipo(
                                     cx.notify();
                                 })),
                         )
+                        .child(foto)
                         .child(
                             div()
                                 .text_lg()

@@ -40,20 +40,22 @@ fn refrescar(vista: &mut NotasView, window: &mut Window, cx: &mut Context<NotasV
     }
     let revision = vista.revision;
     let explorando = vista.explorando();
-    let ruta = ruta_listado(
+    let ambito = vista.ambito;
+    let ruta = ambito.filtrar(&ruta_listado(
         &vista.ultima_busqueda,
         vista.filtro_tag,
         vista.filtro_carpeta,
-    );
+    ));
     let api = crate::api(cx);
     cx.spawn_in(window, async move |this, cx| {
         let (notas, indice, tags, carpetas) = cx
             .background_spawn(async move {
                 (
                     (!explorando).then(|| api.get::<Pagina<Nota>>(&ruta)),
-                    explorando.then(|| api.get::<Vec<NotaIndice>>("/notas/indice")),
-                    api.get::<Pagina<Tag>>("/tags?limite=100"),
-                    api.get::<Vec<Carpeta>>("/carpetas"),
+                    explorando
+                        .then(|| api.get::<Vec<NotaIndice>>(&ambito.filtrar("/notas/indice"))),
+                    api.get::<Pagina<Tag>>(&ambito.ruta_tags()),
+                    api.get::<Vec<Carpeta>>(&ambito.filtrar("/carpetas")),
                 )
             })
             .await;

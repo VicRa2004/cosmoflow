@@ -23,7 +23,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
-use crate::adjuntos_tarea::AdjuntosTarea;
+use crate::adjuntos::{self, Adjuntos};
 use crate::arrastre_tareas::{
     EnVuelo, TareaArrastrada, VistaArrastrable, motivo_no_mover, mover_estado,
 };
@@ -148,7 +148,7 @@ pub struct TareasView {
     /// Descarta respuestas de una carga anterior si el filtro cambió entretanto.
     revision: u64,
     conversacion: Option<Entity<ConversacionTarea>>,
-    adjuntos: Option<Entity<AdjuntosTarea>>,
+    adjuntos: Option<Entity<Adjuntos>>,
     /// Tablero por estado en lugar de lista + detalle.
     tablero: bool,
     /// Modo selección múltiple: el clic marca en vez de abrir.
@@ -1339,7 +1339,13 @@ impl TareasView {
     ) -> impl IntoElement {
         let id = t.id;
         let conversacion = ConversacionTarea::para(&mut self.conversacion, t, window, cx);
-        let adjuntos = AdjuntosTarea::para(&mut self.adjuntos, id, window, cx);
+        let adjuntos = Adjuntos::para(
+            &mut self.adjuntos,
+            adjuntos::Destino::Tarea(id),
+            true,
+            window,
+            cx,
+        );
         let hechas = t.subtareas.iter().filter(|s| s.completada).count();
         v_flex()
             .id("detalle-tarea")
