@@ -24,6 +24,7 @@ use gpui_kit::*;
 use serde_json::json;
 
 use crate::adjuntos::{self, Adjuntos};
+use crate::api::ErrorApi;
 use crate::arrastre_tareas::{
     EnVuelo, TareaArrastrada, VistaArrastrable, motivo_no_mover, mover_estado,
 };
@@ -134,10 +135,9 @@ pub struct TareasView {
     tareas: Vec<Tarea>,
     total: i64,
     seleccion: Option<i64>,
-    /// La seleccionada que salió de la lista al refrescar, mientras tenga un comentario a medias.
+    /// La seleccionada que salió de la lista al refrescar y sigue existiendo, o la copia recién
+    /// duplicada que el filtro no incluye.
     retenida: Option<Tarea>,
-    /// La última copia hecha con «Duplicar»: se queda abierta aunque el filtro no la incluya.
-    duplicada: Option<i64>,
     duplicando: bool,
     puede_duplicar: bool,
     /// `tareas:actualizar`: sin él no se arrastra ni se mueve.
@@ -349,6 +349,15 @@ pub(crate) fn columnas_tablero(
         .collect()
 }
 
+/// La abierta que salió de la lista, con lo último del servidor; `None` si ya no existe.
+fn conservar(abierta: Tarea, pedida: Option<(i64, Result<Tarea, ErrorApi>)>) -> Option<Tarea> {
+    match pedida {
+        Some((id, Ok(nueva))) if id == abierta.id => Some(nueva),
+        Some((id, Err(e))) if id == abierta.id && matches!(e.estado, Some(403 | 404)) => None,
+        _ => Some(abierta),
+    }
+}
+
 fn alternar(seleccionadas: &mut Vec<i64>, id: i64) {
     match seleccionadas.iter().position(|x| *x == id) {
         Some(i) => {
@@ -380,7 +389,6 @@ impl TareasView {
             total: 0,
             seleccion: None,
             retenida: None,
-            duplicada: None,
             duplicando: false,
             puede_duplicar: false,
             puede_mover: false,
@@ -529,11 +537,17 @@ impl TareasView {
         let api = crate::api(cx);
         let busqueda = self.ultima_busqueda.clone();
         let ruta = ruta_listado(&self.filtros, self.tablero, &busqueda);
+        let seleccion = self.seleccion.filter(|_| silenciosa);
         cx.spawn_in(window, async move |this, cx| {
-            let (r, tags) = cx
+            let (r, fuera, tags) = cx
                 .background_spawn(async move {
                     let tags = api.get::<Pagina<Tag>>("/tags?limite=100").map(|p| p.datos);
-                    (api.get::<Pagina<Tarea>>(&ruta), tags)
+                    let r = api.get::<Pagina<Tarea>>(&ruta);
+                    // Si la abierta ya no sale, se pide aparte: puede seguir existiendo.
+                    let fuera = seleccion
+                        .filter(|id| matches!(&r, Ok(p) if !p.datos.iter().any(|t| t.id == *id)))
+                        .map(|id| (id, api.get::<Tarea>(&format!("/tareas/{id}"))));
+                    (r, fuera, tags)
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -556,14 +570,12 @@ impl TareasView {
                         let tareas = &this.tareas;
                         this.seleccionadas
                             .retain(|id| tareas.iter().any(|t| t.id == *id));
-                        this.retenida = abierta.filter(|t| {
-                            !this.tareas.iter().any(|x| x.id == t.id)
-                                && (this.duplicada == Some(t.id)
-                                    || this
-                                        .conversacion
-                                        .as_ref()
-                                        .is_some_and(|c| c.read(cx).tiene_borrador(cx)))
-                        });
+                        this.retenida = abierta
+                            .filter(|t| !this.tareas.iter().any(|x| x.id == t.id))
+                            .and_then(|t| conservar(t, fuera));
+                        if let Some(t) = &mut this.retenida {
+                            this.en_vuelo.aplicar(t);
+                        }
                         if this.retenida.is_none()
                             && !this.tareas.iter().any(|t| Some(t.id) == this.seleccion)
                         {
@@ -1602,7 +1614,8 @@ impl Render for TareasView {
 
 #[cfg(test)]
 mod tests {
-    use super::{Contexto, Destino, Filtros, alternar, columnas, ruta_listado};
+    use super::{Contexto, Destino, Filtros, alternar, columnas, conservar, ruta_listado};
+    use crate::api::ErrorApi;
     use crate::modelos::{EstadoTarea, Tarea};
 
     fn tarea(id: i64, equipo_id: Option<i64>) -> Tarea {
@@ -1613,6 +1626,22 @@ mod tests {
             "equipoId":{equipo},"proyectoId":null,"subtareas":[],"bloqueada":false}}"#
         ))
         .unwrap()
+    }
+
+    #[test]
+    fn la_abierta_fuera_del_filtro_se_conserva_mientras_exista() {
+        let error = |estado| {
+            Err(ErrorApi {
+                estado,
+                mensaje: String::new(),
+            })
+        };
+        let id = |pedida| conservar(tarea(1, None), pedida).map(|t| t.equipo_id);
+        assert_eq!(id(Some((1, Ok(tarea(1, Some(3)))))), Some(Some(3)));
+        assert_eq!(id(Some((1, error(Some(404))))), None);
+        assert_eq!(id(Some((1, error(None)))), Some(None));
+        // Se pidió otra: se eligió una distinta mientras tanto.
+        assert_eq!(id(Some((2, error(Some(404))))), Some(None));
     }
 
     #[test]

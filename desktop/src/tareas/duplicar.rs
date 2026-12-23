@@ -71,7 +71,6 @@ impl TareasView {
                     Ok(copia) => {
                         window.push_notification(Notification::success("Tarea duplicada."), cx);
                         // Aunque el filtro no la incluya, se sigue viendo.
-                        this.duplicada = Some(copia.id);
                         this.seleccion = Some(copia.id);
                         this.retenida = Some(copia);
                         this.refrescar(window, cx);
