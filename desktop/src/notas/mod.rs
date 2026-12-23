@@ -1134,12 +1134,14 @@ impl NotasView {
             .gap_4()
             .child(
                 h_flex()
+                    .flex_wrap()
                     .gap_2()
                     .items_start()
                     .child(
                         v_flex()
                             .flex_1()
-                            .min_w_0()
+                            // Con poco ancho, las acciones bajan a otra línea.
+                            .min_w(rems(14.))
                             .gap_1()
                             .child(
                                 h_flex()
@@ -1167,77 +1169,82 @@ impl NotasView {
                                     .child(format!("Actualizada: {fecha}")),
                             ),
                     )
-                    .when(puede_editar, |fila| {
-                        fila.child(
-                            Button::new("fijar-nota")
-                                .icon(if is_fijada {
-                                    IconName::PinOff
-                                } else {
-                                    IconName::Pin
-                                })
-                                .label(if is_fijada { "Desfijar" } else { "Fijar" })
-                                .outline()
-                                .small()
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.alternar_fijada(id, !is_fijada, window, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("editar-nota")
-                                .icon(IconName::Pencil)
-                                .label("Editar")
-                                .outline()
-                                .small()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.iniciar_edicion(window, cx);
-                                })),
-                        )
-                    })
-                    .when(self.permisos.puede("crear"), |fila| {
-                        fila.child(
-                            Button::new("duplicar-nota")
-                                .icon(IconName::Copy)
-                                .ghost()
-                                .small()
-                                .tooltip("Duplicar")
-                                .loading(self.duplicando)
-                                .disabled(self.duplicando || id < 0)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.duplicar(id, true, window, cx);
-                                })),
-                        )
-                    })
+                    // En un solo bloque: si no caben junto al título, bajan juntas.
                     .child(
-                        Button::new("historial-nota")
-                            .icon(IconName::Clock)
-                            .ghost()
-                            .small()
-                            .tooltip("Historial de versiones")
-                            // Creada sin conexión: aún no tiene versiones en el servidor.
-                            .disabled(id < 0)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                let restaurable = this.permisos.puede("actualizar");
-                                historial::abrir(
-                                    id,
-                                    restaurable,
-                                    cx.entity().downgrade(),
-                                    window,
-                                    cx,
-                                );
-                            })),
-                    )
-                    .when(self.permisos.puede("eliminar"), |fila| {
-                        fila.child(
-                            Button::new("eliminar-nota")
-                                .icon(IconName::Delete)
-                                .ghost()
-                                .small()
-                                .tooltip("Eliminar")
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.confirmar_eliminar(id, window, cx);
-                                })),
-                        )
-                    }),
+                        h_flex()
+                            .gap_2()
+                            .when(puede_editar, |fila| {
+                                fila.child(
+                                    Button::new("fijar-nota")
+                                        .icon(if is_fijada {
+                                            IconName::PinOff
+                                        } else {
+                                            IconName::Pin
+                                        })
+                                        .label(if is_fijada { "Desfijar" } else { "Fijar" })
+                                        .outline()
+                                        .small()
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.alternar_fijada(id, !is_fijada, window, cx);
+                                        })),
+                                )
+                                .child(
+                                    Button::new("editar-nota")
+                                        .icon(IconName::Pencil)
+                                        .label("Editar")
+                                        .outline()
+                                        .small()
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.iniciar_edicion(window, cx);
+                                        })),
+                                )
+                            })
+                            .when(self.permisos.puede("crear"), |fila| {
+                                fila.child(
+                                    Button::new("duplicar-nota")
+                                        .icon(IconName::Copy)
+                                        .ghost()
+                                        .small()
+                                        .tooltip("Duplicar")
+                                        .loading(self.duplicando)
+                                        .disabled(self.duplicando || id < 0)
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.duplicar(id, true, window, cx);
+                                        })),
+                                )
+                            })
+                            .child(
+                                Button::new("historial-nota")
+                                    .icon(IconName::Clock)
+                                    .ghost()
+                                    .small()
+                                    .tooltip("Historial de versiones")
+                                    // Creada sin conexión: aún no tiene versiones en el servidor.
+                                    .disabled(id < 0)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        let restaurable = this.permisos.puede("actualizar");
+                                        historial::abrir(
+                                            id,
+                                            restaurable,
+                                            cx.entity().downgrade(),
+                                            window,
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .when(self.permisos.puede("eliminar"), |fila| {
+                                fila.child(
+                                    Button::new("eliminar-nota")
+                                        .icon(IconName::Delete)
+                                        .ghost()
+                                        .small()
+                                        .tooltip("Eliminar")
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.confirmar_eliminar(id, window, cx);
+                                        })),
+                                )
+                            }),
+                    ),
             )
             .when(tiene_metadatos, |d| {
                 d.child(
