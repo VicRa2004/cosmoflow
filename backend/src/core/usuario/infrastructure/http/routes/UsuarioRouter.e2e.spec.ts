@@ -23,6 +23,14 @@ describe("Usuarios (e2e)", () => {
 		expect(res.status).toBe(403);
 	});
 
+	it("el rol USUARIO no puede ver a los demás → 403", async () => {
+		const { id } = await crearUsuario("rol-usuario@e2e.dev", "USUARIO");
+		const token = await login("rol-usuario@e2e.dev");
+
+		expect((await api("/api/usuarios", { token })).status).toBe(403);
+		expect((await api(`/api/usuarios/${id}`, { token })).status).toBe(403);
+	});
+
 	it("CRUD completo con permisos", async () => {
 		const token = adminToken;
 

@@ -84,10 +84,8 @@ export async function sembrarCatalogo() {
 				{ recurso: "usuarios", accion: "actualizar" },
 				...PERMISOS_PERSONALES,
 			],
-			USUARIO: [
-				{ recurso: "usuarios", accion: "leer" },
-				...PERMISOS_PERSONALES,
-			],
+			// Lo recibe cualquiera que se registre: sin `usuarios:leer`, que expone el email de todos.
+			USUARIO: PERMISOS_PERSONALES,
 		};
 
 	for (const [nombreRol, permisos] of Object.entries(permisosPorRol)) {
