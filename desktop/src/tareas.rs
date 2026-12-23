@@ -772,7 +772,7 @@ impl TareasView {
             let vista = vista.clone();
             dialog
                 .title("¿Eliminar la tarea?")
-                .child("Irá a la papelera; puedes restaurarla desde la web.")
+                .child("Irá a la papelera; podrás restaurarla durante 30 días.")
                 .button_props(
                     gpui_kit::component::dialog::DialogButtonProps::default()
                         .ok_text("Eliminar")

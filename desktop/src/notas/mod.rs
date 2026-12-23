@@ -973,9 +973,9 @@ impl NotasView {
             })
             .unwrap_or_default();
         let mensaje = if titulo.is_empty() {
-            "Irá a la papelera; puedes restaurarla desde la web.".to_string()
+            "Irá a la papelera; podrás restaurarla durante 30 días.".to_string()
         } else {
-            format!("«{titulo}» irá a la papelera; puedes restaurarla desde la web.")
+            format!("«{titulo}» irá a la papelera; podrás restaurarla durante 30 días.")
         };
         let vista = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |dialog, _, _| {
