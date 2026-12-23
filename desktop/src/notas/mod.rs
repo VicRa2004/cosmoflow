@@ -108,6 +108,7 @@ pub struct NotasView {
     editor_carpeta_select: Entity<SelectState<Vec<OpcionCarpeta>>>,
     editor_tags: Vec<i64>,
     guardando: bool,
+    duplicando: bool,
     foco: FocusHandle,
     _suscripciones: Vec<Subscription>,
 }
@@ -202,6 +203,7 @@ impl NotasView {
             editor_carpeta_select,
             editor_tags: vec![],
             guardando: false,
+            duplicando: false,
             foco: cx.focus_handle(),
             _suscripciones: vec![sub_busqueda, sub_carpeta],
         };
@@ -527,20 +529,24 @@ impl NotasView {
     /// Añade una nota recién creada y la abre, aunque no cumpla los filtros; si entretanto se
     /// empezó a editar otra, solo la añade.
     fn incorporar_creada(&mut self, nota: Nota, window: &mut Window, cx: &mut Context<Self>) {
-        if Ambito::de(&nota) == Some(self.ambito) {
-            self.indice.push(NotaIndice::from(&nota));
-            if !self.explorando()
-                && nota_coincide_filtros(&nota, self.filtro_tag, self.filtro_carpeta)
-            {
-                self.notas.push(nota.clone());
-                ordenar_notas(&mut self.notas);
-                self.total += 1;
-            }
-        }
+        self.anadir(&nota);
         if self.modo == ModoEditor::Lectura && Ambito::de(&nota) == Some(self.ambito) {
             self.mostrar_nota(nota, window, cx);
         }
         cx.notify();
+    }
+
+    /// Suma una nota nueva a la lista y la cuadrícula, si es del ámbito.
+    fn anadir(&mut self, nota: &Nota) {
+        if Ambito::de(nota) != Some(self.ambito) {
+            return;
+        }
+        self.indice.push(NotaIndice::from(nota));
+        if !self.explorando() && nota_coincide_filtros(nota, self.filtro_tag, self.filtro_carpeta) {
+            self.notas.push(nota.clone());
+            ordenar_notas(&mut self.notas);
+            self.total += 1;
+        }
     }
 
     fn mostrar_nota(&mut self, nota: Nota, window: &mut Window, cx: &mut Context<Self>) {
@@ -904,6 +910,46 @@ impl NotasView {
         .detach();
     }
 
+    /// Clona la nota en su carpeta y ámbito; con `abrir`, muestra la copia (como el botón de la
+    /// cabecera en la web; desde el menú contextual solo se añade a la lista).
+    fn duplicar(&mut self, id: i64, abrir: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.duplicando {
+            return;
+        }
+        self.duplicando = true;
+        cx.notify();
+        let api = crate::api(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let r = cx
+                .background_spawn(async move {
+                    // La copia sale de lo que hay en el servidor: antes va lo hecho sin red.
+                    if api.pendientes() > 0 {
+                        api.sincronizar()?;
+                    }
+                    api.post::<Nota>(&format!("/notas/{id}/duplicar"), json!({}))
+                })
+                .await;
+            this.update_in(cx, |this, window, cx| {
+                this.duplicando = false;
+                match r {
+                    Ok(copia) => {
+                        // Si entretanto se cambió de nota, no se salta a la copia.
+                        let abrir = abrir && this.seleccion == Some(id);
+                        this.anadir(&copia);
+                        if abrir && this.modo == ModoEditor::Lectura {
+                            this.mostrar_nota(copia, window, cx);
+                        }
+                        window.push_notification(Notification::success("Nota duplicada."), cx);
+                    }
+                    Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn confirmar_eliminar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let titulo = self
             .buscar_nota(id)
@@ -1143,6 +1189,20 @@ impl NotasView {
                                 .small()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.iniciar_edicion(window, cx);
+                                })),
+                        )
+                    })
+                    .when(self.permisos.puede("crear"), |fila| {
+                        fila.child(
+                            Button::new("duplicar-nota")
+                                .icon(IconName::Copy)
+                                .ghost()
+                                .small()
+                                .tooltip("Duplicar")
+                                .loading(self.duplicando)
+                                .disabled(self.duplicando || id < 0)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.duplicar(id, true, window, cx);
                                 })),
                         )
                     })

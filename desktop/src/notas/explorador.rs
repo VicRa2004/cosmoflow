@@ -124,6 +124,19 @@ pub fn acciones_nota(
                     }),
             );
     }
+    // Creada sin conexión: el servidor aún no la tiene.
+    if permisos.puede("crear") && id > 0 {
+        let duplicar = vista.clone();
+        menu = menu.item(
+            PopupMenuItem::new("Duplicar")
+                .icon(IconName::Copy)
+                .on_click(move |_, window, cx| {
+                    duplicar
+                        .update(cx, |v, cx| v.duplicar(id, false, window, cx))
+                        .ok();
+                }),
+        );
+    }
     if permisos.puede("eliminar") {
         let eliminar = vista.clone();
         menu = menu.separator().item(
