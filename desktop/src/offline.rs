@@ -571,11 +571,9 @@ fn cumple(t: &Value, filtro: &str, valor: &str) -> bool {
         "tagId" => en_lista("tagIds"),
         "responsableId" => en_lista("responsableIds"),
         "fijada" => t.get("isFijada").and_then(Value::as_bool) == Some(valor == "true"),
+        // Como el backend: solo por título.
         "busqueda" => {
-            let buscado = valor.to_lowercase();
-            ["titulo", "contenido"]
-                .iter()
-                .any(|c| texto(c).is_some_and(|x| x.to_lowercase().contains(&buscado)))
+            texto("titulo").is_some_and(|x| x.to_lowercase().contains(&valor.to_lowercase()))
         }
         // Fechas ISO: el orden de texto es el cronológico.
         "venceDesde" => vence.is_some_and(|v| v >= valor),
