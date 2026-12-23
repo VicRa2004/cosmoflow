@@ -661,16 +661,26 @@ model Adjunto {
   /// Nombre original del archivo, para la descarga
   nombre  String? @map("adj_nombre") @db.VarChar(255)
 
+  /// Archivo de un ticket (#424): solo se sirve por las rutas del ticket. Con mensaje,
+  /// es visible para el cliente solo si el mensaje no es interno. `Cascade` en el
+  /// mensaje: perderlo nunca puede hacer público el archivo de una nota interna.
+  ticketId        Int? @map("adj_fkticket")
+  ticketMensajeId Int? @map("adj_fkticket_mensaje")
+
   usuario      Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   organizacion Organizacion? @relation(fields: [organizacionId], references: [id], onDelete: SetNull)
   equipo       Equipo?       @relation(fields: [equipoId], references: [id], onDelete: SetNull)
   proyecto     Proyecto?     @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
   tarea        Tarea?        @relation(fields: [tareaId], references: [id], onDelete: SetNull)
   nota         Nota?         @relation(fields: [notaId], references: [id], onDelete: SetNull)
+  ticket        Ticket?        @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  ticketMensaje TicketMensaje? @relation(fields: [ticketMensajeId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId])
   @@index([tareaId])
   @@index([notaId])
+  @@index([ticketId])
+  @@index([ticketMensajeId])
   @@map("adjunto")
 }
 
@@ -1293,6 +1303,7 @@ model Ticket {
   mensajes     TicketMensaje[]
   tareas       TicketTarea[]
   eventos      TicketEvento[]
+  adjuntos     Adjunto[]
 
   @@unique([organizacionId, numero])
   /// Destino de la FK compuesta de `TicketTarea`
@@ -1316,6 +1327,7 @@ model TicketMensaje {
 
   ticket Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   autor  Usuario? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+  adjuntos Adjunto[]
 
   @@index([ticketId, id])
   @@index([autorId])

@@ -5,6 +5,7 @@ import { AUTH_TOKENS } from "@/modules/auth";
 import { EQUIPO_TOKENS } from "@/modules/equipo";
 import { ORGANIZACION_TOKENS } from "@/modules/organizacion";
 import { PROYECTO_TOKENS } from "@/modules/proyecto";
+import { ArchivosTicketService } from "./application/services/ArchivosTicketService";
 import { AccesoDestino } from "./application/services/AccesoDestino";
 import { MiembrosAmbito } from "./application/services/MiembrosAmbito";
 import {
@@ -30,6 +31,15 @@ export const adjuntoModule: AppModule = {
 		container.set(
 			ADJUNTO_TOKENS.CompartirAdjuntos,
 			() => new PrismaAdjuntoRepository(),
+		);
+		container.set(
+			ADJUNTO_TOKENS.ArchivosTicket,
+			() =>
+				new ArchivosTicketService(
+					repo,
+					container.get(TOKENS.Almacenamiento),
+					env.ADJUNTO_MAX_MB * 1024 * 1024,
+				),
 		);
 	},
 	mount(app, container) {

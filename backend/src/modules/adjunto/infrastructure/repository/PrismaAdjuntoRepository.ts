@@ -41,6 +41,28 @@ export class PrismaAdjuntoRepository implements AdjuntoRepository {
 		return adjuntos.map(aArchivo);
 	}
 
+	async listarDeTicket(
+		ticketId: number,
+		soloPublicos: boolean,
+		id?: number,
+	): Promise<Archivo[]> {
+		const adjuntos = await prisma.adjunto.findMany({
+			where: {
+				id,
+				ticketId,
+				...(soloPublicos && {
+					OR: [
+						{ ticketMensajeId: null },
+						{ ticketMensaje: { interno: false } },
+					],
+				}),
+			},
+			include: conAutor,
+			orderBy: { id: "desc" },
+		});
+		return adjuntos.map(aArchivo);
+	}
+
 	// Consulta las tablas de tareas y notas sin importar sus módulos: solo el dato.
 	// De quien tiene una nota cifrada no se borra nada: sus enlaces no se pueden leer (ADR 0008).
 	// shortcut: recorre los contenidos por cada adjunto (sin índice); con muchos datos, guardar los enlaces en una tabla al guardar.
@@ -54,6 +76,7 @@ export class PrismaAdjuntoRepository implements AdjuntoRepository {
 			WHERE a.created_at < ${antesDe}
 				AND a.adj_fktarea IS NULL
 				AND a.adj_fknota IS NULL
+				AND a.adj_fkticket IS NULL
 				AND NOT EXISTS (
 					SELECT 1 FROM tarea t
 					WHERE t.tar_contenido ~ ('/api/adjuntos/' || a.adj_id || '([^0-9]|$)')
