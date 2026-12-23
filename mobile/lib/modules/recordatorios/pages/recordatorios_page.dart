@@ -8,6 +8,7 @@ import '../../../core/widgets/confirmar.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
+import '../../../core/tiempo_real/eventos_en_vivo.dart';
 import '../api/recordatorios_api.dart';
 import '../models/recordatorio_model.dart';
 import '../widgets/recordatorio_fila.dart';
@@ -37,29 +38,53 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
   bool _cargando = false;
   String? _error;
 
+  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
+  int _turno = 0;
+
   RecordatoriosApi get _api => widget.recordatoriosApi;
 
   @override
   void initState() {
     super.initState();
+    EventosEnVivo.cambios[RecursoEnVivo.recordatorios]!.addListener(
+      _alCambiarEnVivo,
+    );
     if (widget.cargarAlIniciar) _cargar();
   }
 
-  Future<void> _cargar() async {
-    setState(() {
-      _cargando = _datos.isEmpty;
-      _error = null;
-    });
+  void _alCambiarEnVivo() => _cargar(silenciosa: true);
+
+  @override
+  void dispose() {
+    EventosEnVivo.cambios[RecursoEnVivo.recordatorios]!.removeListener(
+      _alCambiarEnVivo,
+    );
+    super.dispose();
+  }
+
+  Future<void> _cargar({bool silenciosa = false}) async {
+    final turno = silenciosa ? _turno : ++_turno;
+    if (!silenciosa) {
+      setState(() {
+        _cargando = _datos.isEmpty;
+        _error = null;
+      });
+    }
     try {
       // shortcut: solo la primera página de 50; añadir «Cargar más» si alguien pasa de ahí.
       final pagina = await _api.obtenerTodos(ambito: _ambito, estado: _estado);
-      if (mounted) setState(() => _datos = pagina.datos);
+      if (mounted && turno == _turno) {
+        setState(() {
+          _datos = pagina.datos;
+          _error = null;
+        });
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silenciosa) {
         setState(() => _error = 'No se pudieron cargar los recordatorios.');
       }
     } finally {
-      if (mounted) setState(() => _cargando = false);
+      if (mounted && !silenciosa) setState(() => _cargando = false);
     }
   }
 

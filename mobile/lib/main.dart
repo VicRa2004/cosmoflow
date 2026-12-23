@@ -17,6 +17,7 @@ import 'core/offline/tareas_local_store.dart';
 import 'core/push/push_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/tema_app.dart';
+import 'core/tiempo_real/eventos_en_vivo.dart';
 import 'modules/auth/api/auth_api.dart';
 import 'modules/auth/services/oauth_google_service.dart';
 import 'modules/notas/api/notas_api.dart';
@@ -44,6 +45,8 @@ Future<void> main() async {
     almacen: almacen,
     conectividad: conectividad,
   );
+  // Vive lo que la app: se conecta y desconecta solo.
+  EventosEnVivo(apiClient: apiClient, conectividad: conectividad).iniciar();
   final notasLocal = NotasLocalStore(almacen: almacen, cola: cola);
   final tareasLocal = TareasLocalStore(almacen: almacen, cola: cola);
 

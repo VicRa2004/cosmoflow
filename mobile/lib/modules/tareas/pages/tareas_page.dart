@@ -15,6 +15,7 @@ import '../../../core/widgets/confirmar.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
+import '../../../core/tiempo_real/eventos_en_vivo.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
 import '../../tags/models/tag_model.dart';
@@ -99,6 +100,9 @@ class _TareasPageState extends State<TareasPage> {
   String? _mensajeError;
   bool _estabaSincronizando = false;
 
+  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
+  int _turno = 0;
+
   bool get _enTablero => _vista == VistaTareas.tablero;
   bool get _enLista => _vista == VistaTareas.lista;
 
@@ -124,6 +128,7 @@ class _TareasPageState extends State<TareasPage> {
     super.initState();
     _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
     widget.sincronizador?.addListener(_alCambiarSincronizador);
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.addListener(_alCambiarEnVivo);
     _iniciar();
   }
 
@@ -148,9 +153,19 @@ class _TareasPageState extends State<TareasPage> {
     _estabaSincronizando = ahora;
   }
 
+  void _alCambiarEnVivo() {
+    // Con cambios sin subir, lo del servidor los taparía: recarga la sincronización.
+    final uid = widget.sesionStore.usuario?.id ?? 0;
+    final sinSubir = widget.tareasApi.cola?.tienePendientes(uid) ?? false;
+    if (!sinSubir) _cargar(silenciosa: true);
+  }
+
   @override
   void dispose() {
     widget.sincronizador?.removeListener(_alCambiarSincronizador);
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.removeListener(
+      _alCambiarEnVivo,
+    );
     _busqueda.dispose();
     super.dispose();
   }
@@ -161,11 +176,16 @@ class _TareasPageState extends State<TareasPage> {
     return <TareaDto>[...fijadas, ...normales];
   }
 
-  Future<void> _cargar() async {
-    setState(() {
-      _isCargando = true;
-      _mensajeError = null;
-    });
+  /// [silenciosa]: sin indicador ni error; la lista se queda como está hasta
+  /// que llega la respuesta.
+  Future<void> _cargar({bool silenciosa = false}) async {
+    final turno = silenciosa ? _turno : ++_turno;
+    if (!silenciosa) {
+      setState(() {
+        _isCargando = true;
+        _mensajeError = null;
+      });
+    }
     try {
       final pagina = await widget.tareasApi.obtenerTodos(
         limite: _enLista ? 25 : _limiteTodas,
@@ -178,10 +198,12 @@ class _TareasPageState extends State<TareasPage> {
         equipoId: widget.equipoId,
         proyectoId: widget.proyectoId,
       );
-      if (mounted) {
+      if (mounted && turno == _turno) {
         setState(() {
           _tareas = _ordenarFijadasPrimero(pagina.datos);
           _totalElementos = pagina.totalElementos;
+          _seleccionadas.retainAll(_tareas.map((t) => t.id));
+          _mensajeError = null;
         });
       }
       final cache = _contextoCache;
@@ -190,11 +212,11 @@ class _TareasPageState extends State<TareasPage> {
         if (mounted) setState(() => _ubicaciones = mapa);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silenciosa) {
         setState(() => _mensajeError = 'No se pudieron cargar las tareas.');
       }
     } finally {
-      if (mounted) setState(() => _isCargando = false);
+      if (mounted && !silenciosa) setState(() => _isCargando = false);
     }
   }
 

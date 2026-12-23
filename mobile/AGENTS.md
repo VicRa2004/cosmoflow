@@ -39,6 +39,7 @@ mobile/lib/
 │   ├── offline/                    # Modo sin conexión completo en SQLite: AlmacenLocal/SqfliteAlmacenLocal, NotasLocalStore, TareasLocalStore, ColaSinConexion, OperacionPendiente, ConectividadService, SincronizadorOffline y AvisoPendientes
 │   ├── push/                       # Integración con Firebase Cloud Messaging (FCM)
 │   ├── router/                     # Configuración de GoRouter y guardián de rutas autenticadas
+│   ├── tiempo_real/                # EventosEnVivo: una conexión SSE a `/api/eventos`; las pantallas escuchan `EventosEnVivo.cambios[recurso]` y recargan en silencio
 │   ├── theme/                      # Sistema de diseño «Noche índigo» (ThemeData claro/oscuro, tokens de color y tipografía)
 │   └── widgets/                    # EstadoCargando/Error/Vacio, confirmar(), ejecutarConAviso(), PaginaEditor, CampoFecha, BarraFiltros + FiltroDesplegable (filtros tipo `<Select>` de la web, no chips en fila), EditorMarkdown (Crepe de la web en WebView: `assets/editor/`, se regenera con `pnpm build:editor-movil` desde la raíz)
 │

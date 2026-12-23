@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/offline/sincronizador_offline.dart';
+import '../../../core/tiempo_real/eventos_en_vivo.dart';
 import '../../notificaciones/api/notificaciones_api.dart';
 import '../../notificaciones/widgets/boton_notificaciones.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
@@ -72,11 +73,15 @@ class _DashboardPageState extends State<DashboardPage> {
   String? _mensajeError;
   bool _estabaSincronizando = false;
 
+  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
+  int _turno = 0;
+
   @override
   void initState() {
     super.initState();
     _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
     widget.sincronizador?.addListener(_alCambiarSincronizador);
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.addListener(_alCambiarEnVivo);
     if (widget.cargarAlIniciar) {
       _cargar();
       _cargarOpcionesFiltros();
@@ -91,9 +96,19 @@ class _DashboardPageState extends State<DashboardPage> {
     _estabaSincronizando = ahora;
   }
 
+  void _alCambiarEnVivo() {
+    // Con cambios sin subir, lo del servidor los taparía: recarga la sincronización.
+    final uid = widget.sesionStore.usuario?.id ?? 0;
+    final sinSubir = widget.tareasApi.cola?.tienePendientes(uid) ?? false;
+    if (!sinSubir) _cargar(silenciosa: true);
+  }
+
   @override
   void dispose() {
     widget.sincronizador?.removeListener(_alCambiarSincronizador);
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.removeListener(
+      _alCambiarEnVivo,
+    );
     super.dispose();
   }
 
@@ -103,9 +118,7 @@ class _DashboardPageState extends State<DashboardPage> {
       final deOrg = _tagsPorOrg[orgSeleccionada] ?? const <TagDto>[];
       return <int, String>{for (final t in deOrg) t.id: t.nombre};
     }
-    final mapa = <int, String>{
-      for (final t in _tagsPersonales) t.id: t.nombre,
-    };
+    final mapa = <int, String>{for (final t in _tagsPersonales) t.id: t.nombre};
     if (_filtros.tipo == TipoDestinoPendientes.personal) return mapa;
     for (final entry in _tagsPorOrg.entries) {
       final prefijo = _nombresOrg[entry.key];
@@ -154,7 +167,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 .catchError((_) => const <TagDto>[]),
           ]);
           final equipos = (res[0] as List<EquipoDto>)
-              .where((e) => yo == null || e.miembros.any((m) => m.usuarioId == yo))
+              .where(
+                (e) => yo == null || e.miembros.any((m) => m.usuarioId == yo),
+              )
               .toList(growable: false);
           final equipoIds = equipos.map((e) => e.id).toSet();
           final proyectos = (res[1] as List<ProyectoDto>)
@@ -168,10 +183,12 @@ class _DashboardPageState extends State<DashboardPage> {
 
           destinos['o:${org.id}'] = '${org.nombre} · organización';
           for (final eq in equipos) {
-            destinos['e:${org.id}:${eq.id}'] = '${org.nombre} · Equipo: ${eq.nombre}';
+            destinos['e:${org.id}:${eq.id}'] =
+                '${org.nombre} · Equipo: ${eq.nombre}';
           }
           for (final pr in proyectos) {
-            destinos['p:${org.id}:${pr.id}'] = '${org.nombre} · Proyecto: ${pr.nombre}';
+            destinos['p:${org.id}:${pr.id}'] =
+                '${org.nombre} · Proyecto: ${pr.nombre}';
           }
         }),
       );
@@ -193,17 +210,20 @@ class _DashboardPageState extends State<DashboardPage> {
     await _cargar();
   }
 
-  Future<void> _cargar() async {
+  Future<void> _cargar({bool silenciosa = false}) async {
+    final turno = silenciosa ? _turno : ++_turno;
     final primeraCarga =
         _porHacer.isEmpty &&
         _porRevisar.isEmpty &&
         _esperando.isEmpty &&
         _todas.isEmpty &&
         !_filtros.hayFiltrosActivos;
-    setState(() {
-      _isCargando = primeraCarga;
-      _mensajeError = null;
-    });
+    if (!silenciosa) {
+      setState(() {
+        _isCargando = primeraCarga;
+        _mensajeError = null;
+      });
+    }
     final venceDesde = _filtros.venceDesdeApi();
     final venceHasta = _filtros.venceHastaApi();
     final sinFecha = _filtros.sinFechaApi;
@@ -250,8 +270,9 @@ class _DashboardPageState extends State<DashboardPage> {
           tagId: tagId,
         ),
       ]);
-      if (mounted) {
+      if (mounted && turno == _turno) {
         setState(() {
+          _mensajeError = null;
           _porHacer = resultados[0].datos;
           _totalPorHacer = resultados[0].totalElementos;
           _porRevisar = resultados[1].datos;
@@ -286,13 +307,13 @@ class _DashboardPageState extends State<DashboardPage> {
         }
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silenciosa) {
         setState(
           () => _mensajeError = 'No se pudieron cargar las tareas pendientes.',
         );
       }
     } finally {
-      if (mounted) setState(() => _isCargando = false);
+      if (mounted && !silenciosa) setState(() => _isCargando = false);
     }
   }
 
@@ -322,6 +343,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final yoId = widget.sesionStore.usuario?.id;
     final esEntrega = tarea.debeEntregarsePara(yoId);
 
+    _turno++;
     setState(() {
       _porHacer = _porHacer
           .where((t) => t.id != tarea.id)

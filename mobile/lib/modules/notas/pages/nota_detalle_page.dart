@@ -11,6 +11,8 @@ import '../../../core/widgets/confirmar.dart';
 import '../../../core/widgets/contenido_markdown.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
+import '../../../core/offline/operacion_pendiente.dart';
+import '../../../core/tiempo_real/eventos_en_vivo.dart';
 import '../api/notas_api.dart';
 import '../models/nota_model.dart';
 import '../widgets/enlaces_entrantes_section.dart';
@@ -49,7 +51,24 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
   @override
   void initState() {
     super.initState();
+    EventosEnVivo.cambios[RecursoEnVivo.notas]!.addListener(_alCambiarEnVivo);
     _cargar();
+  }
+
+  void _alCambiarEnVivo() {
+    final uid = widget.sesionStore.usuario?.id ?? 0;
+    final cola = widget.notasApi.cola;
+    final sinSubir =
+        cola?.esPendiente(uid, TipoEntidadOffline.nota, widget.id) ?? false;
+    if (!sinSubir) _cargar();
+  }
+
+  @override
+  void dispose() {
+    EventosEnVivo.cambios[RecursoEnVivo.notas]!.removeListener(
+      _alCambiarEnVivo,
+    );
+    super.dispose();
   }
 
   Future<void> _cargar() async {
