@@ -10,7 +10,10 @@ export const visiblePara = (usuarioId: number): Prisma.TareaWhereInput => {
 			{
 				equipoId: null,
 				proyectoId: null,
-				organizacion: { deletedAt: null, miembros: esMiembro },
+				organizacion: {
+					deletedAt: null,
+					miembros: { some: { usuarioId, tipo: "interno" } },
+				},
 			},
 			{ equipo: { deletedAt: null, miembros: esMiembro } },
 			{

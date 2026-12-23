@@ -22,7 +22,10 @@ export class PrismaBusquedaRepository implements BusquedaRepository {
 		const esMiembro = { some: { usuarioId } };
 		// Proyectos y equipos: solo en organizaciones vivas de las que es miembro.
 		const deSuOrganizacion = {
-			organizacion: { deletedAt: null, miembros: esMiembro },
+			organizacion: {
+				deletedAt: null,
+				miembros: { some: { usuarioId, tipo: "interno" as const } },
+			},
 		};
 		const esAdmin = {
 			organizacion: { miembros: { some: { usuarioId, isAdmin: true } } },
