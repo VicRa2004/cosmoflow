@@ -1,0 +1,107 @@
+//! «Duplicar» una tarea (`POST /api/tareas/{id}/duplicar`), con el permiso que exige la web.
+
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::*;
+use gpui_kit::*;
+use serde::Deserialize;
+use serde_json::json;
+
+use super::TareasView;
+use crate::api::{Api, ErrorApi};
+use crate::modelos::Tarea;
+
+#[derive(Deserialize)]
+struct Permiso {
+    recurso: String,
+    accion: String,
+}
+
+/// Como `usePermisos` de la web: sin la ruta (404) se permite; si falla, no se ofrece.
+fn permite_crear(permisos: Result<Vec<Permiso>, ErrorApi>) -> bool {
+    match permisos {
+        Ok(lista) => lista
+            .iter()
+            .any(|p| p.recurso == "tareas" && p.accion == "crear"),
+        Err(e) => e.estado == Some(404),
+    }
+}
+
+/// Bloqueante.
+fn puede_crear_tareas(api: &Api) -> bool {
+    permite_crear(api.get("/permisos/mios"))
+}
+
+impl TareasView {
+    pub(super) fn cargar_permisos(&mut self, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        cx.spawn(async move |this, cx| {
+            let puede = cx
+                .background_spawn(async move { puede_crear_tareas(&api) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.puede_duplicar = puede;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Necesita red: la copia la hace el servidor. Al terminar queda abierta la copia.
+    pub(super) fn duplicar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.duplicando, true) {
+            return;
+        }
+        cx.notify();
+        let api = crate::api(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let r = cx
+                .background_spawn(async move {
+                    api.post::<Tarea>(&format!("/tareas/{id}/duplicar"), json!({}))
+                })
+                .await;
+            this.update_in(cx, |this, window, cx| {
+                this.duplicando = false;
+                match r {
+                    Ok(copia) => {
+                        window.push_notification(Notification::success("Tarea duplicada."), cx);
+                        // Aunque el filtro no la incluya, se sigue viendo.
+                        this.duplicada = Some(copia.id);
+                        this.seleccion = Some(copia.id);
+                        this.retenida = Some(copia);
+                        this.refrescar(window, cx);
+                    }
+                    Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ErrorApi, Permiso, permite_crear};
+
+    #[test]
+    fn sigue_el_permiso_de_la_web() {
+        let con = |accion: &str| {
+            Ok(vec![Permiso {
+                recurso: "tareas".into(),
+                accion: accion.into(),
+            }])
+        };
+        let error = |estado| {
+            Err(ErrorApi {
+                estado,
+                mensaje: String::new(),
+            })
+        };
+        assert!(permite_crear(con("crear")));
+        assert!(!permite_crear(con("leer")));
+        assert!(permite_crear(error(Some(404))));
+        assert!(!permite_crear(error(None)));
+    }
+}

@@ -35,6 +35,7 @@ desktop/
     ├── offline.rs      # copia local de lecturas + cola de cambios sin conexión
     ├── eventos.rs      # tiempo real: stream `GET /api/eventos` (SSE) y aviso a las vistas
     ├── modelos.rs      # DTOs del backend (solo los campos usados)
+    ├── tareas/duplicar.rs # «Duplicar» tarea (permiso `tareas:crear`; necesita red)
     ├── filtros_tareas.rs # filtros de Pendientes y Tareas: su query, el catálogo de organizaciones y el selector
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos

@@ -2,6 +2,8 @@
 //! estado. Con «Seleccionar» (o Ctrl/Cmd+clic) se eligen varias para cambiar estado,
 //! prioridad o eliminarlas en lote.
 
+mod duplicar;
+
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
@@ -131,6 +133,10 @@ pub struct TareasView {
     seleccion: Option<i64>,
     /// La seleccionada que salió de la lista al refrescar, mientras tenga un comentario a medias.
     retenida: Option<Tarea>,
+    /// La última copia hecha con «Duplicar»: se queda abierta aunque el filtro no la incluya.
+    duplicada: Option<i64>,
+    duplicando: bool,
+    puede_duplicar: bool,
     cargando: bool,
     error: Option<SharedString>,
     /// Descarta respuestas de una carga anterior si el filtro cambió entretanto.
@@ -328,6 +334,9 @@ impl TareasView {
             total: 0,
             seleccion: None,
             retenida: None,
+            duplicada: None,
+            duplicando: false,
+            puede_duplicar: false,
             cargando: false,
             error: None,
             revision: 0,
@@ -344,6 +353,7 @@ impl TareasView {
         };
         vista.cargar(window, cx);
         vista.cargar_catalogo(cx);
+        vista.cargar_permisos(cx);
         vista
     }
 
@@ -439,12 +449,24 @@ impl TareasView {
 
     /// La tarea del panel de detalle.
     fn abierta(&self) -> Option<Tarea> {
-        let id = self.seleccion?;
+        self.buscar(self.seleccion?).cloned()
+    }
+
+    /// En la lista, o la que sigue abierta aunque el filtro no la incluya.
+    fn buscar(&self, id: i64) -> Option<&Tarea> {
         self.tareas
             .iter()
             .chain(&self.retenida)
             .find(|t| t.id == id)
-            .cloned()
+    }
+
+    /// Reemplaza la copia local con la que devuelve el servidor.
+    fn sustituir(&mut self, t: Tarea) {
+        for local in self.tareas.iter_mut().chain(&mut self.retenida) {
+            if local.id == t.id {
+                *local = t.clone();
+            }
+        }
     }
 
     fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -485,10 +507,11 @@ impl TareasView {
                             .retain(|id| tareas.iter().any(|t| t.id == *id));
                         this.retenida = abierta.filter(|t| {
                             !this.tareas.iter().any(|x| x.id == t.id)
-                                && this
-                                    .conversacion
-                                    .as_ref()
-                                    .is_some_and(|c| c.read(cx).tiene_borrador(cx))
+                                && (this.duplicada == Some(t.id)
+                                    || this
+                                        .conversacion
+                                        .as_ref()
+                                        .is_some_and(|c| c.read(cx).tiene_borrador(cx)))
                         });
                         if this.retenida.is_none()
                             && !this.tareas.iter().any(|t| Some(t.id) == this.seleccion)
@@ -523,11 +546,7 @@ impl TareasView {
                 .await;
             this.update_in(cx, |this, window, cx| {
                 match r {
-                    Ok(t) => {
-                        if let Some(local) = this.tareas.iter_mut().find(|x| x.id == t.id) {
-                            *local = t;
-                        }
-                    }
+                    Ok(t) => this.sustituir(t),
                     Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
                 }
                 cx.notify();
@@ -554,7 +573,7 @@ impl TareasView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(t) = self.tareas.iter().find(|t| t.id == id) else {
+        let Some(t) = self.buscar(id) else {
             return;
         };
         // El backend reemplaza la lista entera de subtareas.
@@ -579,6 +598,7 @@ impl TareasView {
                 match r {
                     Ok(()) => {
                         this.tareas.retain(|t| t.id != id);
+                        this.retenida.take_if(|t| t.id == id);
                         this.seleccion = this.tareas.first().map(|t| t.id);
                         window.push_notification(
                             Notification::success("Tarea enviada a la papelera."),
@@ -784,7 +804,7 @@ impl TareasView {
     }
 
     fn abrir_editar(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(tarea) = self.tareas.iter().find(|t| t.id == id).cloned() else {
+        let Some(tarea) = self.buscar(id).cloned() else {
             return;
         };
         let vista = cx.entity().downgrade();
@@ -796,9 +816,7 @@ impl TareasView {
             move |t, _, cx| {
                 vista
                     .update(cx, |v, cx| {
-                        if let Some(local) = v.tareas.iter_mut().find(|x| x.id == t.id) {
-                            *local = t;
-                        }
+                        v.sustituir(t);
                         cx.notify();
                     })
                     .ok();
@@ -810,7 +828,7 @@ impl TareasView {
 
     /// Como móvil: pide un nombre y guarda título, contenido, prioridad, color y subtareas.
     fn guardar_como_plantilla(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(t) = self.tareas.iter().find(|t| t.id == id).cloned() else {
+        let Some(t) = self.buscar(id).cloned() else {
             return;
         };
         let nombre = cx.new(|cx| {
@@ -1296,6 +1314,20 @@ impl TareasView {
                                 this.abrir_editar(id, window, cx)
                             })),
                     )
+                    // Sin sincronizar aún no existe en el servidor.
+                    .when(self.puede_duplicar && id > 0, |d| {
+                        d.child(
+                            Button::new("duplicar-tarea")
+                                .icon(IconName::Copy)
+                                .ghost()
+                                .small()
+                                .tooltip("Duplicar")
+                                .loading(self.duplicando)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.duplicar(id, window, cx)
+                                })),
+                        )
+                    })
                     .child(
                         Button::new("plantilla-tarea")
                             .icon(IconName::LayoutTemplate)
