@@ -25,6 +25,7 @@ use serde_json::json;
 use crate::adjuntos_tarea::AdjuntosTarea;
 use crate::conversacion_tarea::ConversacionTarea;
 use crate::editor_tarea::{self, Ambito, color_hex};
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tag, Tarea};
 
 /// `None` = todas (como móvil al no elegir estado).
@@ -42,9 +43,13 @@ pub struct TareasView {
     /// Para mostrar el nombre de los tags en el detalle.
     tags: Vec<Tag>,
     busqueda: Entity<InputState>,
+    /// La búsqueda aplicada (Enter); un refresco no toma lo que se está escribiendo.
+    ultima_busqueda: String,
     tareas: Vec<Tarea>,
     total: i64,
     seleccion: Option<i64>,
+    /// La seleccionada que salió de la lista al refrescar, mientras tenga un comentario a medias.
+    retenida: Option<Tarea>,
     cargando: bool,
     error: Option<SharedString>,
     /// Descarta respuestas de una carga anterior si el filtro cambió entretanto.
@@ -219,9 +224,11 @@ impl TareasView {
             solo_asignadas: false,
             tags: vec![],
             busqueda,
+            ultima_busqueda: String::new(),
             tareas: vec![],
             total: 0,
             seleccion: None,
+            retenida: None,
             cargando: false,
             error: None,
             revision: 0,
@@ -231,21 +238,47 @@ impl TareasView {
             seleccionando: false,
             seleccionadas: vec![],
             aplicando_lote: false,
-            _suscripciones: vec![sub],
+            _suscripciones: vec![
+                sub,
+                al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
+            ],
         };
         vista.cargar(window, cx);
         vista
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ultima_busqueda = self.busqueda.read(cx).value().trim().to_string();
+        self.pedir(false, window, cx);
+    }
+
+    /// Recarga por un cambio en el servidor: sin spinner ni mover lo que se está viendo.
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Con una carga en curso, esta la sustituye y debe comportarse como ella.
+        self.pedir(!self.cargando, window, cx);
+    }
+
+    /// La tarea del panel de detalle.
+    fn abierta(&self) -> Option<Tarea> {
+        let id = self.seleccion?;
+        self.tareas
+            .iter()
+            .chain(&self.retenida)
+            .find(|t| t.id == id)
+            .cloned()
+    }
+
+    fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.revision += 1;
         let revision = self.revision;
-        self.cargando = true;
-        self.error = None;
+        if !silenciosa {
+            self.cargando = true;
+            self.error = None;
+        }
         cx.notify();
 
         let api = crate::api(cx);
-        let busqueda = self.busqueda.read(cx).value().trim().to_string();
+        let busqueda = self.ultima_busqueda.clone();
         let ruta = ruta_listado(self.filtro, self.tablero, self.solo_asignadas, &busqueda);
         cx.spawn_in(window, async move |this, cx| {
             let (r, tags) = cx
@@ -264,16 +297,28 @@ impl TareasView {
                 }
                 match r {
                     Ok(p) => {
+                        let abierta = silenciosa.then(|| this.abierta()).flatten();
+                        this.error = None;
                         this.total = p.total_elementos;
                         this.tareas = p.datos;
                         let tareas = &this.tareas;
                         this.seleccionadas
                             .retain(|id| tareas.iter().any(|t| t.id == *id));
-                        if !this.tareas.iter().any(|t| Some(t.id) == this.seleccion) {
+                        this.retenida = abierta.filter(|t| {
+                            !this.tareas.iter().any(|x| x.id == t.id)
+                                && this
+                                    .conversacion
+                                    .as_ref()
+                                    .is_some_and(|c| c.read(cx).tiene_borrador(cx))
+                        });
+                        if this.retenida.is_none()
+                            && !this.tareas.iter().any(|t| Some(t.id) == this.seleccion)
+                        {
                             this.seleccion = this.tareas.first().map(|t| t.id);
                         }
                     }
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })
@@ -949,7 +994,7 @@ impl TareasView {
     ) -> impl IntoElement {
         let id = t.id;
         let conversacion = ConversacionTarea::para(&mut self.conversacion, t, window, cx);
-        let adjuntos = AdjuntosTarea::para(&mut self.adjuntos, id, cx);
+        let adjuntos = AdjuntosTarea::para(&mut self.adjuntos, id, window, cx);
         let hechas = t.subtareas.iter().filter(|s| s.completada).count();
         v_flex()
             .id("detalle-tarea")
@@ -1076,10 +1121,7 @@ impl TareasView {
 
 impl Render for TareasView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let seleccionada = self
-            .seleccion
-            .and_then(|id| self.tareas.iter().find(|t| t.id == id))
-            .cloned();
+        let seleccionada = self.abierta();
         if self.tablero {
             return v_flex()
                 .size_full()

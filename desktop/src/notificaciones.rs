@@ -14,6 +14,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{BandejaNotificaciones, Notificacion};
 
 const LIMITE_BANDEJA: usize = 50;
@@ -37,6 +38,7 @@ pub struct NotificacionesView {
     /// Mayor ID visto para detectar notificaciones recién llegadas durante el sondeo.
     ultimo_id_visto: Option<i64>,
     _sondeo: Task<()>,
+    _cambios: Subscription,
 }
 
 impl NotificacionesView {
@@ -46,22 +48,8 @@ impl NotificacionesView {
                 cx.background_executor()
                     .timer(Duration::from_secs(INTERVALO_SONDEO_SEGS))
                     .await;
-                let Some(api) = cx.update(|_, cx| crate::api(cx)).ok() else {
+                if this.update_in(cx, Self::refrescar).is_err() {
                     break;
-                };
-                let ruta = format!("/notificaciones?limite={LIMITE_BANDEJA}");
-                let r = cx
-                    .background_spawn(async move { api.get::<BandejaNotificaciones>(&ruta) })
-                    .await;
-                if let Ok(bandeja) = r {
-                    let viva = this
-                        .update_in(cx, |this, window, cx| {
-                            this.aplicar_sondeo(bandeja, window, cx);
-                        })
-                        .is_ok();
-                    if !viva {
-                        break;
-                    }
                 }
             }
         });
@@ -76,6 +64,7 @@ impl NotificacionesView {
             revision: 0,
             ultimo_id_visto: None,
             _sondeo,
+            _cambios: al_cambiar(Recurso::Notificaciones, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
         vista
@@ -118,6 +107,32 @@ impl NotificacionesView {
                 cx.notify();
             })
             .ok();
+        })
+        .detach();
+    }
+
+    /// Sondeo y tiempo real: sin spinner y avisando al sistema de lo nuevo (una sola vez).
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cargando {
+            self.cargar(window, cx);
+            return;
+        }
+        self.revision += 1;
+        let revision = self.revision;
+        let api = crate::api(cx);
+        let ruta = format!("/notificaciones?limite={LIMITE_BANDEJA}");
+        cx.spawn_in(window, async move |this, cx| {
+            let r = cx
+                .background_spawn(async move { api.get::<BandejaNotificaciones>(&ruta) })
+                .await;
+            if let Ok(bandeja) = r {
+                this.update_in(cx, |this, window, cx| {
+                    if this.revision == revision {
+                        this.aplicar_sondeo(bandeja, window, cx);
+                    }
+                })
+                .ok();
+            }
         })
         .detach();
     }

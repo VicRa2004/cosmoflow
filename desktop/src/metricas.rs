@@ -18,6 +18,7 @@ use gpui_kit::*;
 use serde::Deserialize;
 
 use crate::calendario::FechaCivil;
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{Organizacion, Pagina, Proyecto};
 
 const SEMANAS_POR_DEFECTO: i64 = 12;
@@ -152,6 +153,7 @@ pub struct MetricasView {
     error: Option<SharedString>,
     /// Descarta la respuesta de un filtro anterior.
     revision: u64,
+    _cambios: Subscription,
 }
 
 impl MetricasView {
@@ -174,16 +176,27 @@ impl MetricasView {
             cargando: false,
             error: None,
             revision: 0,
+            _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
         vista
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(false, window, cx);
+    }
+
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(!self.cargando, window, cx);
+    }
+
+    fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.revision += 1;
         let revision = self.revision;
-        self.cargando = true;
-        self.error = None;
+        if !silenciosa {
+            self.cargando = true;
+            self.error = None;
+        }
         cx.notify();
 
         let rango = periodo(
@@ -242,6 +255,7 @@ impl MetricasView {
                 this.cargando = false;
                 match r {
                     Ok((metricas, nombres)) => {
+                        this.error = None;
                         this.metricas = Some(metricas);
                         this.rango = rango;
                         if let Some((orgs, proyectos)) = nombres {
@@ -250,7 +264,8 @@ impl MetricasView {
                             this.contexto.proyectos = proyectos;
                         }
                     }
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })

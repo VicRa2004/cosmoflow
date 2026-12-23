@@ -18,6 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tarea};
 use crate::vistas_tareas::TareasCambiadas;
 
@@ -381,6 +382,7 @@ pub struct CalendarioView {
     cargando: bool,
     error: Option<SharedString>,
     revision: u64,
+    _cambios: Subscription,
 }
 
 impl CalendarioView {
@@ -403,16 +405,27 @@ impl CalendarioView {
             cargando: false,
             error: None,
             revision: 0,
+            _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
         vista
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(false, window, cx);
+    }
+
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(!self.cargando, window, cx);
+    }
+
+    fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.revision += 1;
         let revision = self.revision;
-        self.cargando = true;
-        self.error = None;
+        if !silenciosa {
+            self.cargando = true;
+            self.error = None;
+        }
         cx.notify();
 
         let dias = cuadricula_mes(self.anio, self.mes);
@@ -454,8 +467,12 @@ impl CalendarioView {
                 }
                 this.cargando = false;
                 match r {
-                    Ok(tareas) => this.por_dia = agrupar_tareas_por_dia(tareas),
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    Ok(tareas) => {
+                        this.error = None;
+                        this.por_dia = agrupar_tareas_por_dia(tareas);
+                    }
+                    Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })

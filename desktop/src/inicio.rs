@@ -18,6 +18,7 @@ use serde_json::json;
 use crate::calendario::{
     FechaCivil, UrgenciaVencimiento, detalle_tarea_solo_lectura, etiqueta_vencimiento,
 };
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tarea};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,12 +137,15 @@ pub struct InicioView {
     listas: [Vec<Tarea>; 4],
     totales: [i64; 4],
     seleccion: Option<i64>,
+    /// La seleccionada que salió de la lista al refrescar, mientras tenga un comentario a medias.
+    retenida: Option<Tarea>,
     yo: Option<i64>,
     cargando: bool,
     error: Option<SharedString>,
     revision: u64,
     conversacion: Option<Entity<crate::conversacion_tarea::ConversacionTarea>>,
     adjuntos: Option<Entity<crate::adjuntos_tarea::AdjuntosTarea>>,
+    _cambios: Subscription,
 }
 
 impl InicioView {
@@ -151,12 +155,14 @@ impl InicioView {
             listas: Default::default(),
             totales: [0; 4],
             seleccion: None,
+            retenida: None,
             yo: None,
             cargando: false,
             error: None,
             revision: 0,
             conversacion: None,
             adjuntos: None,
+            _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
         vista
@@ -179,12 +185,34 @@ impl InicioView {
         }
     }
 
+    /// La tarea del panel de detalle.
+    fn abierta(&self) -> Option<Tarea> {
+        let id = self.seleccion?;
+        self.lista()
+            .iter()
+            .chain(&self.retenida)
+            .find(|t| t.id == id)
+            .cloned()
+    }
+
     /// Carga todas las pestañas: una acción en una cambia los contadores de las otras.
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(false, window, cx);
+    }
+
+    /// Recarga por un cambio en el servidor: sin spinner ni mover lo que se está viendo.
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Con una carga en curso, esta la sustituye y debe comportarse como ella.
+        self.pedir(!self.cargando, window, cx);
+    }
+
+    fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.revision += 1;
         let revision = self.revision;
-        self.cargando = true;
-        self.error = None;
+        if !silenciosa {
+            self.cargando = true;
+            self.error = None;
+        }
         self.yo = crate::api(cx).usuario().map(|u| u.id);
         cx.notify();
 
@@ -206,13 +234,25 @@ impl InicioView {
                 this.cargando = false;
                 match r {
                     Ok(paginas) => {
+                        let abierta = silenciosa.then(|| this.abierta()).flatten();
+                        this.error = None;
                         for (i, p) in paginas.into_iter().enumerate() {
                             this.totales[i] = p.total_elementos;
                             this.listas[i] = p.datos;
                         }
-                        this.seleccionar_primera_si_falta();
+                        this.retenida = abierta.filter(|t| {
+                            !this.lista().iter().any(|x| x.id == t.id)
+                                && this
+                                    .conversacion
+                                    .as_ref()
+                                    .is_some_and(|c| c.read(cx).tiene_borrador(cx))
+                        });
+                        if this.retenida.is_none() {
+                            this.seleccionar_primera_si_falta();
+                        }
                     }
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })
@@ -598,10 +638,7 @@ impl InicioView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let seleccionada = self
-            .seleccion
-            .and_then(|id| self.lista().iter().find(|t| t.id == id))
-            .cloned();
+        let seleccionada = self.abierta();
 
         v_flex().size_full().child(match seleccionada {
             Some(t) => v_flex()
@@ -649,6 +686,7 @@ impl InicioView {
                 .child(crate::adjuntos_tarea::AdjuntosTarea::para(
                     &mut self.adjuntos,
                     t.id,
+                    window,
                     cx,
                 ))
                 .child(crate::conversacion_tarea::ConversacionTarea::para(

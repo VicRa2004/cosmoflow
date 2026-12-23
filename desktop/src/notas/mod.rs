@@ -6,6 +6,7 @@ mod carpetas;
 mod datos;
 mod explorador;
 mod historial;
+mod tiempo_real;
 mod wikilinks;
 
 use gpui_kit::assets::IconName;
@@ -183,6 +184,9 @@ impl NotasView {
             foco: cx.focus_handle(),
             _suscripciones: vec![sub_busqueda, sub_carpeta],
         };
+        vista
+            ._suscripciones
+            .push(tiempo_real::suscribir(window, cx));
         vista.cargar(window, cx);
         vista
     }

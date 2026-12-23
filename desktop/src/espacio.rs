@@ -146,6 +146,8 @@ pub struct Espacio {
     foco: FocusHandle,
     _suscripciones: Vec<Subscription>,
     _sincronizacion: Task<()>,
+    /// Conexión de tiempo real; se suelta antes de cerrar la sesión.
+    eventos: Option<crate::eventos::Escucha>,
 }
 
 impl Espacio {
@@ -231,6 +233,7 @@ impl Espacio {
             foco,
             _suscripciones: vec![sub_notifs, obs_orgs, sub_orgs],
             _sincronizacion,
+            eventos: Some(crate::eventos::escuchar(window, cx)),
         }
     }
 
@@ -533,6 +536,7 @@ impl Espacio {
 
     fn cerrar_sesion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let api = crate::api(cx);
+        self.eventos = None;
         cx.spawn_in(window, async move |this, cx| {
             cx.background_spawn(async move { api.logout() }).await;
             this.update(cx, |_, cx| cx.emit(EventoEspacio::SesionCerrada))

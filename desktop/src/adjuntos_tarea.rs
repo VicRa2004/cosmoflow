@@ -14,6 +14,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::ArchivoAdjunto;
 
 pub struct AdjuntosTarea {
@@ -23,10 +24,11 @@ pub struct AdjuntosTarea {
     subiendo: bool,
     eliminando: Option<i64>,
     error: Option<SharedString>,
+    _cambios: Subscription,
 }
 
 impl AdjuntosTarea {
-    fn new(tarea_id: i64, cx: &mut Context<Self>) -> Self {
+    fn new(tarea_id: i64, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut vista = Self {
             tarea_id,
             archivos: vec![],
@@ -34,6 +36,9 @@ impl AdjuntosTarea {
             subiendo: false,
             eliminando: None,
             error: None,
+            _cambios: al_cambiar(Recurso::Tareas, window, cx, |this, _, cx| {
+                this.refrescar(cx)
+            }),
         };
         vista.cargar(cx);
         vista
@@ -43,11 +48,14 @@ impl AdjuntosTarea {
     pub fn para<V>(
         ranura: &mut Option<Entity<Self>>,
         tarea_id: i64,
+        window: &mut Window,
         cx: &mut Context<V>,
     ) -> Entity<Self> {
         match ranura {
             Some(vista) if vista.read(cx).tarea_id == tarea_id => vista.clone(),
-            _ => ranura.insert(cx.new(|cx| Self::new(tarea_id, cx))).clone(),
+            _ => ranura
+                .insert(cx.new(|cx| Self::new(tarea_id, window, cx)))
+                .clone(),
         }
     }
 
@@ -57,6 +65,20 @@ impl AdjuntosTarea {
         }
         self.cargando = true;
         self.error = None;
+        self.pedir(cx);
+    }
+
+    fn refrescar(&mut self, cx: &mut Context<Self>) {
+        if !self.cargando && !self.subiendo && self.eliminando.is_none() {
+            self.pedir(cx);
+        }
+    }
+
+    fn pedir(&mut self, cx: &mut Context<Self>) {
+        if self.tarea_id < 0 {
+            return;
+        }
+        let silenciosa = !self.cargando;
         let id = self.tarea_id;
         let api = crate::api(cx);
         cx.notify();
@@ -69,8 +91,12 @@ impl AdjuntosTarea {
             this.update(cx, |this, cx| {
                 this.cargando = false;
                 match respuesta {
-                    Ok(archivos) => this.archivos = archivos,
-                    Err(error) => this.error = Some(error.mensaje.into()),
+                    Ok(archivos) => {
+                        this.error = None;
+                        this.archivos = archivos;
+                    }
+                    Err(error) if !silenciosa => this.error = Some(error.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })

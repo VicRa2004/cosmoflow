@@ -9,6 +9,7 @@ mod miembros;
 mod proyectos;
 mod resumen;
 mod roles;
+mod tiempo_real;
 
 use std::rc::Rc;
 
@@ -181,7 +182,7 @@ impl OrganizacionesView {
             cargando_tareas_equipo: false,
             error_tareas_equipo: None,
             revision_tareas_equipo: 0,
-            _suscripciones: vec![sub],
+            _suscripciones: vec![sub, tiempo_real::suscribir(window, cx)],
         };
         vista.cargar(window, cx);
         vista

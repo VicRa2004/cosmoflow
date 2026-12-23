@@ -14,6 +14,7 @@ use serde_json::json;
 
 use crate::calendario::{CalendarioView, FechaCivil, dias_en_mes, mover_mes, nombre_mes};
 use crate::editor_tarea::{self, Ambito, color_hex};
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{EstadoTarea, Pagina, Tarea};
 use crate::tareas::{columnas_tablero, tarjeta};
 
@@ -51,6 +52,7 @@ pub struct VistasTareas {
     /// Línea de tiempo: mes entero en lugar de semana, y un día del rango visible.
     por_mes: bool,
     ancla: FechaCivil,
+    _cambios: Subscription,
 }
 
 /// Inicio y fin de la barra de una tarea; con una sola fecha, dura ese día.
@@ -96,6 +98,7 @@ impl VistasTareas {
             calendario: None,
             por_mes: false,
             ancla: FechaCivil::hoy_local(),
+            _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         yo.cargar(window, cx);
         yo
@@ -118,15 +121,26 @@ impl VistasTareas {
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.revision += 1;
-        let revision = self.revision;
-        self.cargando = true;
-        self.error = None;
-        cx.notify();
-
         if self.vista == Vista::Calendario {
             self.calendario = None;
         }
+        self.pedir(false, window, cx);
+    }
+
+    /// El calendario se refresca solo, sin recrearlo.
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(!self.cargando, window, cx);
+    }
+
+    fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.revision += 1;
+        let revision = self.revision;
+        if !silenciosa {
+            self.cargando = true;
+            self.error = None;
+        }
+        cx.notify();
+
         let api = crate::api(cx);
         let ruta = self.ruta();
         cx.spawn_in(window, async move |this, cx| {
@@ -140,10 +154,12 @@ impl VistasTareas {
                 this.cargando = false;
                 match r {
                     Ok(p) => {
+                        this.error = None;
                         this.total = p.total_elementos;
                         this.tareas = p.datos;
                     }
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })

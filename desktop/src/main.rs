@@ -9,6 +9,7 @@ mod calendario;
 mod conversacion_tarea;
 mod editor_tarea;
 mod espacio;
+mod eventos;
 mod google;
 mod inicio;
 mod login;

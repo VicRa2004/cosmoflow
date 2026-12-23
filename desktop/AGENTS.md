@@ -33,6 +33,7 @@ desktop/
     ├── main.rs         # arranque, ventana, ApiGlobal
     ├── api.rs          # cliente HTTP + sesión (y entrada al modo sin conexión)
     ├── offline.rs      # copia local de lecturas + cola de cambios sin conexión
+    ├── eventos.rs      # tiempo real: stream `GET /api/eventos` (SSE) y aviso a las vistas
     ├── modelos.rs      # DTOs del backend (solo los campos usados)
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos
@@ -67,6 +68,13 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 - El sidebar de la app se ve siempre. Perfil y Configuración son pestañas (Cuenta, Seguridad, Apariencia, Notificaciones, Acerca de) de `PerfilView`, no una pantalla aparte.
 - «Atrás» recorre el historial de secciones de `Espacio`; si la sección tiene un detalle abierto (proyecto o equipo en Organizaciones), lo cierra primero.
 - Textos de UI y código en español (ver `../AGENTS.md`).
+
+## Tiempo real (`src/eventos.rs`)
+
+Como `useEventosEnVivo` de la web: cada evento `cambio` solo trae el recurso (`tareas`, `notificaciones`, `notas`, `recordatorios`) y al conectar o reconectar se avisan los cuatro. Lo lee un hilo propio con su agente `ureq` (60 s sin datos = conexión muerta; reintento a los 5 s); soltar `Escucha` corta el socket al momento. Las ráfagas se agrupan (300 ms).
+
+- Una vista que dependa de un recurso se suscribe con `eventos::al_cambiar` en su constructor (así solo se recargan las ya creadas; en `notas/` y `organizaciones/`, desde su `tiempo_real.rs`).
+- La recarga por evento es silenciosa: sin `cargando`, sin borrar errores de acción ni tocar selección, formularios o el texto a medias, y solo lee (no escribe, así que no hace bucle con la cola sin conexión).
 
 ## Sin conexión (`src/offline.rs`)
 

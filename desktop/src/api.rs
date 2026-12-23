@@ -130,6 +130,33 @@ impl Api {
         self.mutar("POST", ruta, None).map(|_| ())
     }
 
+    /// Abre el stream SSE de `/eventos` con el agente de `eventos.rs` (sin tope de duración).
+    pub fn abrir_eventos(&self, agente: &Agent) -> Resultado<ureq::BodyReader<'static>> {
+        let abrir = |token: &Option<String>| {
+            let mut solicitud = agente
+                .get(format!("{}/eventos", self.base))
+                .header("X-Client-Platform", "mobile")
+                .header("Accept", "text/event-stream");
+            if let Some(token) = token {
+                solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+            }
+            let respuesta = solicitud.call().map_err(error_transporte)?;
+            if respuesta.status().as_u16() >= 400 {
+                return Err(error_respuesta(respuesta));
+            }
+            Ok(respuesta.into_body().into_reader())
+        };
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match abrir(&token_usado) {
+            Err(e) if e.estado == Some(401) => {
+                self.renovar_si_sigue(&token_usado)?;
+                let token = self.access_token.lock().unwrap().clone();
+                abrir(&token)
+            }
+            r => r,
+        }
+    }
+
     /// Sube un archivo como multipart; el backend valida nombre, tipo y tamaño por contenido.
     pub fn subir_archivo<T: DeserializeOwned>(
         &self,
@@ -139,9 +166,7 @@ impl Api {
         let token_usado = self.access_token.lock().unwrap().clone();
         match self.enviar_archivo(ruta, archivo) {
             Err(e) if e.estado == Some(401) => {
-                if *self.access_token.lock().unwrap() == token_usado {
-                    self.renovar()?;
-                }
+                self.renovar_si_sigue(&token_usado)?;
                 decodificar(self.enviar_archivo(ruta, archivo)?)
             }
             r => decodificar(r?),
@@ -153,9 +178,7 @@ impl Api {
         let token_usado = self.access_token.lock().unwrap().clone();
         match self.enviar_bytes(ruta) {
             Err(e) if e.estado == Some(401) => {
-                if *self.access_token.lock().unwrap() == token_usado {
-                    self.renovar()?;
-                }
+                self.renovar_si_sigue(&token_usado)?;
                 self.enviar_bytes(ruta)
             }
             r => r,
@@ -382,6 +405,8 @@ impl Api {
     }
 
     pub fn logout(&self) {
+        // Una renovación a medias volvería a guardar la sesión que se está cerrando.
+        let _turno = self.renovando.lock().unwrap();
         if let Some(refresh) = llavero::leer() {
             let _ = self.enviar("POST", "/auth/logout", None, Some(&refresh));
         }
@@ -446,8 +471,22 @@ impl Api {
         Ok(sesion.usuario)
     }
 
+    /// Renueva tras un 401 salvo que otro hilo ya lo haya hecho mientras tanto.
+    fn renovar_si_sigue(&self, token_usado: &Option<String>) -> Resultado<()> {
+        let _turno = self.renovando.lock().unwrap();
+        if *self.access_token.lock().unwrap() != *token_usado {
+            return Ok(());
+        }
+        self.renovar_con_turno().map(|_| ())
+    }
+
     fn renovar(&self) -> Resultado<Usuario> {
         let _turno = self.renovando.lock().unwrap();
+        self.renovar_con_turno()
+    }
+
+    /// Solo con `renovando` tomado.
+    fn renovar_con_turno(&self) -> Resultado<Usuario> {
         let Some(refresh) = llavero::leer() else {
             return Err(ErrorApi {
                 estado: Some(401),
@@ -480,10 +519,7 @@ impl Api {
         let token_usado = self.access_token.lock().unwrap().clone();
         match self.enviar_con_clave(metodo, ruta, cuerpo.clone(), None, clave) {
             Err(e) if e.estado == Some(401) => {
-                // Otro hilo pudo renovar mientras tanto: solo renovamos si el token no cambió.
-                if *self.access_token.lock().unwrap() == token_usado {
-                    self.renovar()?;
-                }
+                self.renovar_si_sigue(&token_usado)?;
                 self.enviar_con_clave(metodo, ruta, cuerpo, None, clave)
             }
             r => r,

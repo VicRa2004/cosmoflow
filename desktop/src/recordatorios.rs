@@ -20,6 +20,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::{Value, json};
 
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{Organizacion, Pagina, Recordatorio};
 
 /// (valor de la API, etiqueta)
@@ -62,6 +63,7 @@ pub struct RecordatoriosView {
     cargando: bool,
     error: Option<SharedString>,
     revision: u64,
+    _cambios: Subscription,
 }
 
 impl RecordatoriosView {
@@ -74,16 +76,27 @@ impl RecordatoriosView {
             cargando: false,
             error: None,
             revision: 0,
+            _cambios: al_cambiar(Recurso::Recordatorios, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
         vista
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(false, window, cx);
+    }
+
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(!self.cargando, window, cx);
+    }
+
+    fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.revision += 1;
         let revision = self.revision;
-        self.cargando = true;
-        self.error = None;
+        if !silenciosa {
+            self.cargando = true;
+            self.error = None;
+        }
         cx.notify();
 
         // shortcut: los 100 primeros, sin paginar; paginar si alguien llega a más.
@@ -113,10 +126,12 @@ impl RecordatoriosView {
                 this.cargando = false;
                 match r {
                     Ok((lista, orgs)) => {
+                        this.error = None;
                         this.recordatorios = lista;
                         this.organizaciones = orgs;
                     }
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })
