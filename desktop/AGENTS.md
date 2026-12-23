@@ -41,6 +41,7 @@ desktop/
     ├── tarea_rapida.rs # ventanita «Tarea rápida» (solo título) que abre el atajo global
     ├── editor_tarea.rs # editor completo de tareas (panel lateral), reutilizado en Inicio y Organizaciones
     ├── conversacion_tarea.rs # comentarios (respuestas, editar los propios, menciones `@`) y actividad paginada bajo el detalle de tarea (Pendientes y Tareas)
+    ├── avatares.rs     # foto o iniciales de organizaciones y equipos (privada: se baja con la sesión) y botones para cambiarla
     ├── vistas_tareas.rs # lista, tablero, calendario y línea de tiempo de las tareas de una organización o proyecto
     ├── metricas.rs     # métricas (`GET /api/tareas/metricas`): sección personal y pestaña de la organización
     ├── mover_tarea.rs  # «Mover tarea» personal a organización, equipo o proyecto (RN-45, sin vuelta atrás)

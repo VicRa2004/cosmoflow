@@ -840,7 +840,24 @@ impl Espacio {
                             .ok();
                     })
             }));
-            grupos.push(SidebarGroup::new(org.nombre.clone()).child(menu));
+            let (url, nombre, color) = (
+                org.avatar_url.clone(),
+                org.nombre.clone(),
+                org.color.clone(),
+            );
+            grupos.push(
+                SidebarGroup::new(org.nombre.clone())
+                    .suffix(move |_, cx| {
+                        crate::avatares::avatar(
+                            url.as_deref(),
+                            &nombre,
+                            color.as_deref(),
+                            px(20.),
+                            cx,
+                        )
+                    })
+                    .child(menu),
+            );
         }
         if !fijados.is_empty() {
             let menu = SidebarMenu::new().children(fijados.into_iter().map(|p| {

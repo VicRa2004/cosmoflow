@@ -5,6 +5,7 @@ mod actualizaciones;
 mod adjuntos;
 mod api;
 mod app;
+mod avatares;
 mod calendario;
 mod conversacion_tarea;
 mod editor_tarea;

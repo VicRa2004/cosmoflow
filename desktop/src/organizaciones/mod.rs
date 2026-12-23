@@ -29,6 +29,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::avatares::ControlesAvatar;
 use crate::conversacion_tarea::PaginaActividad;
 use crate::editor_tarea::Ambito;
 use crate::metricas::{Contexto, MetricasView};
@@ -41,7 +42,7 @@ use crate::notas::NotasView;
 use crate::vistas_tareas::{TareasCambiadas, VistasTareas};
 
 pub(crate) use datos::parsear_color_hex;
-use datos::{Fijados, MAX_FIJADOS, alternar_fijado, inicial_texto};
+use datos::{Fijados, MAX_FIJADOS, alternar_fijado};
 use formularios::abrir_dialogo_organizacion;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -140,6 +141,8 @@ pub struct OrganizacionesView {
     notas: HashMap<i64, Entity<NotasView>>,
     /// Releases de cada proyecto visitado (una subida sigue aunque se salga).
     releases: HashMap<i64, Entity<releases::ReleasesView>>,
+    /// Foto de la organización en Ajustes.
+    avatar_org: Option<(Entity<ControlesAvatar>, Subscription)>,
     /// El proyecto abierto muestra sus releases.
     viendo_releases: bool,
 
@@ -193,6 +196,7 @@ impl OrganizacionesView {
             notas: HashMap::new(),
             releases: HashMap::new(),
             viendo_releases: false,
+            avatar_org: None,
             filtro_tag_equipo: None,
             equipo_activo: None,
             tareas_equipo: vec![],
@@ -1103,7 +1107,6 @@ impl OrganizacionesView {
     fn fila_organizacion(&self, org: &Organizacion, cx: &mut Context<Self>) -> impl IntoElement {
         let id = org.id;
         let seleccionada = self.seleccion == Some(id);
-        let color_avatar = parsear_color_hex(org.color.as_deref());
         let rol = if org.is_admin { "Admin" } else { "Miembro" };
         let desc = org.descripcion.trim();
         let subtitulo = if desc.is_empty() {
@@ -1111,6 +1114,14 @@ impl OrganizacionesView {
         } else {
             format!("{rol} · {desc}")
         };
+
+        let foto = crate::avatares::avatar(
+            org.avatar_url.as_deref(),
+            &org.nombre,
+            org.color.as_deref(),
+            px(32.),
+            cx,
+        );
 
         h_flex()
             .id(("organizacion", id as u64))
@@ -1123,24 +1134,7 @@ impl OrganizacionesView {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.seleccionar(id, window, cx);
             }))
-            .child(
-                div()
-                    .size_8()
-                    .rounded_full()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_xs()
-                    .font_semibold()
-                    .map(|d| match color_avatar {
-                        Some(c) => d.bg(c).text_color(gpui_kit::white()),
-                        None => d
-                            .bg(cx.theme().muted)
-                            .text_color(cx.theme().muted_foreground),
-                    })
-                    .child(inicial_texto(&org.nombre, 'O')),
-            )
+            .child(foto)
             .child(
                 v_flex()
                     .flex_1()
@@ -1221,8 +1215,6 @@ impl OrganizacionesView {
             PestanaOrg::Resumen
         };
         let indice = tabs.iter().position(|&t| t == pestana_actual).unwrap_or(0);
-        let color_avatar = parsear_color_hex(org.color.as_deref());
-
         let cuerpo: AnyElement = if self.cargando_detalle && self.organizacion_detalle.is_none() {
             div()
                 .size_full()
@@ -1258,7 +1250,7 @@ impl OrganizacionesView {
                 PestanaOrg::Equipos => equipos::render_equipos(self, &org, cx),
                 PestanaOrg::Miembros => miembros::render_miembros(self, &org, cx),
                 PestanaOrg::Roles => roles::render_roles(self, &org, cx),
-                PestanaOrg::Ajustes => ajustes::render_ajustes(&org, cx),
+                PestanaOrg::Ajustes => ajustes::render_ajustes(self, &org, window, cx),
             }
         };
 
@@ -1281,24 +1273,13 @@ impl OrganizacionesView {
                                     .gap_3()
                                     .flex_1()
                                     .min_w_0()
-                                    .child(
-                                        div()
-                                            .size_9()
-                                            .rounded_full()
-                                            .flex_shrink_0()
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .text_sm()
-                                            .font_semibold()
-                                            .map(|d| match color_avatar {
-                                                Some(c) => d.bg(c).text_color(gpui_kit::white()),
-                                                None => d
-                                                    .bg(cx.theme().muted)
-                                                    .text_color(cx.theme().muted_foreground),
-                                            })
-                                            .child(inicial_texto(&org.nombre, 'O')),
-                                    )
+                                    .child(crate::avatares::avatar(
+                                        org.avatar_url.as_deref(),
+                                        &org.nombre,
+                                        org.color.as_deref(),
+                                        px(36.),
+                                        cx,
+                                    ))
                                     .child(
                                         v_flex()
                                             .flex_1()

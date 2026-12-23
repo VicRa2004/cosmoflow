@@ -150,6 +150,37 @@ impl Api {
         }
     }
 
+    /// Como `subir_archivo`, con `PUT`: sustituye la foto que hubiera.
+    pub fn reemplazar_archivo<T: DeserializeOwned>(
+        &self,
+        ruta: &str,
+        archivo: &std::path::Path,
+    ) -> Resultado<T> {
+        let enviar = || {
+            let url = format!("{}{}", self.base, ruta);
+            let formulario = Form::new().file("archivo", archivo).map_err(error_local)?;
+            let mut solicitud = self
+                .agente_archivos
+                .put(&url)
+                .header("X-Client-Platform", "mobile")
+                .header("Accept", "application/json");
+            if let Some(token) = self.access_token.lock().unwrap().clone() {
+                solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+            }
+            respuesta_json(solicitud.send(formulario).map_err(error_transporte)?)
+        };
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match enviar() {
+            Err(e) if e.estado == Some(401) => {
+                if *self.access_token.lock().unwrap() == token_usado {
+                    self.renovar()?;
+                }
+                decodificar(enviar()?)
+            }
+            r => decodificar(r?),
+        }
+    }
+
     /// Descarga un archivo privado de una tarea, enviando Bearer y renovándolo ante 401.
     pub fn descargar_archivo(&self, ruta: &str) -> Resultado<Vec<u8>> {
         let token_usado = self.access_token.lock().unwrap().clone();
