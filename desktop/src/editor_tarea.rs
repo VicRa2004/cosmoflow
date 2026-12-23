@@ -31,7 +31,7 @@ const COLORES: [&str; 8] = [
 ];
 
 /// Organización/proyecto donde se crea la tarea; vacío = tarea personal.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct Ambito {
     pub organizacion_id: Option<i64>,
     pub proyecto_id: Option<i64>,

@@ -9,6 +9,7 @@ import '../../../core/offline/conectividad_service.dart';
 import '../../../core/offline/operacion_pendiente.dart';
 import '../../../core/offline/tareas_local_store.dart';
 import '../models/actividad_tarea_model.dart';
+import '../../metricas/models/metricas_model.dart';
 import '../models/estadisticas_tareas_model.dart';
 import '../models/tarea_model.dart';
 
@@ -531,6 +532,30 @@ class TareasApi {
     );
   }
 
+  /// Métricas de una organización o, sin ella, las propias (`GET /api/tareas/metricas`).
+  Future<MetricasTareasDto> obtenerMetricas({
+    required RangoDias rango,
+    int? organizacionId,
+    int? proyectoId,
+    int? equipoId,
+    int? responsableId,
+  }) async {
+    final response = await apiClient.dio.get<Map<String, dynamic>>(
+      '/tareas/metricas',
+      queryParameters: <String, dynamic>{
+        'desde': rango.desde,
+        'hasta': rango.hasta,
+        'organizacionId': ?organizacionId,
+        'proyectoId': ?proyectoId,
+        'equipoId': ?equipoId,
+        'responsableId': ?responsableId,
+      },
+    );
+    return MetricasTareasDto.fromJson(
+      response.data ?? const <String, dynamic>{},
+    );
+  }
+
   /// Duplica una tarea (`POST /api/tareas/{id}/duplicar`).
   Future<TareaDto> duplicar(int id) async {
     final uid = _uid;
@@ -574,6 +599,23 @@ class TareasApi {
     final response = await apiClient.dio.get<Map<String, dynamic>>(
       '/tareas/$id/actividad',
       queryParameters: <String, dynamic>{'limite': limite, 'antesDe': ?antesDe},
+    );
+    return PaginaActividadTarea.fromJson(
+      response.data ?? const <String, dynamic>{},
+    );
+  }
+
+  /// Lo último en las tareas de una organización (`GET /api/tareas/actividad`).
+  Future<PaginaActividadTarea> obtenerActividadOrganizacion(
+    int organizacionId, {
+    int limite = 12,
+  }) async {
+    final response = await apiClient.dio.get<Map<String, dynamic>>(
+      '/tareas/actividad',
+      queryParameters: <String, dynamic>{
+        'organizacionId': organizacionId,
+        'limite': limite,
+      },
     );
     return PaginaActividadTarea.fromJson(
       response.data ?? const <String, dynamic>{},

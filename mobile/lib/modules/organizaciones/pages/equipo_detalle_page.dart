@@ -15,7 +15,7 @@ import '../../tareas/pages/tareas_page.dart';
 import '../api/organizaciones_api.dart';
 import '../models/organizacion_models.dart';
 import '../widgets/delegados_sheet.dart';
-import '../widgets/estadisticas_organizacion_tab.dart';
+import '../widgets/estadisticas_equipo_tab.dart';
 import 'equipo_editor_page.dart';
 
 /// Argumentos para abrir `/organizaciones/:id/equipos/:equipoId`.
@@ -308,11 +308,10 @@ class _EquipoDetallePageState extends State<EquipoDetallePage> {
               encabezadoExtra: _encabezado(context, equipo),
               cargarAlIniciar: widget.cargarAlIniciar,
             ),
-            EstadisticasDestinoTab(
+            EstadisticasEquipoTab(
               tareasApi: widget.tareasApi,
               miembros: _miembros,
               equipoId: equipo.id,
-              tituloTareas: 'Tareas del equipo',
               onRefreshExtra: _cargarContexto,
               cargarAlIniciar: widget.cargarAlIniciar,
             ),

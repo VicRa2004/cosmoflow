@@ -183,6 +183,16 @@ void main() {
     expect(adapter.queries.last['orden'], 'recientes');
     expect(adapter.queries.last['estado'], 'completada');
     expect(adapter.queries.last['asignadas'], isTrue);
+
+    // Estado y orden son de la lista: el tablero los ignora y al volver siguen puestos.
+    await tester.tap(find.byTooltip('Vista de tablero'));
+    await tester.pumpAndSettle();
+    expect(find.text('Más recientes'), findsNothing);
+    expect(adapter.queries.last.containsKey('orden'), isFalse);
+    expect(adapter.queries.last.containsKey('estado'), isFalse);
+    await tester.tap(find.byTooltip('Vista de lista'));
+    await tester.pumpAndSettle();
+    expect(adapter.queries.last['orden'], 'recientes');
     expect(tester.takeException(), isNull);
   });
 }

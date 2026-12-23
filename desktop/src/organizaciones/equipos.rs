@@ -466,14 +466,7 @@ fn render_detalle_equipo(
                                                 } else {
                                                     EstadoTarea::Pendiente
                                                 };
-                                                this.cambiar_estado_tarea(
-                                                    tid,
-                                                    nuevo,
-                                                    None,
-                                                    Some(eid),
-                                                    w,
-                                                    cx,
-                                                );
+                                                this.cambiar_estado_tarea(tid, nuevo, eid, w, cx);
                                             },
                                         )),
                                 )

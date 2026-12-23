@@ -61,15 +61,6 @@ class _ActividadTareaSectionState extends State<ActividadTareaSection> {
     if (_abierto && _entradas.isEmpty) _cargar();
   }
 
-  String _formatoFecha(DateTime fecha) {
-    final local = fecha.toLocal();
-    final d = local.day.toString().padLeft(2, '0');
-    final m = local.month.toString().padLeft(2, '0');
-    final h = local.hour.toString().padLeft(2, '0');
-    final min = local.minute.toString().padLeft(2, '0');
-    return '$d/$m/${local.year} · $h:$min';
-  }
-
   @override
   Widget build(BuildContext context) {
     final colores = context.colores;
@@ -165,7 +156,7 @@ class _ActividadTareaSectionState extends State<ActividadTareaSection> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _formatoFecha(e.ocurridoEn),
+                            formatoFechaActividad(e.ocurridoEn),
                             style: textTheme.bodySmall,
                           ),
                         ],

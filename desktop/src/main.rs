@@ -12,6 +12,7 @@ mod espacio;
 mod google;
 mod inicio;
 mod login;
+mod metricas;
 mod modelos;
 mod monitoreo;
 mod mover_tarea;
@@ -30,6 +31,7 @@ mod sistema;
 mod tags;
 mod tarea_rapida;
 mod tareas;
+mod vistas_tareas;
 
 use std::rc::Rc;
 use std::sync::Arc;

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/theme/colores_noche_indigo.dart';
 import '../../../core/theme/tema_app.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
@@ -10,38 +9,8 @@ import '../../organizaciones/services/contexto_organizacion_cache.dart';
 import '../acciones_tarea.dart';
 import '../api/tareas_api.dart';
 import '../models/tarea_model.dart';
+import '../widgets/calendario_tareas.dart';
 import '../widgets/tarea_fila.dart';
-
-const _diasSemana = <String>['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const _meses = <String>[
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-];
-
-/// AAAA-MM-DD de una fecha local.
-String diaLocal(DateTime f) =>
-    '${f.year.toString().padLeft(4, '0')}-${f.month.toString().padLeft(2, '0')}-${f.day.toString().padLeft(2, '0')}';
-
-/// Días de la cuadrícula de un mes: semanas completas de lunes a domingo.
-List<DateTime> diasDelMes(int anio, int mes) {
-  final antes = DateTime(anio, mes).weekday - 1;
-  final diasMes = DateTime(anio, mes + 1, 0).day;
-  final total = ((antes + diasMes) / 7).ceil() * 7;
-  return List<DateTime>.generate(
-    total,
-    (i) => DateTime(anio, mes, 1 - antes + i),
-  );
-}
 
 /// Mes con las tareas abiertas (sin completadas ni canceladas), como en la web.
 class CalendarioPage extends StatefulWidget {
@@ -92,13 +61,7 @@ class _CalendarioPageState extends State<CalendarioPage> {
         diaLocal(dias.first),
         diaLocal(dias.last),
       );
-      final porDia = <String, List<TareaDto>>{};
-      for (final t in tareas) {
-        final dia = t.fechaVencimiento ?? t.fechaInicio;
-        if (dia == null || !t.estado.isAbierta) continue;
-        (porDia[dia] ??= <TareaDto>[]).add(t);
-      }
-      if (mounted) setState(() => _porDia = porDia);
+      if (mounted) setState(() => _porDia = agruparPorDia(tareas));
       final cache = _contextoCache;
       if (cache != null) {
         final mapa = await cache.resolverParaTareas(tareas);
@@ -128,20 +91,8 @@ class _CalendarioPageState extends State<CalendarioPage> {
     if (cambioMes) _cargar();
   }
 
-  String _etiquetaDia(String iso, String hoy) {
-    if (iso == hoy) return 'Hoy';
-    final partes = iso.split('-');
-    if (partes.length != 3) return iso;
-    final mes = int.tryParse(partes[1]);
-    final dia = int.tryParse(partes[2]);
-    if (mes == null || dia == null || mes < 1 || mes > 12) return iso;
-    return '$dia de ${_meses[mes - 1].toLowerCase()}';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final colores = context.colores;
-    final textTheme = Theme.of(context).textTheme;
     final ahora = DateTime.now();
     final hoy = diaLocal(ahora);
     final mostrandoHoy =
@@ -152,7 +103,7 @@ class _CalendarioPageState extends State<CalendarioPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${_meses[_mes.month - 1]} ${_mes.year}'),
+        title: Text(tituloMes(_mes)),
         actions: <Widget>[
           if (!mostrandoHoy)
             TextButton(onPressed: _irAHoy, child: const Text('Hoy')),
@@ -181,39 +132,11 @@ class _CalendarioPageState extends State<CalendarioPage> {
                   child: const LinearProgressIndicator(minHeight: 3),
                 ),
               ),
-            TarjetaSeccion(
-              mostrarDivisores: false,
-              paddingInterno: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-              children: <Widget>[
-                GridView.count(
-                  crossAxisCount: 7,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: <Widget>[
-                    for (final d in _diasSemana)
-                      Center(
-                        child: Text(
-                          d,
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colores.tintaTenue,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    for (final fecha in diasDelMes(_mes.year, _mes.month))
-                      _Dia(
-                        fecha: fecha,
-                        delMes: fecha.month == _mes.month,
-                        esHoy: diaLocal(fecha) == hoy,
-                        seleccionado: diaLocal(fecha) == _seleccionado,
-                        tareas: _porDia[diaLocal(fecha)]?.length ?? 0,
-                        vencidas: diaLocal(fecha).compareTo(hoy) < 0,
-                        onTap: () =>
-                            setState(() => _seleccionado = diaLocal(fecha)),
-                      ),
-                  ],
-                ),
-              ],
+            CuadriculaMes(
+              mes: _mes,
+              seleccionado: _seleccionado,
+              porDia: _porDia,
+              onSeleccionar: (dia) => setState(() => _seleccionado = dia),
             ),
             const SizedBox(height: 20),
             if (_mensajeError != null)
@@ -226,7 +149,7 @@ class _CalendarioPageState extends State<CalendarioPage> {
               )
             else
               TarjetaSeccion(
-                titulo: _etiquetaDia(_seleccionado, hoy),
+                titulo: etiquetaDia(_seleccionado, hoy),
                 contador: tareasDia.length,
                 divisorIndent: 56,
                 children: <Widget>[
@@ -248,89 +171,6 @@ class _CalendarioPageState extends State<CalendarioPage> {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Dia extends StatelessWidget {
-  const _Dia({
-    required this.fecha,
-    required this.delMes,
-    required this.esHoy,
-    required this.seleccionado,
-    required this.tareas,
-    required this.vencidas,
-    required this.onTap,
-  });
-
-  final DateTime fecha;
-  final bool delMes;
-  final bool esHoy;
-  final bool seleccionado;
-  final int tareas;
-  final bool vencidas;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colores = context.colores;
-    final textTheme = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(TemaApp.radioControl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(TemaApp.radioChip),
-              color: esHoy
-                  ? colores.indigoMarca
-                  : seleccionado
-                  ? colores.indigoSuave
-                  : null,
-              border: seleccionado && !esHoy
-                  ? Border.all(
-                      color: colores.indigoMarca.withValues(alpha: 0.45),
-                    )
-                  : null,
-            ),
-            child: Text(
-              '${fecha.day}',
-              style: textTheme.labelMedium?.copyWith(
-                fontWeight: esHoy || seleccionado
-                    ? FontWeight.w600
-                    : FontWeight.w500,
-                color: esHoy
-                    ? colores.sobreAcento
-                    : seleccionado
-                    ? colores.indigoMarca
-                    : delMes
-                    ? colores.tinta
-                    : colores.tintaTenue.withValues(alpha: 0.5),
-              ),
-            ),
-          ),
-          const SizedBox(height: 3),
-          SizedBox(
-            width: 5,
-            height: 5,
-            child: tareas == 0
-                ? null
-                : DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: vencidas
-                          ? colores.rosePeligro
-                          : colores.indigoMarca,
-                    ),
-                  ),
-          ),
-        ],
       ),
     );
   }

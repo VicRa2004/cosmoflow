@@ -1,5 +1,7 @@
 //! Utilidades puras, validaciones, catálogo de permisos y tests de organizaciones.
 
+use std::collections::BTreeMap;
+
 use gpui_kit::{Rgba, rgb};
 
 /// Paleta de acento compartida con móvil para organizaciones, equipos y proyectos.
@@ -46,6 +48,23 @@ pub fn inicial_texto(nombre: &str, respaldo: char) -> String {
         .next()
         .map(|c| c.to_uppercase().to_string())
         .unwrap_or_else(|| respaldo.to_string())
+}
+
+/// Igual que `MAX_PROYECTOS_FIJADOS` del backend: por organización.
+pub const MAX_FIJADOS: usize = 5;
+
+/// Preferencia `proyectosFijados` de la cuenta: id de organización → proyectos, en su orden.
+pub type Fijados = BTreeMap<i64, Vec<i64>>;
+
+/// Quita el proyecto si ya está fijado; si no, lo añade al final.
+pub fn alternar_fijado(fijados: &mut Fijados, organizacion_id: i64, proyecto_id: i64) {
+    let ids = fijados.entry(organizacion_id).or_default();
+    match ids.iter().position(|id| *id == proyecto_id) {
+        Some(i) => {
+            ids.remove(i);
+        }
+        None => ids.push(proyecto_id),
+    }
 }
 
 /// Etiqueta legible en español de un permiso de organización (RN-17).
@@ -175,9 +194,8 @@ pub fn validar_email(email: &str) -> Result<(), &'static str> {
 mod tests {
     use super::*;
     use crate::modelos::{
-        CatalogoPermisosOrganizacion, Equipo, EstadisticasTareas, EstadoProyecto,
-        InvitacionOrganizacion, MiembroEquipo, MiembroOrganizacion, Organizacion, Proyecto,
-        RolOrganizacion,
+        CatalogoPermisosOrganizacion, Equipo, EstadoProyecto, InvitacionOrganizacion,
+        MiembroEquipo, MiembroOrganizacion, Organizacion, Proyecto, RolOrganizacion,
     };
 
     #[test]
@@ -280,7 +298,7 @@ mod tests {
     }
 
     #[test]
-    fn decodifica_proyecto_y_estadisticas() {
+    fn decodifica_proyecto_y_progreso() {
         let p_json = serde_json::json!({
             "id": 3,
             "nombre": "Lanzamiento v2",
@@ -297,18 +315,7 @@ mod tests {
         assert_eq!(p.estado, EstadoProyecto::EnPausa);
         assert_eq!(p.estado.etiqueta(), "En pausa");
         assert_eq!(p.progreso.completadas, 3);
-
-        let est_json = serde_json::json!({
-            "total": 10,
-            "porEstado": { "pendiente": 2, "en_progreso": 3, "completada": 4, "cancelada": 1 },
-            "abiertasPorPrioridad": { "baja": 1, "media": 2, "alta": 2 },
-            "vencidas": 1,
-            "porResponsable": [{ "usuarioId": 7, "abiertas": 3, "completadas": 2 }]
-        });
-        let est: EstadisticasTareas = serde_json::from_value(est_json).unwrap();
-        assert_eq!(est.abiertas(), 5);
-        assert_eq!(est.cerradas(), 5);
-        assert_eq!(est.porcentaje_avance(), 80);
+        assert_eq!(p.progreso.porcentaje(), 37.5);
     }
 
     #[test]
@@ -340,5 +347,19 @@ mod tests {
         assert!(parsear_color_hex(None).is_none());
         assert_eq!(inicial_texto("  acme ", 'O'), "A");
         assert_eq!(inicial_texto("", 'O'), "O");
+    }
+
+    #[test]
+    fn alternar_fijado_conserva_el_orden_y_las_demas_organizaciones() {
+        let mut f: Fijados = serde_json::from_str(r#"{"10":[21],"99":[7]}"#).unwrap();
+        alternar_fijado(&mut f, 10, 20);
+        assert_eq!(f[&10], [21, 20]);
+        alternar_fijado(&mut f, 10, 21);
+        alternar_fijado(&mut f, 11, 3);
+        // Las claves viajan como texto, igual que las manda la web.
+        assert_eq!(
+            serde_json::to_string(&f).unwrap(),
+            r#"{"10":[20],"11":[3],"99":[7]}"#
+        );
     }
 }
