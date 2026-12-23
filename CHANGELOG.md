@@ -15,6 +15,8 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - Pestaña **Todas** en Pendientes (web, móvil y escritorio) para separar lo asignado directamente del resto de tareas visibles.
 - Cliente de escritorio: modo sin conexión, adjuntos, vista tablero, acciones en lote, comentarios editables con menciones `@`, actividad paginada y mover tarea.
 - Cliente de escritorio: búsqueda global en la paleta (`Ctrl+K`), notas en cuadrícula de carpetas con arrastrar para mover, historial de versiones y enlaces `[[Título]]` con las notas que enlazan a cada una.
+- Cliente de escritorio: tiempo real, filtros de **Pendientes**, orden y filtros en **Tareas**, duplicar tareas y notas, y arrastrar tareas en el tablero, el calendario y la línea de tiempo.
+- Cliente de escritorio: notas de proyecto, archivos adjuntos en notas, importar notas de Obsidian, builds y releases de proyecto, y avatares de organización y equipo.
 - Decoración navideña configurable en la web (nieve, luces, gorro y saludo de fiestas).
 - Fecha de nacimiento opcional y privada en el perfil web, con felicitación animada el día del cumpleaños.
 
@@ -27,6 +29,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - Parches de vulnerabilidades de producción en dependencias del monorepo.
 
 ### Corregido
+- Cliente de escritorio: crear una tarea dentro de un equipo o proyecto daba error.
 - Los proyectos fijados que se borran (o a los que se pierde el acceso) ya no ocupan uno de los 5 lugares. Se conservan y vuelven si el proyecto se restaura y hay sitio.
 - Tiempo real: al recargar la página, la conexión nueva podía dejar de recibir avisos a los pocos segundos.
 - Web: al eliminar una tarea desde su página, a veces salía «Algo salió mal» en vez de volver a la lista.

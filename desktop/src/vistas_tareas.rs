@@ -1,6 +1,8 @@
 //! Tareas de un proyecto u organización como lista, tablero, calendario o línea de tiempo.
 //! Cada proyecto recuerda su vista en este equipo (como la web en el navegador).
 
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::*;
 use gpui_kit::component::{
@@ -12,10 +14,15 @@ use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::arrastre_tareas::{
+    Cambio, EnVuelo, Extremo, VistaArrastrable, desplazar_fechas, mover_estado, soltar,
+};
 use crate::calendario::{CalendarioView, FechaCivil, dias_en_mes, mover_mes, nombre_mes};
 use crate::editor_tarea::{self, Ambito, color_hex};
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{EstadoTarea, Pagina, Tarea};
-use crate::tareas::{columnas_tablero, tarjeta};
+use crate::tareas::duplicar::puede_en_tareas;
+use crate::tareas::{MoverTarea, columnas_tablero, tarjeta};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -51,6 +58,23 @@ pub struct VistasTareas {
     /// Línea de tiempo: mes entero en lugar de semana, y un día del rango visible.
     por_mes: bool,
     ancla: FechaCivil,
+    /// `tareas:actualizar`: sin él no se arrastra ni se mueve.
+    puede_mover: bool,
+    permiso_cargado: bool,
+    en_vuelo: EnVuelo,
+    /// Barra que se está arrastrando en la línea de tiempo.
+    barra: Option<BarraArrastrada>,
+    /// Dónde se pulsó la barra, para contar los días arrastrados.
+    pulsada_en: Pixels,
+    _cambios: Subscription,
+}
+
+/// Barra (o uno de sus extremos) arrastrada en la línea de tiempo, y cuántos días lleva.
+#[derive(Clone, Copy)]
+struct BarraArrastrada {
+    id: i64,
+    extremo: Extremo,
+    dias: i64,
 }
 
 /// Inicio y fin de la barra de una tarea; con una sola fecha, dura ese día.
@@ -96,9 +120,33 @@ impl VistasTareas {
             calendario: None,
             por_mes: false,
             ancla: FechaCivil::hoy_local(),
+            puede_mover: false,
+            permiso_cargado: false,
+            en_vuelo: EnVuelo::default(),
+            barra: None,
+            pulsada_en: px(0.),
+            _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         yo.cargar(window, cx);
         yo
+    }
+
+    fn cargar_permiso(&self, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        cx.spawn(async move |this, cx| {
+            let puede = cx
+                .background_spawn(async move { puede_en_tareas(&api, "actualizar") })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Some(puede) = puede {
+                    this.puede_mover = puede;
+                    this.permiso_cargado = true;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn ruta(&self) -> String {
@@ -118,15 +166,29 @@ impl VistasTareas {
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.revision += 1;
-        let revision = self.revision;
-        self.cargando = true;
-        self.error = None;
-        cx.notify();
-
         if self.vista == Vista::Calendario {
             self.calendario = None;
         }
+        self.pedir(false, window, cx);
+    }
+
+    /// El calendario se refresca solo, sin recrearlo.
+    fn refrescar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pedir(!self.cargando, window, cx);
+    }
+
+    fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.permiso_cargado {
+            self.cargar_permiso(cx);
+        }
+        self.revision += 1;
+        let revision = self.revision;
+        if !silenciosa {
+            self.cargando = true;
+            self.error = None;
+        }
+        cx.notify();
+
         let api = crate::api(cx);
         let ruta = self.ruta();
         cx.spawn_in(window, async move |this, cx| {
@@ -140,10 +202,15 @@ impl VistasTareas {
                 this.cargando = false;
                 match r {
                     Ok(p) => {
+                        this.error = None;
                         this.total = p.total_elementos;
                         this.tareas = p.datos;
+                        for t in &mut this.tareas {
+                            this.en_vuelo.aplicar(t);
+                        }
                     }
-                    Err(e) => this.error = Some(e.mensaje.into()),
+                    Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })
@@ -310,10 +377,17 @@ impl VistasTareas {
     }
 
     fn tablero(&self, cx: &mut Context<Self>) -> AnyElement {
+        let vista = cx.entity().downgrade();
+        let mover = self.puede_mover.then(|| {
+            Rc::new(move |id, estado, window: &mut Window, cx: &mut App| {
+                vista
+                    .update(cx, |v, cx| mover_estado(v, id, estado, window, cx))
+                    .ok();
+            }) as MoverTarea
+        });
         let columnas = columnas_tablero(
             &self.tareas,
             |t| {
-                let id = t.id;
                 let tarea = t.clone();
                 tarjeta(
                     t,
@@ -321,17 +395,11 @@ impl VistasTareas {
                     cx.listener(move |this, _: &ClickEvent, w, cx| {
                         this.abrir_editor(Some(tarea.clone()), w, cx)
                     }),
-                    {
-                        let vista = cx.entity().downgrade();
-                        move |estado, w, cx| {
-                            vista
-                                .update(cx, |v, cx| v.cambiar_estado(id, estado, w, cx))
-                                .ok();
-                        }
-                    },
+                    mover.clone(),
                     cx,
                 )
             },
+            mover.clone(),
             cx,
         );
         h_flex()
@@ -352,6 +420,100 @@ impl VistasTareas {
             FechaCivil::desde_dias_epoch(self.ancla.dias_desde_epoch() + 7 * i64::from(delta))
         };
         cx.notify();
+    }
+
+    /// Barra de una tarea: el centro la mueve (un clic la abre) y los bordes la estiran.
+    fn barra_linea(
+        &self,
+        t: &Tarea,
+        a: i64,
+        dias: i64,
+        desde: FechaCivil,
+        n: i64,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let id = t.id;
+        let hoy = FechaCivil::hoy_local();
+        let completada = t.estado == EstadoTarea::Completada;
+        let vencida = t.estado.is_abierta() && fechas(t).is_some_and(|(_, f)| f < hoy);
+        let color = match t.color.as_deref().map(color_hex) {
+            _ if vencida => cx.theme().danger,
+            Some(c) => c,
+            None => cx.theme().primary,
+        };
+        // Un extremo fuera del rango visible no se puede estirar.
+        let (inicio_visible, fin_visible) = fechas(t).map_or((false, false), |(i, f)| {
+            (i.diferencia_dias(desde) >= 0, f.diferencia_dias(desde) < n)
+        });
+        let tarea = t.clone();
+        let asa = |extremo: Extremo, nombre: &'static str, cx: &mut Context<Self>| {
+            div()
+                .id((nombre, id as u64))
+                .w_2()
+                .h_full()
+                .flex_none()
+                .cursor_ew_resize()
+                .hover(|d| d.bg(cx.theme().foreground.opacity(0.35)))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, e: &MouseDownEvent, _, _| this.pulsada_en = e.position.x),
+                )
+                .on_drag(
+                    BarraArrastrada {
+                        id,
+                        extremo,
+                        dias: 0,
+                    },
+                    |_, _, _, cx| cx.new(|_| gpui_kit::Empty),
+                )
+        };
+        let centro = div()
+            .id(("barra-centro", id as u64))
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .on_click(
+                cx.listener(move |this, _, w, cx| this.abrir_editor(Some(tarea.clone()), w, cx)),
+            )
+            .when(self.puede_mover, |d| {
+                d.cursor_grab()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, e: &MouseDownEvent, _, _| {
+                            this.pulsada_en = e.position.x
+                        }),
+                    )
+                    .on_drag(
+                        BarraArrastrada {
+                            id,
+                            extremo: Extremo::Ambos,
+                            dias: 0,
+                        },
+                        |_, _, _, cx| cx.new(|_| gpui_kit::Empty),
+                    )
+            });
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(relative(a as f32 / n as f32))
+            .w(relative(dias as f32 / n as f32))
+            .px_0p5()
+            .child(
+                h_flex()
+                    .size_full()
+                    .overflow_hidden()
+                    .rounded(cx.theme().radius)
+                    .bg(color)
+                    .when(completada, |d| d.opacity(0.4))
+                    .when(self.puede_mover && inicio_visible, |d| {
+                        d.child(asa(Extremo::Inicio, "barra-inicio", cx))
+                    })
+                    .child(centro)
+                    .when(self.puede_mover && fin_visible, |d| {
+                        d.child(asa(Extremo::Fin, "barra-fin", cx))
+                    }),
+            )
     }
 
     fn linea(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -387,40 +549,73 @@ impl VistasTareas {
             .border_color(cx.theme().border)
             .text_xs()
             .text_color(cx.theme().muted_foreground)
-            .child(div().w(px(ANCHO_TITULO)).px_3().py_1p5().child("Tarea"))
-            .children((0..n).map(|i| {
-                let dia = FechaCivil::desde_dias_epoch(desde.dias_desde_epoch() + i);
-                let nombre = ["L", "M", "X", "J", "V", "S", "D"][dia.dia_semana_lunes0()];
+            .child(
                 div()
+                    .w(px(ANCHO_TITULO))
+                    .flex_none()
+                    .px_3()
+                    .py_1p5()
+                    .child("Tarea"),
+            )
+            .child(
+                h_flex()
                     .flex_1()
                     .min_w_0()
-                    .text_center()
-                    .when(dia == hoy, |d| {
-                        d.font_semibold().text_color(cx.theme().primary)
-                    })
-                    .child(if self.por_mes {
-                        dia.dia.to_string()
-                    } else {
-                        format!("{nombre} {}", dia.dia)
-                    })
-            }));
+                    // Su ancho es el de los días: de ahí sale cuántos se han arrastrado.
+                    .on_drag_move(cx.listener(
+                        move |this, e: &DragMoveEvent<BarraArrastrada>, _, cx| {
+                            let ancho = e.bounds.size.width / n as f32;
+                            let dias = ((e.event.position.x - this.pulsada_en) / ancho).round();
+                            let arrastrada = *e.drag(cx);
+                            this.barra = Some(BarraArrastrada {
+                                dias: dias as i64,
+                                ..arrastrada
+                            });
+                            cx.notify();
+                        },
+                    ))
+                    .children((0..n).map(|i| {
+                        let dia = FechaCivil::desde_dias_epoch(desde.dias_desde_epoch() + i);
+                        let nombre = ["L", "M", "X", "J", "V", "S", "D"][dia.dia_semana_lunes0()];
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_center()
+                            .when(dia == hoy, |d| {
+                                d.font_semibold().text_color(cx.theme().primary)
+                            })
+                            .child(if self.por_mes {
+                                dia.dia.to_string()
+                            } else {
+                                format!("{nombre} {}", dia.dia)
+                            })
+                    })),
+            );
+        // La barra sigue al puntero; las filas no se reordenan hasta soltar.
+        let barra = self.barra.filter(|_| cx.has_active_drag());
         let filas: Vec<_> = visibles
             .iter()
-            .map(|(t, (a, dias))| {
-                let tarea = (*t).clone();
+            .map(|(t, _)| {
+                let id = t.id;
                 let completada = t.estado == EstadoTarea::Completada;
-                let vencida = t.estado.is_abierta() && fechas(t).is_some_and(|(_, f)| f < hoy);
-                let color = t.color.as_deref().map(color_hex);
+                let previa = barra
+                    .filter(|b| b.id == id)
+                    .and_then(|b| desplazar_fechas(t, b.dias, b.extremo))
+                    .map(|(fecha_inicio, fecha_vencimiento)| Tarea {
+                        fecha_inicio,
+                        fecha_vencimiento,
+                        ..(*t).clone()
+                    });
+                let vista_previa = previa.as_ref().unwrap_or(t);
+                let titulo = (*t).clone();
                 h_flex()
-                    .id(("linea-tarea", t.id as u64))
+                    .id(("linea-tarea", id as u64))
                     .border_b_1()
                     .border_color(cx.theme().border)
                     .hover(|d| d.bg(cx.theme().accent.opacity(0.4)))
-                    .on_click(cx.listener(move |this, _, w, cx| {
-                        this.abrir_editor(Some(tarea.clone()), w, cx)
-                    }))
                     .child(
                         div()
+                            .id(("linea-titulo", id as u64))
                             .w(px(ANCHO_TITULO))
                             .flex_none()
                             .px_3()
@@ -430,30 +625,17 @@ impl VistasTareas {
                             .when(completada, |d| {
                                 d.line_through().text_color(cx.theme().muted_foreground)
                             })
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                this.abrir_editor(Some(titulo.clone()), w, cx)
+                            }))
                             .child(t.titulo.clone()),
                     )
-                    .child(
-                        div().relative().flex_1().h_6().child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .bottom_0()
-                                .left(relative(*a as f32 / n as f32))
-                                .w(relative(*dias as f32 / n as f32))
-                                .px_0p5()
-                                .child(
-                                    div()
-                                        .size_full()
-                                        .rounded(cx.theme().radius)
-                                        .bg(match color {
-                                            _ if vencida => cx.theme().danger,
-                                            Some(c) => c,
-                                            None => cx.theme().primary,
-                                        })
-                                        .when(completada, |d| d.opacity(0.4)),
-                                ),
-                        ),
-                    )
+                    .child(div().relative().flex_1().h_6().when_some(
+                        tramo(vista_previa, desde, n),
+                        |d, (a, dias)| {
+                            d.child(self.barra_linea(vista_previa, a, dias, desde, n, cx))
+                        },
+                    ))
             })
             .collect();
         let sueltas: Vec<_> = sin_programar
@@ -476,8 +658,21 @@ impl VistasTareas {
             .collect();
 
         v_flex()
+            .id("linea-tiempo")
             .size_full()
             .gap_3()
+            // Como en la web, se aplica donde se suelte.
+            .on_drop(cx.listener(|this, _: &BarraArrastrada, window, cx| {
+                let Some(barra) = this.barra.take().filter(|b| b.dias != 0) else {
+                    return;
+                };
+                if let Some((inicio, vence)) = this
+                    .tarea_local(barra.id)
+                    .and_then(|t| desplazar_fechas(&t, barra.dias, barra.extremo))
+                {
+                    soltar(this, barra.id, Cambio::Fechas(inicio, vence), window, cx);
+                }
+            }))
             .child(
                 h_flex()
                     .gap_2()
@@ -578,6 +773,27 @@ impl VistasTareas {
                     }),
             )
             .into_any_element()
+    }
+}
+
+impl VistaArrastrable for VistasTareas {
+    fn en_vuelo(&mut self) -> &mut EnVuelo {
+        &mut self.en_vuelo
+    }
+
+    fn tarea_local(&self, id: i64) -> Option<Tarea> {
+        self.tareas.iter().find(|t| t.id == id).cloned()
+    }
+
+    fn modificar(&mut self, f: &mut dyn FnMut(&mut Tarea)) {
+        self.tareas.iter_mut().for_each(f);
+    }
+
+    fn guardado(&mut self, bien: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if bien {
+            cx.emit(TareasCambiadas);
+        }
+        self.refrescar(window, cx);
     }
 }
 

@@ -15,6 +15,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::avatares::{AvatarCambiado, ControlesAvatar};
 use crate::modelos::{
     CatalogoPermisosOrganizacion, Equipo, EstadoProyecto, MiembroOrganizacion, Organizacion,
     Proyecto, RolOrganizacion, Tag,
@@ -702,6 +703,8 @@ struct FormEquipo {
     guardando: bool,
     error: Option<SharedString>,
     vista: WeakEntity<OrganizacionesView>,
+    /// Solo al editar: la foto necesita que el equipo exista.
+    avatar: Option<(Entity<ControlesAvatar>, Subscription)>,
 }
 
 impl FormEquipo {
@@ -739,8 +742,27 @@ impl FormEquipo {
         let miembro_ids = existente
             .map(|e| e.miembros.iter().map(|m| m.usuario_id).collect())
             .unwrap_or_default();
+        let avatar = existente.map(|e| {
+            let controles = cx.new(|_| {
+                ControlesAvatar::new(
+                    format!("/organizaciones/{org_id}/equipos/{}/avatar", e.id),
+                    e.avatar_url.clone(),
+                    e.nombre.clone(),
+                    e.color.clone(),
+                )
+            });
+            let sub = cx.subscribe_in(
+                &controles,
+                window,
+                |this: &mut Self, _, _: &AvatarCambiado, window, cx| {
+                    this.vista.update(cx, |v, cx| v.cargar(window, cx)).ok();
+                },
+            );
+            (controles, sub)
+        });
         Self {
             org_id,
+            avatar,
             existente_id: existente.map(|e| e.id),
             nombre,
             descripcion,
@@ -859,6 +881,7 @@ impl Render for FormEquipo {
 
         v_flex()
             .gap_3()
+            .children(self.avatar.as_ref().map(|(controles, _)| controles.clone()))
             .when_some(self.error.clone(), |d, e| {
                 d.child(Alert::error("err-form-equipo", e))
             })

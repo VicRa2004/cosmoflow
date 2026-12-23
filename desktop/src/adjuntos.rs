@@ -1,4 +1,5 @@
-//! Lista, subida y descarga de archivos adjuntos de una tarea.
+//! Lista, subida y descarga de archivos adjuntos de una tarea o nota (`ArchivosAdjuntos` en la
+//! web).
 
 use std::path::Path;
 
@@ -14,63 +15,132 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::ArchivoAdjunto;
 
-pub struct AdjuntosTarea {
-    tarea_id: i64,
+/// De quién son los archivos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Destino {
+    Tarea(i64),
+    Nota(i64),
+}
+
+impl Destino {
+    fn id(self) -> i64 {
+        match self {
+            Self::Tarea(id) | Self::Nota(id) => id,
+        }
+    }
+
+    fn nombre(self) -> &'static str {
+        match self {
+            Self::Tarea(_) => "tarea",
+            Self::Nota(_) => "nota",
+        }
+    }
+
+    /// Aviso en vivo que lo refresca.
+    fn recurso(self) -> Recurso {
+        match self {
+            Self::Tarea(_) => Recurso::Tareas,
+            Self::Nota(_) => Recurso::Notas,
+        }
+    }
+
+    fn ruta(self) -> String {
+        format!("/{}s/{}/archivos", self.nombre(), self.id())
+    }
+}
+
+pub struct Adjuntos {
+    destino: Destino,
+    /// Sin ella solo se listan y descargan.
+    editable: bool,
     archivos: Vec<ArchivoAdjunto>,
     cargando: bool,
     subiendo: bool,
     eliminando: Option<i64>,
     error: Option<SharedString>,
+    _cambios: Subscription,
 }
 
-impl AdjuntosTarea {
-    fn new(tarea_id: i64, cx: &mut Context<Self>) -> Self {
+impl Adjuntos {
+    fn new(destino: Destino, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut vista = Self {
-            tarea_id,
+            destino,
+            editable: true,
             archivos: vec![],
-            cargando: tarea_id >= 0,
+            cargando: destino.id() >= 0,
             subiendo: false,
             eliminando: None,
             error: None,
+            _cambios: al_cambiar(destino.recurso(), window, cx, |this, _, cx| {
+                this.refrescar(cx)
+            }),
         };
         vista.cargar(cx);
         vista
     }
 
-    /// Reutiliza la sección mientras permanezca seleccionada la misma tarea.
+    /// Reutiliza la sección mientras permanezca seleccionado el mismo destino.
     pub fn para<V>(
         ranura: &mut Option<Entity<Self>>,
-        tarea_id: i64,
+        destino: Destino,
+        editable: bool,
+        window: &mut Window,
         cx: &mut Context<V>,
     ) -> Entity<Self> {
-        match ranura {
-            Some(vista) if vista.read(cx).tarea_id == tarea_id => vista.clone(),
-            _ => ranura.insert(cx.new(|cx| Self::new(tarea_id, cx))).clone(),
+        let vista = match ranura {
+            Some(vista) if vista.read(cx).destino == destino => vista.clone(),
+            _ => ranura
+                .insert(cx.new(|cx| Self::new(destino, window, cx)))
+                .clone(),
+        };
+        if vista.read(cx).editable != editable {
+            vista.update(cx, |v, cx| {
+                v.editable = editable;
+                cx.notify();
+            });
         }
+        vista
     }
 
-    fn cargar(&mut self, cx: &mut Context<Self>) {
-        if self.tarea_id < 0 {
+    pub fn cargar(&mut self, cx: &mut Context<Self>) {
+        if self.destino.id() < 0 {
             return;
         }
         self.cargando = true;
         self.error = None;
-        let id = self.tarea_id;
+        self.pedir(cx);
+    }
+
+    fn refrescar(&mut self, cx: &mut Context<Self>) {
+        if !self.cargando && !self.subiendo && self.eliminando.is_none() {
+            self.pedir(cx);
+        }
+    }
+
+    fn pedir(&mut self, cx: &mut Context<Self>) {
+        if self.destino.id() < 0 {
+            return;
+        }
+        let silenciosa = !self.cargando;
+        let ruta = self.destino.ruta();
         let api = crate::api(cx);
         cx.notify();
         cx.spawn(async move |this, cx| {
             let respuesta = cx
-                .background_spawn(async move {
-                    api.get::<Vec<ArchivoAdjunto>>(&format!("/tareas/{id}/archivos"))
-                })
+                .background_spawn(async move { api.get::<Vec<ArchivoAdjunto>>(&ruta) })
                 .await;
             this.update(cx, |this, cx| {
                 this.cargando = false;
                 match respuesta {
-                    Ok(archivos) => this.archivos = archivos,
-                    Err(error) => this.error = Some(error.mensaje.into()),
+                    Ok(archivos) => {
+                        this.error = None;
+                        this.archivos = archivos;
+                    }
+                    Err(error) if !silenciosa => this.error = Some(error.mensaje.into()),
+                    Err(_) => {}
                 }
                 cx.notify();
             })
@@ -80,7 +150,7 @@ impl AdjuntosTarea {
     }
 
     fn elegir_archivos(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.subiendo || self.tarea_id < 0 {
+        if self.subiendo || !self.editable || self.destino.id() < 0 {
             return;
         }
         let seleccion = cx.prompt_for_paths(PathPromptOptions {
@@ -89,7 +159,7 @@ impl AdjuntosTarea {
             multiple: true,
             prompt: Some("Selecciona archivos para adjuntar".into()),
         });
-        let id = self.tarea_id;
+        let ruta = self.destino.ruta();
         let api = crate::api(cx);
         cx.spawn_in(window, async move |this, cx| {
             let seleccion = seleccion.await;
@@ -121,10 +191,7 @@ impl AdjuntosTarea {
                 .background_spawn(async move {
                     let mut fallos = Vec::new();
                     for path in paths {
-                        if let Err(error) = api.subir_archivo::<ArchivoAdjunto>(
-                            &format!("/tareas/{id}/archivos"),
-                            &path,
-                        ) {
+                        if let Err(error) = api.subir_archivo::<ArchivoAdjunto>(&ruta, &path) {
                             let nombre = path
                                 .file_name()
                                 .and_then(|nombre| nombre.to_str())
@@ -215,13 +282,9 @@ impl AdjuntosTarea {
         self.eliminando = Some(archivo_id);
         cx.notify();
         let api = crate::api(cx);
-        let tarea_id = self.tarea_id;
+        let ruta = format!("{}/{archivo_id}", self.destino.ruta());
         cx.spawn_in(window, async move |this, cx| {
-            let resultado = cx
-                .background_spawn(async move {
-                    api.delete(&format!("/tareas/{tarea_id}/archivos/{archivo_id}"))
-                })
-                .await;
+            let resultado = cx.background_spawn(async move { api.delete(&ruta) }).await;
             this.update_in(cx, |this, window, cx| match resultado {
                 Ok(()) => {
                     this.eliminando = None;
@@ -246,13 +309,16 @@ impl AdjuntosTarea {
         let archivo_id = archivo.id;
         let nombre = archivo.nombre.clone();
         let vista = cx.entity().downgrade();
+        let destino = self.destino.nombre();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let vista = vista.clone();
             let nombre_confirmacion = nombre.clone();
             let nombre_accion = nombre.clone();
             dialog
-                .title(format!("¿Quitar «{nombre_confirmacion}»?"))
-                .child("Se eliminará este archivo adjunto de la tarea.")
+                .title("¿Quitar el archivo?")
+                .child(format!(
+                    "«{nombre_confirmacion}» se borrará para todos los que ven esta {destino}."
+                ))
                 .button_props(
                     dialog::DialogButtonProps::default()
                         .ok_text("Quitar")
@@ -272,12 +338,17 @@ impl AdjuntosTarea {
     }
 }
 
-impl Render for AdjuntosTarea {
+impl Render for Adjuntos {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.tarea_id < 0 {
+        let id = self.destino.id();
+        let editable = self.editable;
+        if id < 0 {
             return Alert::info(
                 "adjuntos-offline",
-                "Los archivos estarán disponibles cuando la tarea se sincronice.",
+                format!(
+                    "Los archivos estarán disponibles cuando la {} se sincronice.",
+                    self.destino.nombre()
+                ),
             )
             .into_any_element();
         }
@@ -297,20 +368,22 @@ impl Render for AdjuntosTarea {
                             .font_medium()
                             .child(format!("Archivos adjuntos ({})", self.archivos.len())),
                     )
-                    .child(
-                        Button::new(("subir-adjunto", self.tarea_id as u64))
-                            .icon(IconName::Upload)
-                            .small()
-                            .label(if self.subiendo {
-                                "Subiendo…"
-                            } else {
-                                "Subir"
-                            })
-                            .loading(self.subiendo)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.elegir_archivos(window, cx)),
-                            ),
-                    ),
+                    .when(editable, |fila| {
+                        fila.child(
+                            Button::new(("subir-adjunto", id as u64))
+                                .icon(IconName::Upload)
+                                .small()
+                                .label(if self.subiendo {
+                                    "Subiendo…"
+                                } else {
+                                    "Subir"
+                                })
+                                .loading(self.subiendo)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.elegir_archivos(window, cx)
+                                })),
+                        )
+                    }),
             )
             .when_some(self.error.clone(), |d, error| {
                 d.child(
@@ -318,7 +391,7 @@ impl Render for AdjuntosTarea {
                         .gap_2()
                         .child(Alert::error("error-adjuntos", error))
                         .child(
-                            Button::new(("reintentar-adjuntos", self.tarea_id as u64))
+                            Button::new(("reintentar-adjuntos", id as u64))
                                 .ghost()
                                 .small()
                                 .label("Reintentar")
@@ -376,18 +449,20 @@ impl Render for AdjuntosTarea {
                                         }
                                     })),
                             )
-                            .child(
-                                Button::new(("eliminar-adjunto", archivo.id as u64))
-                                    .icon(IconName::Trash)
-                                    .ghost()
-                                    .small()
-                                    .disabled(self.eliminando.is_some())
-                                    .loading(self.eliminando == Some(archivo.id))
-                                    .tooltip(format!("Quitar {}", archivo.nombre))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.confirmar_eliminar(&archivo, window, cx)
-                                    })),
-                            ),
+                            .when(editable, |fila| {
+                                fila.child(
+                                    Button::new(("eliminar-adjunto", archivo.id as u64))
+                                        .icon(IconName::Trash)
+                                        .ghost()
+                                        .small()
+                                        .disabled(self.eliminando.is_some())
+                                        .loading(self.eliminando == Some(archivo.id))
+                                        .tooltip(format!("Quitar {}", archivo.nombre))
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.confirmar_eliminar(&archivo, window, cx)
+                                        })),
+                                )
+                            }),
                     )
             }))
             .into_any_element()
@@ -410,7 +485,7 @@ fn tamano(bytes: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ruta_archivo, tamano};
+    use super::{Destino, ruta_archivo, tamano};
 
     #[test]
     fn convierte_url_api_a_ruta_relativa() {
@@ -422,6 +497,12 @@ mod tests {
             ruta_archivo("/tareas/42/archivos/31"),
             "/tareas/42/archivos/31"
         );
+    }
+
+    #[test]
+    fn la_ruta_depende_del_destino() {
+        assert_eq!(Destino::Tarea(4).ruta(), "/tareas/4/archivos");
+        assert_eq!(Destino::Nota(7).ruta(), "/notas/7/archivos");
     }
 
     #[test]

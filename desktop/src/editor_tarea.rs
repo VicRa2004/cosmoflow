@@ -103,14 +103,13 @@ impl Valores {
             c["responsableIds"] = json!(self.responsable_ids);
         }
         if nueva {
-            if let Some(o) = ambito.organizacion_id {
-                c["organizacionId"] = json!(o);
-            }
+            // La API admite un solo destino: el más concreto.
             if let Some(p) = ambito.proyecto_id {
                 c["proyectoId"] = json!(p);
-            }
-            if let Some(e) = ambito.equipo_id {
+            } else if let Some(e) = ambito.equipo_id {
                 c["equipoId"] = json!(e);
+            } else if let Some(o) = ambito.organizacion_id {
+                c["organizacionId"] = json!(o);
             }
         }
         c
@@ -791,10 +790,8 @@ mod tests {
             equipo_id: None,
         };
         let nueva = valores().cuerpo(ambito, true);
-        assert_eq!(
-            (nueva["organizacionId"].clone(), nueva["proyectoId"].clone()),
-            (json!(1), json!(2))
-        );
+        assert_eq!(nueva["proyectoId"], json!(2));
+        assert!(nueva.get("organizacionId").is_none());
         assert_eq!(nueva["responsableIds"], json!([7]));
         assert!(
             valores()

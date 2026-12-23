@@ -126,6 +126,14 @@ pub struct Tarea {
     /// Quiénes aprueban o devuelven la tarea cuando está «En revisión».
     #[serde(default)]
     pub revisor_ids: Vec<i64>,
+    #[serde(default)]
+    pub dependencias: Vec<Dependencia>,
+}
+
+/// Tarea de la que depende otra (solo lo que se usa).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Dependencia {
+    pub estado: EstadoTarea,
 }
 
 /// Archivo adjunto a una tarea (`GET /api/tareas/{id}/archivos`).

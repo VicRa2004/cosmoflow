@@ -6,6 +6,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+async-channel = "=2.5.0"
 getrandom = "=0.4.4"
 gpui-kit = "=1.0.0"
 jiff = "=1.1.1"
@@ -23,7 +24,6 @@ strip = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "=0.14.3", default-features = false, features = ["async-io", "global_shortcuts"] }
-async-channel = "=2.5.0"
 futures-executor = "=0.3.34"
 futures-util = { version = "=0.3.34", default-features = false }
 zbus = "=6.7.0"

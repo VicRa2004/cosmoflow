@@ -7,15 +7,20 @@ use gpui_kit::component::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::avatares::{AvatarCambiado, ControlesAvatar};
 use crate::modelos::Organizacion;
 
 use super::OrganizacionesView;
-use super::datos::{inicial_texto, parsear_color_hex};
 use super::formularios::abrir_dialogo_organizacion;
 
-pub fn render_ajustes(org: &Organizacion, cx: &mut Context<OrganizacionesView>) -> AnyElement {
+pub fn render_ajustes(
+    vista: &mut OrganizacionesView,
+    org: &Organizacion,
+    window: &mut Window,
+    cx: &mut Context<OrganizacionesView>,
+) -> AnyElement {
     let puede_editar = org.puede("organizacion:editar");
-    let color_avatar = parsear_color_hex(org.color.as_deref());
+    let controles = puede_editar.then(|| vista.controles_avatar(org, window, cx));
     let org_editar = org.clone();
     let org_id = org.id;
     let org_nombre = org.nombre.clone();
@@ -35,41 +40,23 @@ pub fn render_ajustes(org: &Organizacion, cx: &mut Context<OrganizacionesView>) 
                     .border_1()
                     .border_color(cx.theme().border)
                     .child(div().text_base().font_semibold().child("Personalización"))
+                    .children(controles)
                     .child(
-                        h_flex()
-                            .gap_3()
-                            .child(
-                                div()
-                                    .size_10()
-                                    .rounded_full()
-                                    .flex_shrink_0()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .font_semibold()
-                                    .map(|av| match color_avatar {
-                                        Some(c) => av.bg(c).text_color(gpui_kit::white()),
-                                        None => av
-                                            .bg(cx.theme().muted)
-                                            .text_color(cx.theme().muted_foreground),
-                                    })
-                                    .child(inicial_texto(&org.nombre, 'O')),
-                            )
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .gap_0p5()
-                                    .child(div().text_sm().font_medium().child(org.nombre.clone()))
-                                    .when(!org.descripcion.trim().is_empty(), |col| {
-                                        col.child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(cx.theme().muted_foreground)
-                                                .child(org.descripcion.trim().to_string()),
-                                        )
-                                    }),
-                            ),
+                        h_flex().gap_3().child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap_0p5()
+                                .child(div().text_sm().font_medium().child(org.nombre.clone()))
+                                .when(!org.descripcion.trim().is_empty(), |col| {
+                                    col.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(org.descripcion.trim().to_string()),
+                                    )
+                                }),
+                        ),
                     )
                     .child(
                         Button::new("editar-org-ajustes")
@@ -117,4 +104,32 @@ pub fn render_ajustes(org: &Organizacion, cx: &mut Context<OrganizacionesView>) 
             )
         })
         .into_any_element()
+}
+
+impl OrganizacionesView {
+    fn controles_avatar(
+        &mut self,
+        org: &Organizacion,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<ControlesAvatar> {
+        let ruta = format!("/organizaciones/{}/avatar", org.id);
+        let (url, nombre, color) = (
+            org.avatar_url.clone(),
+            org.nombre.clone(),
+            org.color.clone(),
+        );
+        if let Some((controles, _)) = &self.avatar_org
+            && controles.read(cx).ruta == ruta
+        {
+            controles.update(cx, |c, cx| c.actualizar(url, nombre, color, cx));
+            return controles.clone();
+        }
+        let controles = cx.new(|_| ControlesAvatar::new(ruta, url, nombre, color));
+        let sub = cx.subscribe_in(&controles, window, |this, _, _: &AvatarCambiado, w, cx| {
+            this.cargar(w, cx)
+        });
+        self.avatar_org = Some((controles.clone(), sub));
+        controles
+    }
 }

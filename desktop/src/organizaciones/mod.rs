@@ -6,10 +6,14 @@ mod datos;
 mod equipos;
 mod formularios;
 mod miembros;
+mod notas;
 mod proyectos;
+mod releases;
 mod resumen;
 mod roles;
+mod tiempo_real;
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
@@ -26,6 +30,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::avatares::ControlesAvatar;
 use crate::conversacion_tarea::PaginaActividad;
 use crate::editor_tarea::Ambito;
 use crate::metricas::{Contexto, MetricasView};
@@ -33,11 +38,12 @@ use crate::modelos::{
     CatalogoPermisosOrganizacion, Equipo, EstadoProyecto, EstadoTarea, InvitacionOrganizacion,
     MiembroOrganizacion, Organizacion, Pagina, Proyecto, RolOrganizacion, Tag, Tarea,
 };
+use crate::notas::NotasView;
 
 use crate::vistas_tareas::{TareasCambiadas, VistasTareas};
 
 pub(crate) use datos::parsear_color_hex;
-use datos::{Fijados, MAX_FIJADOS, alternar_fijado, inicial_texto};
+use datos::{Fijados, MAX_FIJADOS, alternar_fijado};
 use formularios::abrir_dialogo_organizacion;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,6 +51,7 @@ pub enum PestanaOrg {
     Resumen,
     Proyectos,
     Tareas,
+    Notas,
     Equipos,
     Metricas,
     Miembros,
@@ -58,6 +65,7 @@ impl PestanaOrg {
             Self::Resumen => "Resumen",
             Self::Proyectos => "Proyectos",
             Self::Tareas => "Tareas",
+            Self::Notas => "Notas",
             Self::Equipos => "Equipos",
             Self::Miembros => "Miembros",
             Self::Roles => "Roles",
@@ -128,6 +136,16 @@ pub struct OrganizacionesView {
     /// Tareas del proyecto abierto o de la organización (pestaña Tareas).
     vistas: Option<(Entity<VistasTareas>, Subscription)>,
     metricas: Option<Entity<MetricasView>>,
+    /// Proyecto elegido en la pestaña Notas.
+    notas_proyecto: Option<i64>,
+    /// Bóveda de cada proyecto visitado: se conservan para no perder lo que se esté editando.
+    notas: HashMap<i64, Entity<NotasView>>,
+    /// Releases de cada proyecto visitado (una subida sigue aunque se salga).
+    releases: HashMap<i64, Entity<releases::ReleasesView>>,
+    /// Foto de la organización en Ajustes.
+    avatar_org: Option<(Entity<ControlesAvatar>, Subscription)>,
+    /// El proyecto abierto muestra sus releases.
+    viendo_releases: bool,
 
     pub(crate) filtro_tag_equipo: Option<i64>,
     pub(crate) equipo_activo: Option<i64>,
@@ -175,13 +193,18 @@ impl OrganizacionesView {
             proyecto_activo: None,
             vistas: None,
             metricas: None,
+            notas_proyecto: None,
+            notas: HashMap::new(),
+            releases: HashMap::new(),
+            viendo_releases: false,
+            avatar_org: None,
             filtro_tag_equipo: None,
             equipo_activo: None,
             tareas_equipo: vec![],
             cargando_tareas_equipo: false,
             error_tareas_equipo: None,
             revision_tareas_equipo: 0,
-            _suscripciones: vec![sub],
+            _suscripciones: vec![sub, tiempo_real::suscribir(window, cx)],
         };
         vista.cargar(window, cx);
         vista
@@ -200,6 +223,11 @@ impl OrganizacionesView {
     /// Igual que los botones «← Proyectos» / «← Equipos». Devuelve si había algo que cerrar.
     pub fn cerrar_detalle(&mut self, cx: &mut Context<Self>) -> bool {
         let habia = self.tiene_detalle();
+        if self.viendo_releases && self.proyecto_activo.is_some() {
+            self.viendo_releases = false;
+            cx.notify();
+            return true;
+        }
         self.proyecto_activo = None;
         self.equipo_activo = None;
         cx.notify();
@@ -299,6 +327,23 @@ impl OrganizacionesView {
         self.cargar(window, cx);
     }
 
+    /// Pestaña Notas del proyecto, de cualquier organización.
+    fn ir_a_notas(
+        &mut self,
+        org_id: i64,
+        proyecto_id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.busqueda
+            .update(cx, |e, cx| e.set_value(String::new(), window, cx));
+        self.seleccion = Some(org_id);
+        self.limpiar_detalle();
+        self.pestana = PestanaOrg::Notas;
+        self.notas_proyecto = Some(proyecto_id);
+        self.cargar(window, cx);
+    }
+
     fn seleccionar(&mut self, org_id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if self.seleccion == Some(org_id) {
             return;
@@ -321,8 +366,10 @@ impl OrganizacionesView {
         self.error_detalle = None;
         self.pestana = PestanaOrg::Resumen;
         self.proyecto_activo = None;
+        self.viendo_releases = false;
         self.vistas = None;
         self.metricas = None;
+        self.notas_proyecto = None;
         self.equipo_activo = None;
         self.tareas_equipo.clear();
         self.filtro_estado_proyecto = None;
@@ -436,6 +483,15 @@ impl OrganizacionesView {
                         }
                         if let Some((vistas, _)) = &this.vistas {
                             vistas.update(cx, |v, cx| v.cargar(window, cx));
+                        }
+                        if this.viendo_releases
+                            && let Some(releases) =
+                                this.proyecto_activo.and_then(|id| this.releases.get(&id))
+                        {
+                            releases.update(cx, |v, cx| v.cargar(window, cx));
+                        }
+                        if this.pestana == PestanaOrg::Notas {
+                            this.recargar_notas(window, cx);
                         }
                         if let Some(eid) = this.equipo_activo {
                             if this.equipos.iter().any(|e| e.id == eid) {
@@ -552,6 +608,7 @@ impl OrganizacionesView {
         self.pestana = PestanaOrg::Proyectos;
         self.equipo_activo = None;
         self.proyecto_activo = Some(pid);
+        self.viendo_releases = false;
         cx.notify();
     }
 
@@ -1034,6 +1091,7 @@ impl OrganizacionesView {
             PestanaOrg::Resumen,
             PestanaOrg::Proyectos,
             PestanaOrg::Tareas,
+            PestanaOrg::Notas,
             PestanaOrg::Equipos,
             PestanaOrg::Metricas,
             PestanaOrg::Miembros,
@@ -1050,7 +1108,6 @@ impl OrganizacionesView {
     fn fila_organizacion(&self, org: &Organizacion, cx: &mut Context<Self>) -> impl IntoElement {
         let id = org.id;
         let seleccionada = self.seleccion == Some(id);
-        let color_avatar = parsear_color_hex(org.color.as_deref());
         let rol = if org.is_admin { "Admin" } else { "Miembro" };
         let desc = org.descripcion.trim();
         let subtitulo = if desc.is_empty() {
@@ -1058,6 +1115,14 @@ impl OrganizacionesView {
         } else {
             format!("{rol} · {desc}")
         };
+
+        let foto = crate::avatares::avatar(
+            org.avatar_url.as_deref(),
+            &org.nombre,
+            org.color.as_deref(),
+            px(32.),
+            cx,
+        );
 
         h_flex()
             .id(("organizacion", id as u64))
@@ -1070,24 +1135,7 @@ impl OrganizacionesView {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.seleccionar(id, window, cx);
             }))
-            .child(
-                div()
-                    .size_8()
-                    .rounded_full()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_xs()
-                    .font_semibold()
-                    .map(|d| match color_avatar {
-                        Some(c) => d.bg(c).text_color(gpui_kit::white()),
-                        None => d
-                            .bg(cx.theme().muted)
-                            .text_color(cx.theme().muted_foreground),
-                    })
-                    .child(inicial_texto(&org.nombre, 'O')),
-            )
+            .child(foto)
             .child(
                 v_flex()
                     .flex_1()
@@ -1155,6 +1203,9 @@ impl OrganizacionesView {
         if let Some(pid) = self.proyecto_activo
             && let Some(proyecto) = self.proyectos.iter().find(|p| p.id == pid).cloned()
         {
+            if self.viendo_releases {
+                return proyectos::render_releases(self, org.id, &proyecto, window, cx);
+            }
             return proyectos::render_detalle_proyecto(self, &org, &proyecto, window, cx);
         }
 
@@ -1165,8 +1216,6 @@ impl OrganizacionesView {
             PestanaOrg::Resumen
         };
         let indice = tabs.iter().position(|&t| t == pestana_actual).unwrap_or(0);
-        let color_avatar = parsear_color_hex(org.color.as_deref());
-
         let cuerpo: AnyElement = if self.cargando_detalle && self.organizacion_detalle.is_none() {
             div()
                 .size_full()
@@ -1197,11 +1246,12 @@ impl OrganizacionesView {
                         .into_any_element()
                 }
                 PestanaOrg::Metricas => self.metricas(org.id, window, cx).into_any_element(),
+                PestanaOrg::Notas => notas::render_notas(self, &org, window, cx),
                 PestanaOrg::Proyectos => proyectos::render_proyectos(self, &org, cx),
                 PestanaOrg::Equipos => equipos::render_equipos(self, &org, cx),
                 PestanaOrg::Miembros => miembros::render_miembros(self, &org, cx),
                 PestanaOrg::Roles => roles::render_roles(self, &org, cx),
-                PestanaOrg::Ajustes => ajustes::render_ajustes(&org, cx),
+                PestanaOrg::Ajustes => ajustes::render_ajustes(self, &org, window, cx),
             }
         };
 
@@ -1224,24 +1274,13 @@ impl OrganizacionesView {
                                     .gap_3()
                                     .flex_1()
                                     .min_w_0()
-                                    .child(
-                                        div()
-                                            .size_9()
-                                            .rounded_full()
-                                            .flex_shrink_0()
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .text_sm()
-                                            .font_semibold()
-                                            .map(|d| match color_avatar {
-                                                Some(c) => d.bg(c).text_color(gpui_kit::white()),
-                                                None => d
-                                                    .bg(cx.theme().muted)
-                                                    .text_color(cx.theme().muted_foreground),
-                                            })
-                                            .child(inicial_texto(&org.nombre, 'O')),
-                                    )
+                                    .child(crate::avatares::avatar(
+                                        org.avatar_url.as_deref(),
+                                        &org.nombre,
+                                        org.color.as_deref(),
+                                        px(36.),
+                                        cx,
+                                    ))
                                     .child(
                                         v_flex()
                                             .flex_1()
@@ -1282,10 +1321,13 @@ impl OrganizacionesView {
                             .small()
                             .selected_index(indice)
                             .children(tabs.iter().map(|t| t.etiqueta()))
-                            .on_click(cx.listener(move |this, i: &usize, _, cx| {
+                            .on_click(cx.listener(move |this, i: &usize, window, cx| {
                                 if let Some(&tab) = tabs_click.get(*i) {
                                     this.pestana = tab;
                                     cx.notify();
+                                    if tab == PestanaOrg::Notas {
+                                        this.recargar_notas(window, cx);
+                                    }
                                 }
                             })),
                     ),

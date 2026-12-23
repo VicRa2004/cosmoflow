@@ -19,6 +19,7 @@ use gpui_kit::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{Equipo, MiembroOrganizacion, Proyecto, Tarea};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -98,6 +99,7 @@ pub struct ConversacionTarea {
     enviando: bool,
     texto: Entity<TextareaState>,
     _suscripcion: Subscription,
+    _cambios: Subscription,
 }
 
 impl ConversacionTarea {
@@ -147,6 +149,9 @@ impl ConversacionTarea {
             enviando: false,
             texto,
             _suscripcion,
+            _cambios: al_cambiar(Recurso::Tareas, window, cx, |this, _, cx| {
+                this.refrescar(cx)
+            }),
         };
         vista.cargar(cx);
         vista
@@ -206,6 +211,63 @@ impl ConversacionTarea {
                     this.hay_mas_actividad = a.hay_mas;
                 }
                 this.miembros = miembros;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Algo escrito o en edición que se perdería al cambiar de tarea.
+    pub fn tiene_borrador(&self, cx: &App) -> bool {
+        self.editando.is_some() || !self.texto.read(cx).value().trim().is_empty()
+    }
+
+    /// Trae comentarios y actividad nuevos sin tocar el composer ni lo ya paginado.
+    fn refrescar(&mut self, cx: &mut Context<Self>) {
+        if self.tarea_id < 0 || self.cargando {
+            return;
+        }
+        let api = crate::api(cx);
+        let id = self.tarea_id;
+        cx.spawn(async move |this, cx| {
+            let (comentarios, actividad) = cx
+                .background_spawn(async move {
+                    (
+                        api.get::<PaginaComentarios>(&format!(
+                            "/tareas/{id}/comentarios?limite=100"
+                        )),
+                        api.get::<PaginaActividad>(&format!(
+                            "/tareas/{id}/actividad?limite={LIMITE_ACTIVIDAD}"
+                        )),
+                    )
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Ok(p) = comentarios {
+                    this.comentarios = p.datos;
+                    this.error = None;
+                }
+                if let Ok(a) = actividad {
+                    // Con más de una página cargada, lo anterior a esta se conserva.
+                    match a.datos.last().map(|u| u.id) {
+                        Some(ultimo) if a.hay_mas => {
+                            let previas = std::mem::take(&mut this.actividad);
+                            let paginada = previas.iter().any(|x| x.id < ultimo);
+                            this.actividad = a.datos;
+                            this.actividad
+                                .extend(previas.into_iter().filter(|x| x.id < ultimo));
+                            if !paginada {
+                                this.hay_mas_actividad = true;
+                            }
+                        }
+                        _ => {
+                            this.actividad = a.datos;
+                            this.hay_mas_actividad = a.hay_mas;
+                        }
+                    }
+                    this.nombres.extend(a.nombres);
+                }
                 cx.notify();
             })
             .ok();
