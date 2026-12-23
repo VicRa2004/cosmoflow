@@ -147,6 +147,14 @@ async function capturarSalidaBackend(
 	}
 }
 
+async function detenerProceso(proceso: Bun.Subprocess | undefined) {
+	if (!proceso) return;
+	proceso.kill("SIGTERM");
+	const forzar = setTimeout(() => proceso.kill("SIGKILL"), 3_000);
+	await proceso.exited;
+	clearTimeout(forzar);
+}
+
 async function main() {
 	cargarEnvBackend();
 
@@ -166,6 +174,7 @@ async function main() {
 
 	let backend: ReturnType<typeof Bun.spawn> | undefined;
 	let frontend: ReturnType<typeof Bun.spawn> | undefined;
+	let playwright: ReturnType<typeof Bun.spawn> | undefined;
 	let lecturaStdout: Promise<void> | undefined;
 
 	try {
@@ -195,6 +204,18 @@ async function main() {
 		const urlBackend = `http://localhost:${puertoBackend}`;
 		const urlFrontend = `http://localhost:${puertoFrontend}`;
 
+		// Desde aquí una señal pasa por el `finally`; antes no hay procesos que cerrar.
+		const corte = Promise.withResolvers<never>();
+		for (const [senal, codigo] of [
+			["SIGINT", 130],
+			["SIGTERM", 143],
+		] as const) {
+			process.on(senal, () => {
+				process.exitCode = codigo;
+				corte.reject(new Error(`Interrumpido por ${senal}`));
+			});
+		}
+
 		const procBackend = Bun.spawn(["bun", "src/index.ts"], {
 			cwd: BACKEND_DIR,
 			env: {
@@ -212,11 +233,11 @@ async function main() {
 			archivoCorreosLog,
 		);
 
+		// Sin pasar por pnpm: la señal solo le llegaría a él y Vite seguiría vivo.
 		frontend = Bun.spawn(
 			[
-				"pnpm",
-				"exec",
-				"vite",
+				"node",
+				"node_modules/vite/bin/vite.js",
 				"--port",
 				String(puertoFrontend),
 				"--strictPort",
@@ -232,13 +253,21 @@ async function main() {
 			},
 		);
 
-		await Promise.all([
-			esperarHttp(`${urlBackend}/health`, "backend"),
-			esperarHttp(`${urlFrontend}/login`, "frontend"),
+		await Promise.race([
+			corte.promise,
+			Promise.all([
+				esperarHttp(`${urlBackend}/health`, "backend"),
+				esperarHttp(`${urlFrontend}/login`, "frontend"),
+			]),
 		]);
 
-		const playwright = Bun.spawn(
-			["pnpm", "exec", "playwright", "test", ...process.argv.slice(2)],
+		playwright = Bun.spawn(
+			[
+				"node",
+				"node_modules/@playwright/test/cli.js",
+				"test",
+				...process.argv.slice(2),
+			],
 			{
 				cwd: FRONTEND_DIR,
 				env: {
@@ -250,17 +279,15 @@ async function main() {
 			},
 		);
 
-		const codigo = await playwright.exited;
-		process.exitCode = codigo;
+		process.exitCode = await Promise.race([corte.promise, playwright.exited]);
 	} catch (err) {
 		console.error(err instanceof Error ? err.message : err);
 		if (!process.exitCode) process.exitCode = 1;
 	} finally {
-		frontend?.kill();
-		backend?.kill();
 		await Promise.allSettled([
-			frontend?.exited,
-			backend?.exited,
+			detenerProceso(playwright),
+			detenerProceso(frontend),
+			detenerProceso(backend),
 			lecturaStdout,
 		]);
 		try {
@@ -277,3 +304,5 @@ async function main() {
 }
 
 await main();
+// Tras un corte queda pendiente la espera HTTP, que retendría el proceso.
+process.exit();
