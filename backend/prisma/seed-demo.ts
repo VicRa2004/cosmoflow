@@ -49,6 +49,68 @@ const usuariosDeEjemplo = Array.from({ length: 24 }, (_, i) => {
 	};
 });
 
+/** Organización de ejemplo con un cliente y su ticket (ADR 0009). */
+async function sembrarSoporte(password: string) {
+	const email = "cliente@demo.dev";
+	if (await prisma.usuario.findUnique({ where: { email } })) return;
+	const admin = await prisma.usuario.findUniqueOrThrow({
+		where: { email: "admin@dev.com" },
+	});
+	const cliente = await prisma.usuario.create({
+		data: {
+			email,
+			nombre: "Cliente de Ejemplo",
+			password,
+			emailVerificadoEn: new Date(),
+			roles: { create: { rol: { connect: { nombre: "USUARIO" } } } },
+		},
+	});
+	const organizacion = await prisma.organizacion.create({
+		data: {
+			nombre: "Demo soporte",
+			color: "#6366f1",
+			ultimoTicket: 1,
+			miembros: {
+				create: [
+					{ usuarioId: admin.id, isAdmin: true },
+					{ usuarioId: cliente.id, tipo: "cliente" },
+				],
+			},
+		},
+	});
+	const proyecto = await prisma.proyecto.create({
+		data: {
+			organizacionId: organizacion.id,
+			nombre: "Web de ejemplo",
+			ticketsHabilitados: true,
+		},
+	});
+	await prisma.integranteProyecto.create({
+		data: {
+			organizacionId: organizacion.id,
+			proyectoId: proyecto.id,
+			usuarioId: admin.id,
+		},
+	});
+	await prisma.accesoClienteProyecto.create({
+		data: {
+			organizacionId: organizacion.id,
+			proyectoId: proyecto.id,
+			usuarioId: cliente.id,
+		},
+	});
+	await prisma.ticket.create({
+		data: {
+			organizacionId: organizacion.id,
+			numero: 1,
+			proyectoId: proyecto.id,
+			creadoPorId: cliente.id,
+			titulo: "El formulario de contacto no envía",
+			tipo: "falla",
+		},
+	});
+}
+
 async function main() {
 	if (process.env.NODE_ENV === "prod") {
 		throw new Error(
@@ -80,6 +142,8 @@ async function main() {
 		});
 	}
 
+	await sembrarSoporte(password);
+
 	console.log(`✅ Usuarios de demo (contraseña para todos: ${PASSWORD})`);
 	console.log("   - admin@dev.com    (ADMIN)   → todos los permisos");
 	console.log(
@@ -87,6 +151,9 @@ async function main() {
 	);
 	console.log(
 		"   - usuario@dev.com  (USUARIO) → lo suyo (tareas, notas, tags, organizaciones)",
+	);
+	console.log(
+		"   - cliente@demo.dev           → cliente de «Demo soporte» con un ticket",
 	);
 	console.log(
 		`   - ${usuariosDeEjemplo.length} usuarios de ejemplo (ejemploN@demo.dev)`,
