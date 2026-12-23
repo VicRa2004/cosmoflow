@@ -52,6 +52,64 @@ async function buscarEn(
 }
 
 /**
+ * Valida (tamaño y tipo por sus bytes) y guarda un archivo vinculado a `vinculo`.
+ * Quién puede hacerlo lo comprueba antes quien lo llama.
+ */
+export async function guardarArchivo(
+	{
+		repo,
+		almacenamiento,
+		maxBytes,
+	}: {
+		repo: AdjuntoRepository;
+		almacenamiento: Almacenamiento;
+		maxBytes: number;
+	},
+	usuarioId: number,
+	vinculo: {
+		tareaId?: number;
+		notaId?: number;
+		ticketId?: number;
+		ticketMensajeId?: number;
+	},
+	archivo: { nombre: string; datos: Uint8Array },
+): Promise<number> {
+	const { datos } = archivo;
+	if (datos.byteLength > maxBytes) {
+		throw new ArchivoDemasiadoGrandeError(maxBytes);
+	}
+	const nombre = limpiarNombre(archivo.nombre);
+	const formato = detectarTipoArchivo(nombre, datos);
+	if (!formato) {
+		throw new AdjuntoInvalidoError(
+			`«${nombre}» no está permitido o su contenido no coincide con la extensión. Se admiten: ${EXTENSIONES_ARCHIVO.join(", ")}`,
+		);
+	}
+
+	const clave = `adjuntos/${usuarioId}/${randomUUID()}.${formato.ext}`;
+	await almacenamiento.guardar(clave, datos, formato.tipo);
+	try {
+		const { id } = await repo.crear({
+			usuarioId,
+			clave,
+			tipo: formato.tipo,
+			bytes: datos.byteLength,
+			organizacionId: null,
+			equipoId: null,
+			proyectoId: null,
+			tareaId: null,
+			notaId: null,
+			...vinculo,
+			nombre,
+		});
+		return id;
+	} catch (error) {
+		await almacenamiento.eliminar(clave);
+		throw error;
+	}
+}
+
+/**
  * Adjunta un documento a una tarea o nota (#270). Solo los tipos de la lista blanca,
  * comprobados por sus bytes. Al purgar la tarea o nota queda huérfano y lo borra
  * `LimpiarAdjuntosHuerfanosUseCase`.
@@ -70,38 +128,17 @@ export class SubirArchivoUseCase {
 		archivo: { nombre: string; datos: Uint8Array },
 	): Promise<ArchivoDto> {
 		await this.acceso.exigir(usuarioId, destino);
-		const { datos } = archivo;
-		if (datos.byteLength > this.maxBytes) {
-			throw new ArchivoDemasiadoGrandeError(this.maxBytes);
-		}
-		const nombre = limpiarNombre(archivo.nombre);
-		const formato = detectarTipoArchivo(nombre, datos);
-		if (!formato) {
-			throw new AdjuntoInvalidoError(
-				`«${nombre}» no está permitido o su contenido no coincide con la extensión. Se admiten: ${EXTENSIONES_ARCHIVO.join(", ")}`,
-			);
-		}
-
-		const clave = `adjuntos/${usuarioId}/${randomUUID()}.${formato.ext}`;
-		await this.almacenamiento.guardar(clave, datos, formato.tipo);
-		try {
-			const { id } = await this.repo.crear({
-				usuarioId,
-				clave,
-				tipo: formato.tipo,
-				bytes: datos.byteLength,
-				organizacionId: null,
-				equipoId: null,
-				proyectoId: null,
-				tareaId: "tareaId" in destino ? destino.tareaId : null,
-				notaId: "notaId" in destino ? destino.notaId : null,
-				nombre,
-			});
-			return aDto((await this.repo.buscarArchivo(id)) as Archivo);
-		} catch (error) {
-			await this.almacenamiento.eliminar(clave);
-			throw error;
-		}
+		const id = await guardarArchivo(
+			{
+				repo: this.repo,
+				almacenamiento: this.almacenamiento,
+				maxBytes: this.maxBytes,
+			},
+			usuarioId,
+			destino,
+			archivo,
+		);
+		return aDto((await this.repo.buscarArchivo(id)) as Archivo);
 	}
 }
 

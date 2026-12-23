@@ -261,6 +261,11 @@ export class PrismaOrganizacionRepository implements OrganizacionRepository {
 		organizacionId: number,
 		usuarioId: number,
 	): Promise<void> {
+		// El asignado de un ticket es siempre un miembro interno.
+		await prisma.ticket.updateMany({
+			where: { organizacionId, asignadoAId: usuarioId },
+			data: { asignadoAId: null },
+		});
 		await prisma.miembroOrganizacion.delete({
 			where: { organizacionId_usuarioId: { organizacionId, usuarioId } },
 		});

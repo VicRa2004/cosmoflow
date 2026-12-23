@@ -20,6 +20,8 @@ export type Alcance = (typeof ALCANCES)[number];
 /** El orden importa: las subrutas de organización van antes que la genérica. */
 const AREAS: [RegExp, string][] = [
 	[/^\/api\/organizaciones\/\d+\/(plantillas|tags)(\/|$)/, "tareas"],
+	// Convertir, vincular y desvincular escriben en tareas.
+	[/^\/api\/organizaciones\/\d+\/tickets\/\d+\/tareas(\/|$)/, "tareas"],
 	[/^\/api\/organizaciones\/\d+\/notificaciones(\/|$)/, "notificaciones"],
 	[/^\/api\/(tareas|plantillas|tags|calendario)(\/|$)/, "tareas"],
 	[/^\/api\/(notas|carpetas)(\/|$)/, "notas"],

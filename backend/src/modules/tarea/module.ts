@@ -7,6 +7,8 @@ import { AUTH_TOKENS } from "@/modules/auth";
 import { EQUIPO_TOKENS } from "@/modules/equipo";
 import { ORGANIZACION_TOKENS } from "@/modules/organizacion";
 import { PROYECTO_TOKENS } from "@/modules/proyecto";
+import { TareasTicketService } from "./application/services/TareasTicketService";
+import { TAREA_TOKENS } from "./infrastructure/tokens";
 import { ReubicarTareas } from "./application/subscribers/ReubicarTareas";
 import { ContextosTarea } from "./application/services/ContextosTarea";
 import { AccionLoteTareasUseCase } from "./application/useCases/AccionLoteTareasUseCase";
@@ -72,6 +74,19 @@ const contextosDe = (container: DependencyContainer) =>
 
 export const tareaModule: AppModule = {
 	register(container) {
+		container.set(TAREA_TOKENS.TareasTicket, () => {
+			const contextos = contextosDe(container);
+			return new TareasTicketService(
+				repo,
+				contextos,
+				new CrearTareaUseCase(
+					repo,
+					contextos,
+					container.get(TOKENS.EventBus),
+					container.get(TOKENS.UnitOfWork),
+				),
+			);
+		});
 		// Quien ve la tarea ve sus archivos adjuntos (módulo `adjunto`).
 		container.set(ADJUNTO_TOKENS.TareasVisibles, () => {
 			const contextos = contextosDe(container);

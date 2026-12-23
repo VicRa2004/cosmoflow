@@ -10,6 +10,14 @@ describe("permiteAlcance", () => {
 		expect(permiteAlcance(lectura, "GET", "/api/notas")).toBe(false);
 	});
 
+	it("vincular tickets con tareas pide el alcance de tareas", () => {
+		const ruta = "/api/organizaciones/1/tickets/2/tareas/convertir";
+		expect(permiteAlcance(["organizaciones:escribir"], "POST", ruta)).toBe(
+			false,
+		);
+		expect(permiteAlcance(["tareas:escribir"], "POST", ruta)).toBe(true);
+	});
+
 	it("escribir incluye leer", () => {
 		const escritura = ["notas:escribir"];
 		expect(permiteAlcance(escritura, "GET", "/api/notas/1")).toBe(true);

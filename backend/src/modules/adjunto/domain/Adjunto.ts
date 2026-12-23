@@ -15,6 +15,9 @@ export interface Adjunto {
 	proyectoId: number | null;
 	tareaId: number | null;
 	notaId: number | null;
+	/** Archivo de un ticket (y, si va en un mensaje, de cuál): solo por sus rutas. */
+	ticketId?: number | null;
+	ticketMensajeId?: number | null;
 	/** Nombre original (solo en los archivos). */
 	nombre: string | null;
 }
