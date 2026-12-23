@@ -52,6 +52,16 @@ class TareasApi {
     int limite = 25,
     bool sinRevision = false,
     bool todas = false,
+    String? venceDesde,
+    String? venceHasta,
+    bool sinFecha = false,
+    String? tipo,
+    int? organizacionId,
+    int? equipoId,
+    int? proyectoId,
+    PrioridadTarea? prioridad,
+    EstadoTarea? estado,
+    int? tagId,
   }) async {
     final uid = _uid;
     final usarLocal = local != null && uid != null;
@@ -62,6 +72,16 @@ class TareasApi {
         pagina: pagina,
         limite: limite,
         sinRevision: sinRevision,
+        venceDesde: venceDesde,
+        venceHasta: venceHasta,
+        sinFecha: sinFecha,
+        tipo: tipo,
+        organizacionId: organizacionId,
+        equipoId: equipoId,
+        proyectoId: proyectoId,
+        prioridad: prioridad,
+        estado: estado,
+        tagId: tagId,
       );
     }
 
@@ -70,6 +90,19 @@ class TareasApi {
       'limite': limite,
       if (sinRevision) 'sinRevision': true,
       if (todas) 'todas': true,
+      if (sinFecha) 'sinFecha': true,
+      if (!sinFecha && venceDesde != null) 'venceDesde': venceDesde,
+      if (!sinFecha && venceHasta != null) 'venceHasta': venceHasta,
+      'tipo': ?tipo,
+      if (proyectoId != null)
+        'proyectoId': proyectoId
+      else if (equipoId != null)
+        'equipoId': equipoId
+      else
+        'organizacionId': ?organizacionId,
+      if (prioridad != null) 'prioridad': prioridad.valorApi,
+      if (estado != null) 'estado': estado.valorApi,
+      'tagId': ?tagId,
     };
     try {
       final response = await apiClient.dio.get<Map<String, dynamic>>(
@@ -86,6 +119,16 @@ class TareasApi {
           pagina: pagina,
           limite: limite,
           sinRevision: sinRevision,
+          venceDesde: venceDesde,
+          venceHasta: venceHasta,
+          sinFecha: sinFecha,
+          tipo: tipo,
+          organizacionId: organizacionId,
+          equipoId: equipoId,
+          proyectoId: proyectoId,
+          prioridad: prioridad,
+          estado: estado,
+          tagId: tagId,
         );
       }
       rethrow;
@@ -148,6 +191,7 @@ class TareasApi {
     int? organizacionId,
     int? equipoId,
     int? proyectoId,
+    OrdenTareas? orden,
   }) async {
     final uid = _uid;
     final esPersonal =
@@ -167,6 +211,7 @@ class TareasApi {
         estado: estado,
         fijada: fijada,
         tagId: tagId,
+        orden: orden,
       );
     }
 
@@ -179,6 +224,9 @@ class TareasApi {
     if (porRevisar) query['porRevisar'] = true;
     if (fijada == true) query['fijada'] = 'true';
     if (tagId != null) query['tagId'] = tagId;
+    if (orden != null && orden != OrdenTareas.vencimiento) {
+      query['orden'] = orden.valorApi;
+    }
     if (proyectoId != null) {
       query['proyectoId'] = proyectoId;
     } else if (equipoId != null) {
@@ -201,6 +249,7 @@ class TareasApi {
           estado == null &&
           fijada != true &&
           tagId == null &&
+          (orden == null || orden == OrdenTareas.vencimiento) &&
           pagina == 1 &&
           paginaRes.totalPaginas == 1;
       if (usarLocal && sinFiltros) {
@@ -224,6 +273,7 @@ class TareasApi {
           estado: estado,
           fijada: fijada,
           tagId: tagId,
+          orden: orden,
         );
       }
       rethrow;
@@ -248,6 +298,7 @@ class TareasApi {
     int? organizacionId,
     int? equipoId,
     int? proyectoId,
+    OrdenTareas? orden,
   }) async {
     final datos = <String, dynamic>{
       'titulo': titulo.trim(),
@@ -462,6 +513,7 @@ class TareasApi {
     int? organizacionId,
     int? equipoId,
     int? proyectoId,
+    OrdenTareas? orden,
   }) async {
     final query = <String, dynamic>{
       if (proyectoId != null)

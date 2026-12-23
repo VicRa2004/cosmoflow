@@ -36,6 +36,37 @@ class TareasLocalStore {
     });
   }
 
+  static void ordenar(List<TareaDto> lista, OrdenTareas? orden) {
+    if (orden == null || orden == OrdenTareas.vencimiento) {
+      ordenarRn43(lista);
+      return;
+    }
+    lista.sort((a, b) {
+      if (a.isFijada != b.isFijada) return a.isFijada ? -1 : 1;
+      switch (orden) {
+        case OrdenTareas.vencimientoDesc:
+          final va = a.fechaVencimiento;
+          final vb = b.fechaVencimiento;
+          if (va != vb) {
+            if (va == null || va.isEmpty) return 1;
+            if (vb == null || vb.isEmpty) return -1;
+            final cmp = vb.compareTo(va);
+            if (cmp != 0) return cmp;
+          }
+          final pa = _pesoPrioridad(a.prioridad);
+          final pb = _pesoPrioridad(b.prioridad);
+          if (pa != pb) return pb.compareTo(pa);
+          return b.id.compareTo(a.id);
+        case OrdenTareas.recientes:
+          return b.id.compareTo(a.id);
+        case OrdenTareas.antiguas:
+          return a.id.compareTo(b.id);
+        case OrdenTareas.vencimiento:
+          return 0;
+      }
+    });
+  }
+
   Future<PaginaTareas> listarTareas(
     int usuarioId, {
     int pagina = 1,
@@ -44,6 +75,7 @@ class TareasLocalStore {
     EstadoTarea? estado,
     bool? fijada,
     int? tagId,
+    OrdenTareas? orden,
   }) async {
     final todas = await almacen.leerTareas(usuarioId);
     final q = busqueda?.trim().toLowerCase() ?? '';
@@ -60,7 +92,7 @@ class TareasLocalStore {
       return true;
     }).toList();
 
-    ordenarRn43(filtradas);
+    ordenar(filtradas, orden);
     final total = filtradas.length;
     final inicio = ((pagina - 1) * limite).clamp(0, total);
     final fin = (inicio + limite).clamp(0, total);
@@ -79,12 +111,39 @@ class TareasLocalStore {
     int pagina = 1,
     int limite = 25,
     bool sinRevision = false,
+    String? venceDesde,
+    String? venceHasta,
+    bool sinFecha = false,
+    String? tipo,
+    int? organizacionId,
+    int? equipoId,
+    int? proyectoId,
+    PrioridadTarea? prioridad,
+    EstadoTarea? estado,
+    int? tagId,
   }) async {
     final todas = await almacen.leerTareas(usuarioId);
     final filtradas = todas.where((t) {
       if (t.isCompartida) return false;
       if (!t.estado.isAbierta) return false;
       if (sinRevision && t.estado == EstadoTarea.enRevision) return false;
+      if (tipo != null && tipo != 'personal') return false;
+      if (organizacionId != null || equipoId != null || proyectoId != null) {
+        return false;
+      }
+      if (estado != null && t.estado != estado) return false;
+      if (prioridad != null && t.prioridad != prioridad) return false;
+      if (tagId != null && !t.tagIds.contains(tagId)) return false;
+      if (sinFecha) {
+        if (t.fechaVencimiento != null && t.fechaVencimiento!.isNotEmpty) {
+          return false;
+        }
+      } else if (venceDesde != null || venceHasta != null) {
+        final dia = t.fechaVencimiento;
+        if (dia == null || dia.isEmpty) return false;
+        if (venceDesde != null && dia.compareTo(venceDesde) < 0) return false;
+        if (venceHasta != null && dia.compareTo(venceHasta) > 0) return false;
+      }
       return true;
     }).toList();
 

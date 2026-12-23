@@ -32,6 +32,9 @@ class ListaPorHacer extends StatelessWidget {
     required this.onAbrir,
     required this.onAlternarCompletada,
     required this.onAlternarFijada,
+    this.barraFiltros,
+    this.hayFiltrosActivos = false,
+    this.onLimpiarFiltros,
     this.tituloVacio = 'Nada pendiente',
     this.mensajeVacio =
         'Crea una tarea y aparecerá aquí, ordenada por vencimiento.',
@@ -40,6 +43,9 @@ class ListaPorHacer extends StatelessWidget {
   final String saludo;
   final String tituloVacio;
   final String mensajeVacio;
+  final Widget? barraFiltros;
+  final bool hayFiltrosActivos;
+  final VoidCallback? onLimpiarFiltros;
   final int total;
   final List<TareaDto> tareas;
   final Map<int, UbicacionTarea> ubicaciones;
@@ -129,6 +135,7 @@ class ListaPorHacer extends StatelessWidget {
                   ?.copyWith(color: colores.tintaTenue),
             ),
           ),
+          ?barraFiltros,
           avisoPendientes(
             cola: cola,
             usuarioId: yoId,
@@ -142,11 +149,24 @@ class ListaPorHacer extends StatelessWidget {
           else if (mensajeError != null)
             EstadoError(mensaje: mensajeError!, onReintentar: onRecargar)
           else if (tareas.isEmpty)
-            EstadoVacio(
-              icono: LucideIcons.listTodo,
-              titulo: tituloVacio,
-              mensaje: mensajeVacio,
-            )
+            hayFiltrosActivos
+                ? EstadoVacio(
+                    icono: LucideIcons.searchX,
+                    titulo: 'No hay pendientes con estos filtros',
+                    mensaje:
+                        'Prueba a ajustar o limpiar los filtros para ver más tareas.',
+                    accion: onLimpiarFiltros == null
+                        ? null
+                        : OutlinedButton(
+                            onPressed: onLimpiarFiltros,
+                            child: const Text('Limpiar filtros'),
+                          ),
+                  )
+                : EstadoVacio(
+                    icono: LucideIcons.listTodo,
+                    titulo: tituloVacio,
+                    mensaje: mensajeVacio,
+                  )
           else
             for (final grupo in grupos) ...<Widget>[
               TarjetaSeccion(

@@ -5,13 +5,17 @@ import type {
 	AmbitoTareas,
 	EstadisticasTareas,
 	GrupoTareas,
+	PendientesFiltros,
 	TareaFiltros,
+	TipoDestinoPendiente,
 	TareaRepository,
 } from "../../domain/repository/TareaRepository";
 import { visiblePara } from "./visiblePara";
 import {
 	type DatosTarea,
 	ESTADOS_TAREA,
+	type EstadoTarea,
+	type OrdenTareas,
 	PRIORIDADES_TAREA,
 	Tarea,
 } from "../../domain/Tarea";
@@ -115,6 +119,61 @@ const ORDEN_POR_VENCIMIENTO: Prisma.TareaOrderByWithRelationInput[] = [
 	{ id: "asc" },
 ];
 
+const orderByTareas = (
+	orden?: OrdenTareas,
+	estado?: EstadoTarea,
+): Prisma.TareaOrderByWithRelationInput[] => {
+	switch (orden) {
+		case "vencimiento_desc":
+			return [
+				{ fijada: "desc" },
+				{ fechaVencimiento: { sort: "desc", nulls: "last" } },
+				{ prioridad: "desc" },
+				{ id: "desc" },
+			];
+		case "recientes":
+			return estado === "completada"
+				? [
+						{ fijada: "desc" },
+						{ completadaEn: { sort: "desc", nulls: "last" } },
+						{ updatedAt: { sort: "desc", nulls: "last" } },
+						{ createdAt: "desc" },
+						{ id: "desc" },
+					]
+				: [{ fijada: "desc" }, { createdAt: "desc" }, { id: "desc" }];
+		case "antiguas":
+			return estado === "completada"
+				? [
+						{ fijada: "desc" },
+						{ completadaEn: { sort: "asc", nulls: "last" } },
+						{ createdAt: "asc" },
+						{ id: "asc" },
+					]
+				: [{ fijada: "desc" }, { createdAt: "asc" }, { id: "asc" }];
+		default:
+			return ORDEN_POR_VENCIMIENTO;
+	}
+};
+
+const dondeTipoPendiente = (
+	tipo: TipoDestinoPendiente,
+): Prisma.TareaWhereInput => {
+	switch (tipo) {
+		case "personal":
+			return { organizacionId: null };
+		case "organizacion":
+			return {
+				organizacionId: { not: null },
+				equipoId: null,
+				proyectoId: null,
+			};
+		case "equipo":
+			return { equipoId: { not: null } };
+		case "proyecto":
+			return { proyectoId: { not: null } };
+	}
+};
+
 export class PrismaTareaRepository implements TareaRepository {
 	private toDomain(raw: PrismaTareaRecord): Tarea {
 		return Tarea.reconstituir(
@@ -180,6 +239,7 @@ export class PrismaTareaRepository implements TareaRepository {
 			tagId,
 			fijada,
 			responsableId,
+			orden,
 		}: TareaFiltros,
 	): Promise<Paginacion<Tarea>> {
 		return this.paginar(
@@ -199,7 +259,7 @@ export class PrismaTareaRepository implements TareaRepository {
 				...(fijada !== undefined && { fijada }),
 				...(tagId && { tags: { some: { tagId, tag: { deletedAt: null } } } }),
 			},
-			ORDEN_POR_VENCIMIENTO,
+			orderByTareas(orden, estado),
 			pagina,
 			limite,
 		);
@@ -212,26 +272,72 @@ export class PrismaTareaRepository implements TareaRepository {
 			limite,
 			sinRevision,
 			todas,
-		}: {
-			pagina: number;
-			limite: number;
-			sinRevision?: boolean;
-			todas?: boolean;
-		},
+			venceDesde,
+			venceHasta,
+			sinFecha,
+			tipo,
+			organizacionId,
+			equipoId,
+			proyectoId,
+			prioridad,
+			estado,
+			tagId,
+		}: PendientesFiltros,
 	): Promise<Paginacion<Tarea>> {
+		const condiciones: Prisma.TareaWhereInput[] = [
+			todas
+				? visiblePara(usuarioId)
+				: {
+						OR: [
+							{ usuarioId, organizacionId: null },
+							{ responsables: { some: { usuarioId } } },
+						],
+					},
+			{ deletedAt: null },
+			estado
+				? { estado }
+				: {
+						estado: sinRevision
+							? { in: ["pendiente", "en_progreso"] }
+							: ABIERTAS,
+					},
+		];
+
+		if (sinFecha) {
+			condiciones.push({ fechaVencimiento: null });
+		} else if (venceDesde || venceHasta) {
+			condiciones.push({
+				fechaVencimiento: {
+					...(venceDesde && { gte: new Date(venceDesde) }),
+					...(venceHasta && { lte: new Date(venceHasta) }),
+				},
+			});
+		}
+
+		if (tipo) {
+			condiciones.push(dondeTipoPendiente(tipo));
+		}
+
+		if (organizacionId !== undefined) {
+			condiciones.push({ organizacionId, equipoId: null, proyectoId: null });
+		} else if (equipoId !== undefined) {
+			condiciones.push({ equipoId });
+		} else if (proyectoId !== undefined) {
+			condiciones.push({ proyectoId });
+		}
+
+		if (prioridad) {
+			condiciones.push({ prioridad });
+		}
+
+		if (tagId !== undefined) {
+			condiciones.push({
+				tags: { some: { tagId, tag: { deletedAt: null } } },
+			});
+		}
+
 		return this.paginar(
-			{
-				...(todas
-					? visiblePara(usuarioId)
-					: {
-							OR: [
-								{ usuarioId, organizacionId: null },
-								{ responsables: { some: { usuarioId } } },
-							],
-						}),
-				deletedAt: null,
-				estado: sinRevision ? { in: ["pendiente", "en_progreso"] } : ABIERTAS,
-			},
+			{ AND: condiciones },
 			ORDEN_POR_VENCIMIENTO,
 			pagina,
 			limite,

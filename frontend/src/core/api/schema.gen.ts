@@ -4199,6 +4199,7 @@ export interface paths {
                     asignadas?: "true";
                     asignadasPorMi?: "true";
                     porRevisar?: "true";
+                    orden?: "vencimiento" | "vencimiento_desc" | "recientes" | "antiguas";
                 };
                 header?: never;
                 path?: never;
@@ -4577,6 +4578,16 @@ export interface paths {
                     limite?: string;
                     sinRevision?: "true";
                     todas?: "true";
+                    venceDesde?: string;
+                    venceHasta?: string;
+                    sinFecha?: "true";
+                    tipo?: "personal" | "organizacion" | "equipo" | "proyecto";
+                    organizacionId?: string;
+                    equipoId?: string;
+                    proyectoId?: string;
+                    prioridad?: "baja" | "media" | "alta";
+                    estado?: "pendiente" | "en_progreso";
+                    tagId?: string;
                 };
                 header?: never;
                 path?: never;

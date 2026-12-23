@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { colorAcentoSchema } from "@/core/shared/infrastructure/http/openapi";
 import {
 	ESTADOS_TAREA,
+	ORDENES_TAREA,
 	PRIORIDADES_TAREA,
 	RECURRENCIAS_TAREA,
 } from "../../../domain/Tarea";
@@ -97,6 +98,7 @@ export const tareaIdSchema = z.object({
 });
 
 const numero = z.string().regex(/^\d+$/).transform(Number);
+const diaObligatorio = z.iso.date("Fecha inválida (formato AAAA-MM-DD)");
 
 export const paginacionSchema = z.object({
 	pagina: numero.optional().default(1),
@@ -104,17 +106,43 @@ export const paginacionSchema = z.object({
 });
 
 /** `sinRevision=true` deja fuera las «En revisión» (esperan a otro). */
-export const pendientesSchema = paginacionSchema.extend({
-	sinRevision: z
-		.literal("true")
-		.transform(() => true)
-		.optional(),
-	/** Todo lo que ve (organizaciones, equipos, proyectos), no solo lo suyo. */
-	todas: z
-		.literal("true")
-		.transform(() => true)
-		.optional(),
-});
+export const pendientesSchema = paginacionSchema
+	.extend({
+		sinRevision: z
+			.literal("true")
+			.transform(() => true)
+			.optional(),
+		/** Todo lo que ve (organizaciones, equipos, proyectos), no solo lo suyo. */
+		todas: z
+			.literal("true")
+			.transform(() => true)
+			.optional(),
+		venceDesde: diaObligatorio.optional(),
+		venceHasta: diaObligatorio.optional(),
+		sinFecha: z
+			.literal("true")
+			.transform(() => true)
+			.optional(),
+		tipo: z.enum(["personal", "organizacion", "equipo", "proyecto"]).optional(),
+		organizacionId: numero.optional(),
+		equipoId: numero.optional(),
+		proyectoId: numero.optional(),
+		prioridad: z.enum(PRIORIDADES_TAREA).optional(),
+		estado: z.enum(["pendiente", "en_progreso"]).optional(),
+		tagId: numero.optional(),
+	})
+	.refine(sinDosDestinos, unSoloDestino)
+	.refine((v) => !(v.sinFecha && (v.venceDesde || v.venceHasta)), {
+		message: "`sinFecha` no se puede combinar con `venceDesde` o `venceHasta`",
+		path: ["sinFecha"],
+	})
+	.refine(
+		(v) => !v.venceDesde || !v.venceHasta || v.venceDesde <= v.venceHasta,
+		{
+			message: "`venceHasta` debe ser igual o posterior a `venceDesde`",
+			path: ["venceHasta"],
+		},
+	);
 
 /**
  * Sin destino, las personales; `organizacionId` solo, las de la organización;
@@ -146,6 +174,7 @@ export const obtenerTareasSchema = paginacionSchema
 			.literal("true")
 			.transform(() => true)
 			.optional(),
+		orden: z.enum(ORDENES_TAREA).optional(),
 	})
 	.refine(sinDosDestinos, unSoloDestino)
 	.refine(
@@ -162,8 +191,6 @@ export const obtenerTareasSchema = paginacionSchema
 			path: ["asignadas"],
 		},
 	);
-
-const diaObligatorio = z.iso.date("Fecha inválida (formato AAAA-MM-DD)");
 
 /** Rango del calendario, ambos días incluidos. */
 export const calendarioTareasSchema = z

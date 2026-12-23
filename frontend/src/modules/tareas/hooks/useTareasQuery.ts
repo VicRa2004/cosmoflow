@@ -1,9 +1,24 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import {
 	type DestinoTarea,
+	type ObtenerPendientesParams,
 	type ObtenerTareasParams,
 	tareasApi,
 } from "../api/tareasApi";
+
+export type FiltrosPendientesApi = Omit<
+	ObtenerPendientesParams,
+	"pagina" | "limite" | "sinRevision" | "todas"
+>;
+
+const normalizarFiltrosPendientes = (
+	filtros?: FiltrosPendientesApi,
+): FiltrosPendientesApi => {
+	if (!filtros) return {};
+	return Object.fromEntries(
+		Object.entries(filtros).filter(([, valor]) => valor !== undefined),
+	) as FiltrosPendientesApi;
+};
 
 export const tareasKeys = {
 	all: ["tareas"] as const,
@@ -11,13 +26,19 @@ export const tareasKeys = {
 	list: (params: ObtenerTareasParams) =>
 		[...tareasKeys.lists(), params] as const,
 	// Bajo `lists()`: las mutaciones que invalidan las listas también la refrescan.
-	pendientes: (pagina: number, sinRevision?: boolean, todas?: boolean) =>
+	pendientes: (
+		pagina: number,
+		sinRevision?: boolean,
+		todas?: boolean,
+		filtros?: FiltrosPendientesApi,
+	) =>
 		[
 			...tareasKeys.lists(),
 			"pendientes",
 			pagina,
 			!!sinRevision,
 			!!todas,
+			normalizarFiltrosPendientes(filtros),
 		] as const,
 	calendario: (desde: string, hasta: string) =>
 		[...tareasKeys.lists(), "calendario", desde, hasta] as const,
@@ -47,9 +68,11 @@ export function usePendientesQuery(
 	pagina: number,
 	sinRevision?: boolean,
 	todas?: boolean,
+	filtros?: FiltrosPendientesApi,
 ) {
+	const filtrosLimpios = normalizarFiltrosPendientes(filtros);
 	return useQuery({
-		queryKey: tareasKeys.pendientes(pagina, sinRevision, todas),
+		queryKey: tareasKeys.pendientes(pagina, sinRevision, todas, filtrosLimpios),
 		queryFn: () =>
 			tareasApi.obtenerPendientes({
 				pagina,
@@ -57,6 +80,7 @@ export function usePendientesQuery(
 				sinRevision,
 				// Sin `false`: la API solo acepta "true".
 				todas: todas || undefined,
+				...filtrosLimpios,
 			}),
 		placeholderData: keepPreviousData,
 	});
