@@ -17,6 +17,7 @@ import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../../core/tiempo_real/eventos_en_vivo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../../tags/api/tags_api.dart';
 import '../../tags/models/tag_model.dart';
 import '../api/notas_api.dart';
@@ -77,8 +78,7 @@ class _NotasPageState extends State<NotasPage> {
   bool _arrastrando = false;
   bool _estabaSincronizando = false;
 
-  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
-  int _turno = 0;
+  final _turnos = Turnos();
 
   bool get _enModoFiltro => _busqueda.text.trim().isNotEmpty || _tagId != null;
 
@@ -165,7 +165,7 @@ class _NotasPageState extends State<NotasPage> {
   }
 
   Future<void> _cargar({bool silenciosa = false}) async {
-    final turno = silenciosa ? _turno : ++_turno;
+    final turno = _turnos.pedir(silenciosa: silenciosa);
     if (!silenciosa) {
       setState(() {
         _isCargando = _notas.isEmpty && _carpetas.isEmpty;
@@ -178,7 +178,7 @@ class _NotasPageState extends State<NotasPage> {
         widget.tagsApi.obtenerTodos(organizacionId: widget.organizacionId),
         widget.notasApi.obtenerCarpetas(proyectoId: widget.proyectoId),
       ]);
-      if (mounted && turno == _turno) {
+      if (mounted && _turnos.aceptar(turno)) {
         setState(() {
           _mensajeError = null;
           _notas = (r[0] as PaginaNotas).datos;
@@ -190,7 +190,7 @@ class _NotasPageState extends State<NotasPage> {
         });
       }
     } catch (_) {
-      if (mounted && !silenciosa) {
+      if (mounted && !silenciosa && _turnos.aceptar(turno)) {
         setState(() => _mensajeError = 'No se pudieron cargar las notas.');
       }
     } finally {

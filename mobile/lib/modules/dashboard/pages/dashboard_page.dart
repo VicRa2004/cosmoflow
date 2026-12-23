@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/auth/sesion_store.dart';
 import '../../../core/offline/sincronizador_offline.dart';
 import '../../../core/tiempo_real/eventos_en_vivo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../../notificaciones/api/notificaciones_api.dart';
 import '../../notificaciones/widgets/boton_notificaciones.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
@@ -73,8 +74,7 @@ class _DashboardPageState extends State<DashboardPage> {
   String? _mensajeError;
   bool _estabaSincronizando = false;
 
-  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
-  int _turno = 0;
+  final _turnos = Turnos();
 
   @override
   void initState() {
@@ -211,7 +211,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _cargar({bool silenciosa = false}) async {
-    final turno = silenciosa ? _turno : ++_turno;
+    final turno = _turnos.pedir(silenciosa: silenciosa);
     final primeraCarga =
         _porHacer.isEmpty &&
         _porRevisar.isEmpty &&
@@ -270,7 +270,7 @@ class _DashboardPageState extends State<DashboardPage> {
           tagId: tagId,
         ),
       ]);
-      if (mounted && turno == _turno) {
+      if (mounted && _turnos.aceptar(turno)) {
         setState(() {
           _mensajeError = null;
           _porHacer = resultados[0].datos;
@@ -299,7 +299,7 @@ class _DashboardPageState extends State<DashboardPage> {
         final mapaResponsables = await cache.resolverResponsablesParaTareas(
           enRevision,
         );
-        if (mounted) {
+        if (mounted && _turnos.aceptar(turno)) {
           setState(() {
             _ubicaciones = mapa;
             _responsables = mapaResponsables;
@@ -307,7 +307,7 @@ class _DashboardPageState extends State<DashboardPage> {
         }
       }
     } catch (_) {
-      if (mounted && !silenciosa) {
+      if (mounted && !silenciosa && _turnos.aceptar(turno)) {
         setState(
           () => _mensajeError = 'No se pudieron cargar las tareas pendientes.',
         );
@@ -343,7 +343,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final yoId = widget.sesionStore.usuario?.id;
     final esEntrega = tarea.debeEntregarsePara(yoId);
 
-    _turno++;
+    _turnos.descartar();
     setState(() {
       _porHacer = _porHacer
           .where((t) => t.id != tarea.id)

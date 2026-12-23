@@ -16,6 +16,7 @@ import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../../core/tiempo_real/eventos_en_vivo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
 import '../../tags/models/tag_model.dart';
@@ -81,6 +82,9 @@ class _TareasPageState extends State<TareasPage> {
   static const int _limiteTodas = 200;
 
   final _busqueda = TextEditingController();
+
+  /// Lo último enviado desde el buscador: ninguna recarga aplica texto a medias.
+  String _busquedaEnviada = '';
   late final ContextoOrganizacionCache? _contextoCache =
       widget.organizacionesApi == null
       ? null
@@ -100,8 +104,7 @@ class _TareasPageState extends State<TareasPage> {
   String? _mensajeError;
   bool _estabaSincronizando = false;
 
-  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
-  int _turno = 0;
+  final _turnos = Turnos();
 
   bool get _enTablero => _vista == VistaTareas.tablero;
   bool get _enLista => _vista == VistaTareas.lista;
@@ -179,7 +182,7 @@ class _TareasPageState extends State<TareasPage> {
   /// [silenciosa]: sin indicador ni error; la lista se queda como está hasta
   /// que llega la respuesta.
   Future<void> _cargar({bool silenciosa = false}) async {
-    final turno = silenciosa ? _turno : ++_turno;
+    final turno = _turnos.pedir(silenciosa: silenciosa);
     if (!silenciosa) {
       setState(() {
         _isCargando = true;
@@ -189,7 +192,7 @@ class _TareasPageState extends State<TareasPage> {
     try {
       final pagina = await widget.tareasApi.obtenerTodos(
         limite: _enLista ? 25 : _limiteTodas,
-        busqueda: _busqueda.text,
+        busqueda: _busquedaEnviada,
         estado: _enLista ? _filtroEstado : null,
         orden: _enLista ? _orden : null,
         asignadas: _soloAsignadas,
@@ -198,7 +201,7 @@ class _TareasPageState extends State<TareasPage> {
         equipoId: widget.equipoId,
         proyectoId: widget.proyectoId,
       );
-      if (mounted && turno == _turno) {
+      if (mounted && _turnos.aceptar(turno)) {
         setState(() {
           _tareas = _ordenarFijadasPrimero(pagina.datos);
           _totalElementos = pagina.totalElementos;
@@ -209,10 +212,12 @@ class _TareasPageState extends State<TareasPage> {
       final cache = _contextoCache;
       if (cache != null && widget.organizacionId == null) {
         final mapa = await cache.resolverParaTareas(pagina.datos);
-        if (mounted) setState(() => _ubicaciones = mapa);
+        if (mounted && _turnos.aceptar(turno)) {
+          setState(() => _ubicaciones = mapa);
+        }
       }
     } catch (_) {
-      if (mounted && !silenciosa) {
+      if (mounted && !silenciosa && _turnos.aceptar(turno)) {
         setState(() => _mensajeError = 'No se pudieron cargar las tareas.');
       }
     } finally {
@@ -407,7 +412,10 @@ class _TareasPageState extends State<TareasPage> {
               color: context.colores.tintaTenue,
             ),
             textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _cargar(),
+            onSubmitted: (texto) {
+              _busquedaEnviada = texto;
+              _cargar();
+            },
           ),
         ),
         _filtros(),

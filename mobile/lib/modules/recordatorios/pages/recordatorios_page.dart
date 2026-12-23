@@ -9,6 +9,7 @@ import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../../core/tiempo_real/eventos_en_vivo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../api/recordatorios_api.dart';
 import '../models/recordatorio_model.dart';
 import '../widgets/recordatorio_fila.dart';
@@ -38,8 +39,7 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
   bool _cargando = false;
   String? _error;
 
-  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
-  int _turno = 0;
+  final _turnos = Turnos();
 
   RecordatoriosApi get _api => widget.recordatoriosApi;
 
@@ -63,7 +63,7 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
   }
 
   Future<void> _cargar({bool silenciosa = false}) async {
-    final turno = silenciosa ? _turno : ++_turno;
+    final turno = _turnos.pedir(silenciosa: silenciosa);
     if (!silenciosa) {
       setState(() {
         _cargando = _datos.isEmpty;
@@ -73,14 +73,14 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
     try {
       // shortcut: solo la primera página de 50; añadir «Cargar más» si alguien pasa de ahí.
       final pagina = await _api.obtenerTodos(ambito: _ambito, estado: _estado);
-      if (mounted && turno == _turno) {
+      if (mounted && _turnos.aceptar(turno)) {
         setState(() {
           _datos = pagina.datos;
           _error = null;
         });
       }
     } catch (_) {
-      if (mounted && !silenciosa) {
+      if (mounted && !silenciosa && _turnos.aceptar(turno)) {
         setState(() => _error = 'No se pudieron cargar los recordatorios.');
       }
     } finally {
