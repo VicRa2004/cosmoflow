@@ -128,6 +128,18 @@ describe("apiClient (renovación de sesión)", () => {
 		expect(clear).toHaveBeenCalledTimes(1);
 	});
 
+	it("un 401 ya sin sesión no vuelve a vaciar la caché (relanzaría las consultas en bucle)", async () => {
+		useAuthStore.setState({ isAuthenticated: false, accessToken: null });
+		await expect(
+			apiClient.get("/permisos/mios", {
+				adapter: async (config) => {
+					throw errorHttp(401, config);
+				},
+			}),
+		).rejects.toMatchObject({ response: { status: 401 } });
+		expect(clear).not.toHaveBeenCalled();
+	});
+
 	it("reutiliza el token renovado por otra pestaña sin llamar a /api/auth/refresh", async () => {
 		const postSpy = vi.spyOn(axios, "post");
 

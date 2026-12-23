@@ -1,4 +1,6 @@
 import type { EventBus } from "@/core/shared/domain/events/EventBus";
+import type { UnitOfWork } from "@/core/shared/domain/UnitOfWork";
+import { NotaCifradaError } from "../../domain/error/NotaCifradaError";
 import { NotaActualizadaEvent } from "../../domain/event/NotaEventos";
 import { VersionNotaNoEncontradaError } from "../../domain/error/VersionNotaNoEncontradaError";
 import type { NotaRepository } from "../../domain/repository/NotaRepository";
@@ -52,27 +54,28 @@ export class RestaurarVersionNotaUseCase {
 		private readonly historial: HistorialNota,
 		private readonly proyectos: ProyectosNota,
 		private readonly eventBus: EventBus,
+		private readonly uow: UnitOfWork,
 	) {}
 
-	async ejecutar(
-		usuarioId: number,
-		id: number,
-		versionId: number,
-	): Promise<NotaDto> {
-		const nota = await this.proyectos.buscarVisible(usuarioId, id);
-		const version = await this.versiones.buscar(id, versionId);
-		if (!version) throw new VersionNotaNoEncontradaError();
-		const cambios = { titulo: version.titulo, contenido: version.contenido };
-		await this.historial.antesDeCambiar(nota, cambios, true);
-		nota.actualizar(cambios);
-		const actualizada = await this.notaRepository.actualizar(nota);
-		await this.eventBus.publish(
-			new NotaActualizadaEvent({
-				notaId: actualizada.getId(),
-				usuarioId: actualizada.getUsuarioId(),
-				organizacionId: actualizada.getProyecto()?.organizacionId ?? null,
-			}),
-		);
-		return NotaMapper.toDto(actualizada);
+	ejecutar(usuarioId: number, id: number, versionId: number): Promise<NotaDto> {
+		return this.uow.ejecutar(async () => {
+			await this.notaRepository.bloquear(id);
+			const nota = await this.proyectos.buscarVisible(usuarioId, id);
+			if (nota.getDatos().sobre) throw new NotaCifradaError();
+			const version = await this.versiones.buscar(id, versionId);
+			if (!version) throw new VersionNotaNoEncontradaError();
+			const cambios = { titulo: version.titulo, contenido: version.contenido };
+			await this.historial.antesDeCambiar(nota, cambios, true);
+			nota.actualizar(cambios);
+			const actualizada = await this.notaRepository.actualizar(nota);
+			await this.eventBus.publish(
+				new NotaActualizadaEvent({
+					notaId: actualizada.getId(),
+					usuarioId: actualizada.getUsuarioId(),
+					organizacionId: actualizada.getProyecto()?.organizacionId ?? null,
+				}),
+			);
+			return NotaMapper.toDto(actualizada);
+		});
 	}
 }

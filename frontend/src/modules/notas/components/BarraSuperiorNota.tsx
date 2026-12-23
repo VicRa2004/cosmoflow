@@ -29,6 +29,7 @@ interface BarraSuperiorNotaProps {
 	onIrAEncabezado: (indice: number) => void;
 	onEliminada: () => void;
 	onRestaurada: (nota: NotaDto) => void;
+	onCifrar?: () => void;
 }
 
 /** Barra superior del editor de nota: navegación, ruta, métricas, índice y acciones. */
@@ -46,6 +47,7 @@ export function BarraSuperiorNota({
 	onIrAEncabezado,
 	onEliminada,
 	onRestaurada,
+	onCifrar,
 }: BarraSuperiorNotaProps) {
 	const resumen =
 		estadisticas.palabras >= 150
@@ -118,6 +120,7 @@ export function BarraSuperiorNota({
 								nota={inicial}
 								onEliminada={onEliminada}
 								onRestaurada={onRestaurada}
+								onCifrar={onCifrar}
 							/>
 						</>
 					) : (

@@ -67,6 +67,7 @@ describe("Notas personales (e2e)", () => {
 			"color",
 			"createdAt",
 			"id",
+			"isCifrada",
 			"isFijada",
 			"titulo",
 			"updatedAt",
@@ -249,5 +250,90 @@ describe("Notas personales (e2e)", () => {
 		expect(
 			await prisma.nota.findUnique({ where: { id: suelta.id } }),
 		).toBeNull();
+	});
+
+	it("nota cifrada: borra el historial, no admite contenido en claro y no sale en la búsqueda", async () => {
+		const sobre = {
+			v: 1,
+			alg: "A256GCM",
+			kdf: {
+				alg: "argon2id",
+				m: 65536,
+				t: 3,
+				p: 1,
+				salt: Buffer.alloc(16, 1).toString("base64"),
+			},
+			nonce: Buffer.alloc(12, 2).toString("base64"),
+			datos: Buffer.alloc(40, 3).toString("base64"),
+		};
+		// Como la crean el móvil y el escritorio: la respuesta se guarda para los reintentos.
+		const crear = async () =>
+			(
+				await api("/api/notas", {
+					method: "POST",
+					token: ana,
+					headers: { "Idempotency-Key": "diario-1" },
+					body: { titulo: "Diario", contenido: "secretísimo" },
+				})
+			).json();
+		const nota = await crear();
+		const ruta = `/api/notas/${nota.id}`;
+		const put = (body: unknown) =>
+			api(ruta, { method: "PUT", token: ana, body });
+		const leer = async (r: string) =>
+			(await api(r, { token: ana })).json() as Promise<never>;
+
+		await put({ contenido: "secretísimo v2" });
+		expect(await leer(`${ruta}/versiones`)).toHaveLength(1);
+
+		expect((await put({ sobre: { ...sobre, nonce: "corto" } })).status).toBe(
+			400,
+		);
+		expect((await put({ sobre })).status).toBe(200);
+		expect(await leer(ruta)).toMatchObject({
+			isCifrada: true,
+			contenido: "",
+			sobre,
+		});
+		expect(await leer(`${ruta}/versiones`)).toEqual([]);
+		expect((await put({ contenido: "pisada" })).status).toBe(409);
+		// Un cliente antiguo ve la nota vacía: reenviarla vacía no toca el sobre.
+		expect((await put({ titulo: "Diario", contenido: "" })).status).toBe(200);
+		expect(await leer(ruta)).toMatchObject({ isCifrada: true, sobre });
+		expect(await crear()).toMatchObject({ id: nota.id, contenido: "" });
+		expect((await put({ titulo: "Diario 2", isFijada: true })).status).toBe(
+			200,
+		);
+
+		const listado = await leer("/api/notas?limite=100");
+		const enLista = (listado as { datos: { id: number }[] }).datos.find(
+			(n) => n.id === nota.id,
+		);
+		expect(enLista).toMatchObject({ isCifrada: true });
+		expect(enLista).not.toHaveProperty("sobre");
+		const indice = await leer("/api/notas/indice");
+		expect(
+			(indice as { id: number }[]).find((n) => n.id === nota.id),
+		).toMatchObject({ isCifrada: true });
+		expect(await leer("/api/notas?busqueda=secretísimo")).toMatchObject({
+			datos: [],
+		});
+
+		const copia = await post(ana, `${ruta}/duplicar`, {});
+		expect(copia).toMatchObject({ isCifrada: true, sobre });
+		const exportado = await leer("/api/cuenta/exportacion");
+		expect(
+			(exportado as { notas: { id: number }[] }).notas.find(
+				(n) => n.id === nota.id,
+			),
+		).toMatchObject({ contenido: "", sobre });
+
+		expect((await put({ sobre: null })).status).toBe(400);
+		expect((await put({ sobre: null, contenido: "abierta" })).status).toBe(200);
+		expect(await leer(ruta)).toMatchObject({
+			isCifrada: false,
+			contenido: "abierta",
+			sobre: null,
+		});
 	});
 });

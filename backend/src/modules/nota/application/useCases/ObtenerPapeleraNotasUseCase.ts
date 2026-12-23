@@ -18,6 +18,6 @@ export class ObtenerPapeleraNotasUseCase {
 			usuarioId,
 			paginacion,
 		);
-		return { ...resultado, datos: resultado.datos.map(NotaMapper.toDto) };
+		return { ...resultado, datos: resultado.datos.map(NotaMapper.toResumen) };
 	}
 }

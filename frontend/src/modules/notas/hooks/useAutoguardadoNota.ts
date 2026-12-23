@@ -1,9 +1,13 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useAuthStore } from "@/core/auth/store";
 import { useAtajoGuardar } from "@/core/components/form/useAtajoGuardar";
-import type { NotaDto } from "../api/notasApi";
+import type { ActualizarNotaInput, NotaDto } from "../api/notasApi";
 import { useActualizarNotaMutation } from "../hooks/useNotasMutation";
+import { notasKeys } from "../hooks/useNotasQuery";
 import { type NotaFormValues, notaFormSchema } from "../schemas/notaSchemas";
+import { olvidarTextoEnClaro } from "../utils/olvidarTextoEnClaro";
 
 /** Pausa al escribir tras la que se guarda sola una nota existente. */
 const ESPERA_AUTOGUARDADO_MS = 1000;
@@ -11,7 +15,20 @@ const ESPERA_AUTOGUARDADO_MS = 1000;
 export type EstadoGuardado =
 	"guardado" | "pendiente" | "guardando" | "error" | "invalido";
 
+/** Convierte lo del formulario en lo que se envía (p. ej., cifrando el contenido). */
+export type Preparar = (
+	datos: ReturnType<typeof notaFormSchema.parse>,
+) => Promise<ActualizarNotaInput>;
+
+/** Lo que una nota cifrada necesita del editor para guardar antes de bloquear. */
+export interface ControlNota {
+	/** Con `preparar`, guarda aunque no haya cambios. */
+	guardar: (preparar?: Preparar) => Promise<void>;
+	pendiente: () => boolean;
+}
+
 interface UseAutoguardadoNotaParams {
+	preparar?: Preparar;
 	inicial?: NotaDto;
 	iniciales: NotaFormValues;
 	valores: NotaFormValues;
@@ -31,7 +48,9 @@ export function useAutoguardadoNota({
 	obtenerValoresActuales,
 	estaEnviando,
 	enviarCreacion,
+	preparar,
 }: UseAutoguardadoNotaParams) {
+	const queryClient = useQueryClient();
 	const actualizar = useActualizarNotaMutation();
 	const guardada = useRef(false);
 	// Edición: lo último que se guardó, para no repetir ni perder cambios.
@@ -41,14 +60,14 @@ export function useAutoguardadoNota({
 	const [estado, setEstado] = useState<EstadoGuardado>("guardado");
 
 	/** Guarda lo que haya ahora; en cola, para que dos guardados no se crucen. */
-	const guardarAhora = (): Promise<void> => {
+	const guardarAhora = (forzado?: Preparar): Promise<void> => {
 		cola.current = cola.current
 			.catch(() => {})
 			.then(async () => {
 				if (!inicial || descartada.current) return;
 				const actuales = obtenerValoresActuales();
 				const clave = JSON.stringify(actuales);
-				if (clave === ultimoGuardado.current) return;
+				if (!forzado && clave === ultimoGuardado.current) return;
 				const datos = notaFormSchema.safeParse(actuales);
 				if (!datos.success) {
 					setEstado("invalido");
@@ -56,7 +75,21 @@ export function useAutoguardadoNota({
 				}
 				setEstado("guardando");
 				try {
-					await actualizar.mutateAsync({ id: inicial.id, datos: datos.data });
+					const transformar = forzado ?? preparar;
+					const cuerpo = transformar
+						? await transformar(datos.data)
+						: datos.data;
+					const nota = await actualizar.mutateAsync({
+						id: inicial.id,
+						datos: cuerpo,
+					});
+					// Si cambia el cifrado, la página cambia de vista con lo que responde.
+					if (nota.isCifrada !== inicial.isCifrada) {
+						olvidarTextoEnClaro(queryClient, nota);
+					}
+					if (nota.isCifrada || inicial.isCifrada) {
+						queryClient.setQueryData(notasKeys.detalle(nota.id), nota);
+					}
 				} catch (error) {
 					setEstado("error");
 					throw error;
@@ -93,6 +126,8 @@ export function useAutoguardadoNota({
 
 	const salida = useBlocker({
 		shouldBlockFn: async () => {
+			// Con la sesión cerrada ya no se puede guardar: hay que dejar ir al login.
+			if (!useAuthStore.getState().isAuthenticated) return false;
 			if (!inicial) return sinGuardar();
 			try {
 				await guardarAhora();
@@ -114,6 +149,7 @@ export function useAutoguardadoNota({
 		estado,
 		salida,
 		guardarAhora,
+		sinGuardar,
 		marcarGuardada: () => {
 			guardada.current = true;
 		},

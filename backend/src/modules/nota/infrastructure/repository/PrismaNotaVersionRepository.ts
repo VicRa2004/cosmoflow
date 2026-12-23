@@ -31,6 +31,18 @@ export class PrismaNotaVersionRepository implements NotaVersionRepository {
 		return ultima?.createdAt ?? null;
 	}
 
+	async eliminarTodas(notaId: number) {
+		await prisma.notaVersion.deleteMany({ where: { notaId } });
+		// La respuesta del alta, guardada para reintentos (`idempotencia`), también lo lleva.
+		// `carpetaId` distingue una nota de una tarea con el mismo id.
+		await prisma.$executeRaw`
+			UPDATE "clave_idempotencia"
+			SET "cid_respuesta" = jsonb_set("cid_respuesta", '{contenido}', '""')
+			WHERE "cid_respuesta"->>'id' = ${String(notaId)}
+				AND jsonb_exists("cid_respuesta", 'contenido')
+				AND jsonb_exists("cid_respuesta", 'carpetaId')`;
+	}
+
 	async guardar(
 		notaId: number,
 		version: { titulo: string; contenido: string; editadaEn: Date },

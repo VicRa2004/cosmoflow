@@ -21,6 +21,6 @@ export class ObtenerNotasUseCase {
 			proyectoId ? { proyectoId } : { usuarioId },
 			filtros,
 		);
-		return { ...resultado, datos: resultado.datos.map(NotaMapper.toDto) };
+		return { ...resultado, datos: resultado.datos.map(NotaMapper.toResumen) };
 	}
 }

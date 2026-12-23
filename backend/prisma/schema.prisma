@@ -544,6 +544,8 @@ model Nota {
   titulo    String    @map("not_titulo") @db.VarChar(255)
   /// Markdown
   contenido String    @default("") @map("not_contenido")
+  /// Nota cifrada en el navegador (ADR 0008): sobre JSON; `contenido` queda vacío
+  sobre     Json?     @map("not_sobre")
   /// Color de acento opcional (#rrggbb) para destacarla
   color     String?   @map("not_color") @db.VarChar(7)
   fijada    Boolean   @default(false) @map("not_fijada")

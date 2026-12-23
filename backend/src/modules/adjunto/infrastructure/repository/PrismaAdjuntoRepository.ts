@@ -42,6 +42,7 @@ export class PrismaAdjuntoRepository implements AdjuntoRepository {
 	}
 
 	// Consulta las tablas de tareas y notas sin importar sus módulos: solo el dato.
+	// De quien tiene una nota cifrada no se borra nada: sus enlaces no se pueden leer (ADR 0008).
 	// shortcut: recorre los contenidos por cada adjunto (sin índice); con muchos datos, guardar los enlaces en una tabla al guardar.
 	buscarHuerfanos(
 		antesDe: Date,
@@ -60,6 +61,10 @@ export class PrismaAdjuntoRepository implements AdjuntoRepository {
 				AND NOT EXISTS (
 					SELECT 1 FROM nota n
 					WHERE n.not_contenido ~ ('/api/adjuntos/' || a.adj_id || '([^0-9]|$)')
+				)
+				AND NOT EXISTS (
+					SELECT 1 FROM nota c
+					WHERE c.not_fkusuario = a.adj_fkusuario AND c.not_sobre IS NOT NULL
 				)
 			ORDER BY a.adj_id
 			LIMIT ${limite}`;

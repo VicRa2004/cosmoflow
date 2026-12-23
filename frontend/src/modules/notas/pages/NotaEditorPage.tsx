@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { Spinner } from "@/core/components/ui/Spinner";
+import { NotaCifrada } from "../components/NotaCifrada";
 import { NotaForm } from "../components/NotaForm";
 import { notasKeys, useNotaQuery } from "../hooks/useNotasQuery";
 import type { ContextoNotaSearch } from "../schemas/notaSchemas";
@@ -43,6 +44,9 @@ export function NotaEditorPage({
 				<Spinner />
 			</div>
 		);
+	}
+	if (data?.isCifrada) {
+		return <NotaCifrada key={data.id} nota={data} onVolver={volver} />;
 	}
 	return (
 		<NotaForm

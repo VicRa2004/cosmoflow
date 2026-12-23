@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Copy, Download, History, Pin, Trash2 } from "lucide-react";
+import { Copy, Download, History, Lock, Pin, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { usePermisos } from "@/core/auth/usePermisos";
 import { Button } from "@/core/components/ui/Button";
@@ -19,11 +19,14 @@ export function AccionesNota({
 	nota,
 	onEliminada,
 	onRestaurada,
+	onCifrar,
 }: {
 	nota: NotaDto;
 	onEliminada: () => void;
 	/** Tras restaurar una versión (el editor se recarga con ella). */
 	onRestaurada?: (nota: NotaDto) => void;
+	/** Solo al editar una personal sin cifrar. */
+	onCifrar?: () => void;
 }) {
 	const navigate = useNavigate();
 	const { puede } = usePermisos();
@@ -60,12 +63,18 @@ export function AccionesNota({
 							icono: Copy,
 							onClick: duplicarNota,
 						},
-						{
+						!!onCifrar && {
+							etiqueta: "Cifrar con contraseña",
+							icono: Lock,
+							onClick: onCifrar,
+						},
+						// Una cifrada no tiene historial ni texto que descargar.
+						!nota.isCifrada && {
 							etiqueta: "Historial de versiones",
 							icono: History,
 							onClick: () => setHistorial(true),
 						},
-						{
+						!nota.isCifrada && {
 							etiqueta: "Descargar .md",
 							icono: Download,
 							onClick: () => descargarNotaMd(nota),
@@ -106,24 +115,39 @@ export function AccionesNota({
 						<Copy className="h-4 w-4" />
 					</Button>
 				)}
-				<Button
-					variant="ghost"
-					size="sm"
-					aria-label="Historial de versiones"
-					title="Historial"
-					onClick={() => setHistorial(true)}
-				>
-					<History className="h-4 w-4" />
-				</Button>
-				<Button
-					variant="ghost"
-					size="sm"
-					aria-label="Descargar .md"
-					title="Descargar .md"
-					onClick={() => descargarNotaMd(nota)}
-				>
-					<Download className="h-4 w-4" />
-				</Button>
+				{onCifrar && (
+					<Button
+						variant="ghost"
+						size="sm"
+						aria-label="Cifrar con contraseña"
+						title="Cifrar con contraseña"
+						onClick={onCifrar}
+					>
+						<Lock className="h-4 w-4" />
+					</Button>
+				)}
+				{!nota.isCifrada && (
+					<>
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-label="Historial de versiones"
+							title="Historial"
+							onClick={() => setHistorial(true)}
+						>
+							<History className="h-4 w-4" />
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-label="Descargar .md"
+							title="Descargar .md"
+							onClick={() => descargarNotaMd(nota)}
+						>
+							<Download className="h-4 w-4" />
+						</Button>
+					</>
+				)}
 				{puede("notas:eliminar") && (
 					<Button
 						variant="dangerGhost"

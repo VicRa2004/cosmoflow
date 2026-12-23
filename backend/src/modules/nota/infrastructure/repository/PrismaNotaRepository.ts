@@ -1,7 +1,8 @@
 import { prisma } from "@/core/config/prisma";
 import type { Paginacion } from "@/core/shared/domain/Paginacion";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { Nota } from "../../domain/Nota";
+import type { SobreCifrado } from "../../domain/SobreCifrado";
 import type {
 	AmbitoNotas,
 	NotaFiltros,
@@ -67,6 +68,7 @@ export class PrismaNotaRepository implements NotaRepository {
 			{
 				titulo: raw.titulo,
 				contenido: raw.contenido,
+				sobre: raw.sobre as SobreCifrado | null,
 				color: raw.color,
 				isFijada: raw.fijada,
 				tagIds: raw.tags.map((t) => t.tagId),
@@ -109,8 +111,15 @@ export class PrismaNotaRepository implements NotaRepository {
 		ambito: AmbitoNotas,
 		filtros: NotaIndiceFiltros,
 	): Promise<NotaIndice[]> {
+		const where = whereDe(ambito, filtros);
+		// Aparte, para no traer el sobre (cientos de KB) de cada una.
+		const cifradas = await prisma.nota.findMany({
+			where: { AND: [where, { sobre: { not: Prisma.DbNull } }] },
+			select: { id: true },
+		});
+		const ids = new Set(cifradas.map((n) => n.id));
 		const filas = await prisma.nota.findMany({
-			where: whereDe(ambito, filtros),
+			where,
 			select: {
 				id: true,
 				titulo: true,
@@ -125,6 +134,7 @@ export class PrismaNotaRepository implements NotaRepository {
 		return filas.map(({ fijada, createdAt, updatedAt, ...resto }) => ({
 			...resto,
 			isFijada: fijada,
+			isCifrada: ids.has(resto.id),
 			createdAt: createdAt.toISOString(),
 			updatedAt: updatedAt.toISOString(),
 		}));
@@ -158,8 +168,12 @@ export class PrismaNotaRepository implements NotaRepository {
 		return carpeta !== null;
 	}
 
+	async bloquear(id: number): Promise<void> {
+		await prisma.$queryRaw`SELECT 1 FROM "nota" WHERE "not_id" = ${id} FOR UPDATE`;
+	}
+
 	async crear(data: Nota): Promise<Nota> {
-		const { titulo, contenido, color, isFijada, tagIds, carpetaId } =
+		const { titulo, contenido, sobre, color, isFijada, tagIds, carpetaId } =
 			data.getDatos();
 		const registro = await prisma.nota.create({
 			data: {
@@ -167,6 +181,7 @@ export class PrismaNotaRepository implements NotaRepository {
 				...data.getProyecto(),
 				titulo,
 				contenido,
+				sobre: sobre ? { ...sobre } : Prisma.DbNull,
 				color,
 				fijada: isFijada,
 				carpetaId,
@@ -178,13 +193,14 @@ export class PrismaNotaRepository implements NotaRepository {
 	}
 
 	async actualizar(data: Nota): Promise<Nota> {
-		const { titulo, contenido, color, isFijada, tagIds, carpetaId } =
+		const { titulo, contenido, sobre, color, isFijada, tagIds, carpetaId } =
 			data.getDatos();
 		const registro = await prisma.nota.update({
 			where: { id: data.getId() },
 			data: {
 				titulo,
 				contenido,
+				sobre: sobre ? { ...sobre } : Prisma.DbNull,
 				color,
 				fijada: isFijada,
 				carpetaId,

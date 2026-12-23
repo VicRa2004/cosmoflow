@@ -86,6 +86,7 @@ export const notaModule: AppModule = {
 		);
 		const versionRepo = new PrismaNotaVersionRepository();
 		const historial = new HistorialNota(versionRepo);
+		const uow = container.get(TOKENS.UnitOfWork);
 		const carpetaRepo = new PrismaCarpetaNotaRepository();
 		const carpetas = new CarpetasNota(carpetaRepo, proyectos);
 		const auth = container.get(AUTH_TOKENS.AuthMiddleware);
@@ -103,6 +104,7 @@ export const notaModule: AppModule = {
 					proyectos,
 					historial,
 					eventBus,
+					uow,
 				),
 				eliminar: new EliminarNotaUseCase(repo, proyectos, eventBus),
 				duplicar: new DuplicarNotaUseCase(repo, proyectos, eventBus),
@@ -110,7 +112,7 @@ export const notaModule: AppModule = {
 					repo,
 					carpetaRepo,
 					proyectos,
-					container.get(TOKENS.UnitOfWork),
+					uow,
 					eventBus,
 				),
 				enlacesEntrantes: new ObtenerEnlacesEntrantesUseCase(repo, proyectos),
@@ -129,6 +131,7 @@ export const notaModule: AppModule = {
 					historial,
 					proyectos,
 					eventBus,
+					uow,
 				),
 			}),
 		);

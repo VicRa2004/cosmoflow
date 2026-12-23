@@ -1,10 +1,16 @@
 import { Entity } from "@/core/shared/domain/Entity";
 import { EntityId } from "@/core/shared/domain/EntityId";
+import { CifradoSoloPersonalError } from "./error/CifradoSoloPersonalError";
+import { FaltaContenidoError } from "./error/FaltaContenidoError";
+import { NotaCifradaError } from "./error/NotaCifradaError";
+import type { SobreCifrado } from "./SobreCifrado";
 
 export interface DatosNota {
 	titulo: string;
 	/** Markdown. */
 	contenido: string;
+	/** Nota cifrada (con `contenido` vacío), o `null` en una normal. */
+	sobre: SobreCifrado | null;
 	/** Color de acento (#rrggbb) o `null`. */
 	color: string | null;
 	/** Destacada al principio de los listados. */
@@ -51,6 +57,7 @@ export class Nota extends Entity {
 		datos: {
 			titulo: string;
 			contenido?: string;
+			sobre?: SobreCifrado | null;
 			color?: string | null;
 			isFijada?: boolean;
 			tagIds?: number[];
@@ -58,12 +65,17 @@ export class Nota extends Entity {
 		},
 		proyecto: ProyectoNota | null = null,
 	): Nota {
+		if (datos.sobre) {
+			if (datos.contenido) throw new NotaCifradaError();
+			if (proyecto) throw new CifradoSoloPersonalError();
+		}
 		return new Nota(
 			new EntityId(),
 			usuarioId,
 			{
 				titulo: datos.titulo,
 				contenido: datos.contenido ?? "",
+				sobre: datos.sobre ?? null,
 				color: datos.color ?? null,
 				isFijada: datos.isFijada ?? false,
 				tagIds: datos.tagIds ?? [],
@@ -78,7 +90,10 @@ export class Nota extends Entity {
 	public static reconstituir(
 		id: number,
 		usuarioId: number,
-		datos: Omit<DatosNota, "isFijada"> & { isFijada?: boolean },
+		datos: Omit<DatosNota, "isFijada" | "sobre"> & {
+			isFijada?: boolean;
+			sobre?: SobreCifrado | null;
+		},
 		updatedAt: Date,
 		proyecto: ProyectoNota | null = null,
 		createdAt: Date = updatedAt,
@@ -86,7 +101,11 @@ export class Nota extends Entity {
 		return new Nota(
 			new EntityId(id),
 			usuarioId,
-			{ ...datos, isFijada: datos.isFijada ?? false },
+			{
+				...datos,
+				isFijada: datos.isFijada ?? false,
+				sobre: datos.sobre ?? null,
+			},
 			updatedAt,
 			proyecto,
 			createdAt,
@@ -114,11 +133,23 @@ export class Nota extends Entity {
 		return this.createdAt;
 	}
 
-	/** `undefined` deja el campo como está; `color: null` lo quita y `carpetaId: null` la saca a la raíz. */
+	/**
+	 * `undefined` deja el campo como está; `color: null` lo quita, `carpetaId: null` la saca a la raíz
+	 * y `sobre: null` (con el contenido en claro) quita el cifrado.
+	 */
 	public actualizar(cambios: Partial<DatosNota>): void {
+		const sobre =
+			cambios.sobre === undefined ? this.datos.sobre : cambios.sobre;
+		// Un cliente que no sabe de cifrado no puede pisar la nota.
+		if (sobre && cambios.contenido) throw new NotaCifradaError();
+		if (sobre && this.proyecto) throw new CifradoSoloPersonalError();
+		if (!sobre && this.datos.sobre && cambios.contenido === undefined) {
+			throw new FaltaContenidoError();
+		}
 		this.datos = {
 			titulo: cambios.titulo ?? this.datos.titulo,
-			contenido: cambios.contenido ?? this.datos.contenido,
+			contenido: sobre ? "" : (cambios.contenido ?? this.datos.contenido),
+			sobre,
 			color: cambios.color === undefined ? this.datos.color : cambios.color,
 			isFijada: cambios.isFijada ?? this.datos.isFijada,
 			tagIds: [...new Set(cambios.tagIds ?? this.datos.tagIds)],

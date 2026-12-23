@@ -78,10 +78,22 @@ export class McpController {
 						: JSON.stringify(cuerpo),
 			});
 			const texto = await res.text();
-			if (res.ok) return texto ? JSON.parse(texto) : null;
+			if (res.ok) return texto ? sinSobre(JSON.parse(texto)) : null;
 			throw new Error(mensajeDeError(res.status, texto));
 		};
 	}
+}
+
+/** El sobre de una nota cifrada no sirve al asistente y no debe salir hacia él (ADR 0008). */
+function sinSobre(respuesta: unknown): unknown {
+	const nota = comoRegistro(respuesta);
+	if (!nota?.isCifrada || !("sobre" in nota)) return respuesta;
+	const { sobre: _, ...resto } = nota;
+	return {
+		...resto,
+		aviso:
+			"Nota cifrada con contraseña: su contenido solo se puede leer y editar en la web.",
+	};
 }
 
 type Registro = Record<string, unknown>;

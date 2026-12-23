@@ -26,6 +26,7 @@ const notaExportadaSchema = z.object({
 	id: z.number().int(),
 	titulo: z.string(),
 	contenido: z.string(),
+	sobre: z.unknown(),
 	carpetaId: z.number().int().nullable(),
 	organizacionId: z.number().int().nullable(),
 	proyectoId: z.number().int().nullable(),

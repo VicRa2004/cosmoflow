@@ -7,10 +7,17 @@ export const NotaMapper = {
 		return {
 			id: nota.getId(),
 			...nota.getDatos(),
+			isCifrada: nota.getDatos().sobre !== null,
 			organizacionId: proyecto?.organizacionId ?? null,
 			proyectoId: proyecto?.proyectoId ?? null,
 			updatedAt: nota.getUpdatedAt()?.toISOString() ?? "",
 			createdAt: nota.getCreatedAt()?.toISOString() ?? "",
 		};
+	},
+
+	/** Para listados: sin el sobre. */
+	toResumen(nota: Nota): NotaDto {
+		const { sobre: _, ...dto } = NotaMapper.toDto(nota);
+		return dto;
 	},
 };

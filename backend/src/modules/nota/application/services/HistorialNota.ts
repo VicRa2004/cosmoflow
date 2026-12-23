@@ -12,6 +12,11 @@ export class HistorialNota {
 		private readonly ahora: () => Date = () => new Date(),
 	) {}
 
+	/** Al cifrar: las versiones guardadas están en claro. */
+	async borrar(notaId: number): Promise<void> {
+		await this.versiones.eliminarTodas(notaId);
+	}
+
 	/**
 	 * Si `cambios` toca el título o el contenido, guarda los actuales (salvo que ya haya una
 	 * versión de los últimos 10 minutos; con `siempre`, sin esa espera, p. ej. al restaurar).
@@ -21,7 +26,9 @@ export class HistorialNota {
 		cambios: { titulo?: string; contenido?: string },
 		siempre = false,
 	): Promise<void> {
-		const { titulo, contenido } = nota.getDatos();
+		const { titulo, contenido, sobre } = nota.getDatos();
+		// Las cifradas no tienen historial (ADR 0008).
+		if (sobre) return;
 		const cambia =
 			(cambios.titulo !== undefined && cambios.titulo !== titulo) ||
 			(cambios.contenido !== undefined && cambios.contenido !== contenido);
