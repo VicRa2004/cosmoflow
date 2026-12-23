@@ -8,7 +8,29 @@ use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{Carpeta, Nota, NotaIndice, Pagina, Tag};
 
 pub(super) fn suscribir(window: &mut Window, cx: &mut Context<NotasView>) -> Subscription {
-    al_cambiar(Recurso::Notas, window, cx, refrescar)
+    Subscription::join(
+        al_cambiar(Recurso::Notas, window, cx, refrescar),
+        al_salir_del_editor(window, cx),
+    )
+}
+
+/// Mientras se edita, el detalle conserva la versión de partida: al salir del editor se vuelve
+/// a pedir, o «Cancelar» enseñaría una nota que ya cambió en el servidor.
+fn al_salir_del_editor(window: &mut Window, cx: &mut Context<NotasView>) -> Subscription {
+    let mut editada = None;
+    cx.observe_in(&cx.entity(), window, move |vista, _, window, cx| {
+        let ahora = match vista.modo {
+            ModoEditor::Editar(id) => Some(id),
+            _ => None,
+        };
+        let antes = std::mem::replace(&mut editada, ahora);
+        if let Some(id) = antes
+            && ahora.is_none()
+            && vista.seleccion == Some(id)
+        {
+            vista.traer_nota(id, window, cx);
+        }
+    })
 }
 
 fn refrescar(vista: &mut NotasView, window: &mut Window, cx: &mut Context<NotasView>) {
