@@ -10,6 +10,7 @@ mod conversacion_tarea;
 mod editor_tarea;
 mod espacio;
 mod eventos;
+mod filtros_tareas;
 mod google;
 mod inicio;
 mod login;

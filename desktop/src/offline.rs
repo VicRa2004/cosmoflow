@@ -265,6 +265,13 @@ impl Estado {
         if let Some((entidad, Some(id))) = ruta_entidad(ruta) {
             return self.item(entidad, id);
         }
+        // Un listado de tareas filtrado se recalcula si no está guardado o hay cambios
+        // pendientes, que pueden meter o sacar elementos del filtro.
+        if (!self.respuestas.contains_key(ruta) || !self.cola.is_empty())
+            && let Some(v) = self.filtrar_tareas(ruta)
+        {
+            return Some(v);
+        }
         if let Some(v) = self.respuestas.get(ruta) {
             return Some(self.aplicar_cola(ruta, v.clone()));
         }
@@ -288,6 +295,51 @@ impl Estado {
                         .is_some_and(|t| t.to_lowercase().contains(&busqueda))
                 })
             });
+        }
+        Some(valor)
+    }
+
+    /// `/tareas` o `/tareas/pendientes` con filtros u orden, resueltos sobre el listado
+    /// guardado del mismo contexto. `None` si la ruta no filtra o no hay de dónde partir.
+    fn filtrar_tareas(&self, ruta: &str) -> Option<Value> {
+        let camino = ruta.split('?').next()?;
+        let contexto: &[&str] = match camino {
+            "/tareas" => &[
+                "asignadas",
+                "asignadasPorMi",
+                "porRevisar",
+                "organizacionId",
+                "equipoId",
+                "proyectoId",
+            ],
+            "/tareas/pendientes" => &["sinRevision", "todas"],
+            _ => return None,
+        };
+        let separar = |r: &str| {
+            let (mut base, filtros): (Vec<_>, Vec<_>) = parametros(r)
+                .into_iter()
+                .filter(|(k, _)| !matches!(*k, "limite" | "pagina"))
+                .map(|(k, v)| (k.to_string(), decodificar_param(v)))
+                .partition(|(k, _)| contexto.contains(&k.as_str()));
+            base.sort();
+            (base, filtros)
+        };
+        let (base, filtros) = separar(ruta);
+        if filtros.is_empty() {
+            return None;
+        }
+        let (base_ruta, guardada) = self.respuestas.iter().find(|(r, _)| {
+            let (b, f) = separar(r);
+            r.split('?').next() == Some(camino) && b == base && f.is_empty()
+        })?;
+        let mut valor = self.aplicar_cola(base_ruta, guardada.clone());
+        let lista = lista_mut(&mut valor)?;
+        lista.retain(|t| filtros.iter().all(|(k, v)| cumple(t, k, v)));
+        let orden = filtros.iter().find(|(k, _)| k == "orden");
+        ordenar_tareas(lista, orden.map(|(_, v)| v.as_str()));
+        let total = lista.len();
+        if valor.get("totalElementos").is_some() {
+            valor["totalElementos"] = json!(total);
         }
         Some(valor)
     }
@@ -501,6 +553,78 @@ impl Estado {
     }
 }
 
+/// El filtro de `GET /tareas` y `/tareas/pendientes` aplicado a una tarea guardada.
+fn cumple(t: &Value, filtro: &str, valor: &str) -> bool {
+    let texto = |campo: &str| t.get(campo).and_then(Value::as_str);
+    let numero = |campo: &str| t.get(campo).and_then(Value::as_i64);
+    let tiene = |campo: &str| numero(campo).is_some();
+    let en_lista = |campo: &str| {
+        t.get(campo)
+            .and_then(Value::as_array)
+            .is_some_and(|l| l.iter().any(|x| x.as_i64() == valor.parse().ok()))
+    };
+    let vence = texto("fechaVencimiento");
+    let es = |campo: &str| numero(campo) == valor.parse().ok();
+    match filtro {
+        "estado" => texto("estado") == Some(valor),
+        "prioridad" => texto("prioridad") == Some(valor),
+        "tagId" => en_lista("tagIds"),
+        "responsableId" => en_lista("responsableIds"),
+        "fijada" => t.get("isFijada").and_then(Value::as_bool) == Some(valor == "true"),
+        "busqueda" => {
+            let buscado = valor.to_lowercase();
+            ["titulo", "contenido"]
+                .iter()
+                .any(|c| texto(c).is_some_and(|x| x.to_lowercase().contains(&buscado)))
+        }
+        // Fechas ISO: el orden de texto es el cronológico.
+        "venceDesde" => vence.is_some_and(|v| v >= valor),
+        "venceHasta" => vence.is_some_and(|v| v <= valor),
+        "sinFecha" => vence.is_none(),
+        "tipo" => match valor {
+            "personal" => !tiene("organizacionId"),
+            "organizacion" => tiene("organizacionId") && !tiene("equipoId") && !tiene("proyectoId"),
+            "equipo" => tiene("equipoId"),
+            _ => tiene("proyectoId"),
+        },
+        // La organización sola, sin lo de sus equipos y proyectos.
+        "organizacionId" => es("organizacionId") && !tiene("equipoId") && !tiene("proyectoId"),
+        "equipoId" => es("equipoId"),
+        "proyectoId" => es("proyectoId"),
+        _ => true,
+    }
+}
+
+/// El `orderByTareas` del backend: fijadas primero y el `orden` pedido (RN-43 por defecto).
+fn ordenar_tareas(lista: &mut [Value], orden: Option<&str>) {
+    let texto = |t: &Value, c: &str| t.get(c).and_then(Value::as_str).unwrap_or("").to_string();
+    let fijada = |t: &Value| t.get("isFijada").and_then(Value::as_bool) == Some(true);
+    let peso = |t: &Value| match t.get("prioridad").and_then(Value::as_str) {
+        Some("alta") => 3,
+        Some("media") => 2,
+        _ => 1,
+    };
+    lista.sort_by(|a, b| {
+        let (va, vb) = (texto(a, "fechaVencimiento"), texto(b, "fechaVencimiento"));
+        // Sin fecha al final en los dos sentidos.
+        let sin_fecha = va.is_empty().cmp(&vb.is_empty());
+        let prioridad = peso(b).cmp(&peso(a));
+        let creada = texto(a, "createdAt").cmp(&texto(b, "createdAt"));
+        fijada(b).cmp(&fijada(a)).then_with(|| match orden {
+            Some("vencimiento_desc") => sin_fecha
+                .then_with(|| vb.cmp(&va))
+                .then(prioridad)
+                .then_with(|| id_de(b).cmp(&id_de(a))),
+            Some("recientes") => creada.reverse().then_with(|| id_de(b).cmp(&id_de(a))),
+            Some("antiguas") => creada.then_with(|| id_de(a).cmp(&id_de(b))),
+            _ => sin_fecha
+                .then_with(|| va.cmp(&vb))
+                .then(prioridad)
+                .then_with(|| id_de(a).cmp(&id_de(b))),
+        })
+    });
+}
+
 /// Compacta una operación nueva con la pendiente del mismo elemento (como móvil).
 fn compactar(mut cola: Vec<Operacion>, nueva: Operacion) -> Vec<Operacion> {
     let Some(i) = cola
@@ -693,10 +817,83 @@ mod tests {
         let e = estado_con_tareas();
         let r = e.leer("/tareas?limite=20&busqueda=pan").unwrap();
         assert_eq!(r["datos"].as_array().unwrap().len(), 1);
+        let r = e
+            .leer("/tareas?limite=20&busqueda=pan&estado=completada")
+            .unwrap();
+        assert!(r["datos"].as_array().unwrap().is_empty());
+        assert!(e.leer("/notas?limite=20&busqueda=pan").is_none());
+    }
+
+    #[test]
+    fn sin_red_filtra_y_ordena_el_listado_guardado() {
+        let mut e = Estado::default();
+        e.guardar_respuesta(
+            "/tareas?limite=100",
+            &json!({ "datos": [
+                { "id": 1, "titulo": "a", "estado": "pendiente", "prioridad": "alta",
+                  "fechaVencimiento": "2026-12-01", "createdAt": "2026-01-01", "tagIds": [7] },
+                { "id": 2, "titulo": "b", "estado": "completada", "prioridad": "baja",
+                  "fechaVencimiento": null, "createdAt": "2026-03-01" },
+                { "id": 3, "titulo": "c", "estado": "pendiente", "prioridad": "media",
+                  "fechaVencimiento": "2026-12-09", "createdAt": "2026-02-01",
+                  "isFijada": false },
+            ], "totalElementos": 3 }),
+        );
+        let ids = |e: &Estado, ruta: &str| -> Vec<i64> {
+            e.leer(ruta).unwrap()["datos"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(id_de)
+                .collect()
+        };
+        assert_eq!(ids(&e, "/tareas?limite=100&estado=pendiente"), [1, 3]);
+        assert_eq!(ids(&e, "/tareas?limite=100&tagId=7"), [1]);
+        assert_eq!(
+            ids(&e, "/tareas?limite=100&orden=vencimiento_desc"),
+            [3, 1, 2]
+        );
+        assert_eq!(ids(&e, "/tareas?limite=100&orden=recientes"), [2, 3, 1]);
+        assert_eq!(ids(&e, "/tareas?limite=100&orden=antiguas"), [1, 3, 2]);
+        // Lo creado y editado sin red entra o sale del filtro.
+        encolar(&mut e, "POST", "/tareas", json!({ "titulo": "nueva" })).unwrap();
+        encolar(
+            &mut e,
+            "PUT",
+            "/tareas/1",
+            json!({ "estado": "completada" }),
+        )
+        .unwrap();
+        assert_eq!(ids(&e, "/tareas?limite=100&estado=pendiente"), [3, -1]);
+        // Sin el listado del mismo contexto no se inventa el resultado.
         assert!(
-            e.leer("/tareas?limite=20&busqueda=pan&estado=completada")
+            e.leer("/tareas?limite=100&asignadas=true&estado=pendiente")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn sin_red_filtra_pendientes() {
+        let mut e = Estado::default();
+        e.guardar_respuesta(
+            "/tareas/pendientes?limite=100&sinRevision=true",
+            &json!({ "datos": [
+                { "id": 1, "titulo": "a", "estado": "pendiente", "fechaVencimiento": "2026-12-01" },
+                { "id": 2, "titulo": "b", "estado": "pendiente", "fechaVencimiento": null,
+                  "organizacionId": 4, "equipoId": 1 },
+            ], "totalElementos": 2 }),
+        );
+        let total = |f: &str| {
+            let ruta = format!("/tareas/pendientes?limite=100&sinRevision=true{f}");
+            e.leer(&ruta).map(|v| v["totalElementos"].as_i64().unwrap())
+        };
+        assert_eq!(total("&venceHasta=2026-12-22"), Some(1));
+        assert_eq!(total("&sinFecha=true"), Some(1));
+        assert_eq!(total("&tipo=equipo"), Some(1));
+        assert_eq!(total("&organizacionId=4"), Some(0));
+        assert_eq!(total("&tipo=personal&sinFecha=true"), Some(0));
+        // «Todas» es otro listado: no se ha guardado.
+        assert_eq!(total("&todas=true&tipo=equipo"), None);
     }
 
     #[test]

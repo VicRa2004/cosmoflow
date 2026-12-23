@@ -35,6 +35,7 @@ desktop/
     ├── offline.rs      # copia local de lecturas + cola de cambios sin conexión
     ├── eventos.rs      # tiempo real: stream `GET /api/eventos` (SSE) y aviso a las vistas
     ├── modelos.rs      # DTOs del backend (solo los campos usados)
+    ├── filtros_tareas.rs # filtros de Pendientes y Tareas: su query, el catálogo de organizaciones y el selector
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos
     ├── espacio.rs      # sidebar (Personal, organización activa, proyectos fijados), atajos y navegación entre secciones
@@ -80,7 +81,7 @@ Como `useEventosEnVivo` de la web: cada evento `cambio` solo trae el recurso (`t
 
 Equivalente a `mobile/lib/core/offline`, pero dentro de `Api`, transparente para las vistas:
 
-- **Lecturas:** cada `GET` correcto se guarda (hasta 300 rutas; las búsquedas no). Sin red se sirve lo guardado; una búsqueda sin red filtra el listado guardado. Al entrar y al recuperar la red, `Api::precargar` descarga las rutas por defecto de cada sección.
+- **Lecturas:** cada `GET` correcto se guarda (hasta 300 rutas; las búsquedas no). Sin red se sirve lo guardado; una búsqueda sin red filtra el listado guardado. `/tareas` y `/tareas/pendientes` con filtros u `orden` se recalculan sobre el listado guardado del mismo contexto (mismas reglas que el backend), incluida la cola. Al entrar y al recuperar la red, `Api::precargar` descarga las rutas por defecto de cada sección.
 - **Solo con red:** la búsqueda global, abrir una nota por id, su historial, sus enlaces entrantes y seguir un wikilink. No se guardan `/notas/{id}…` ni sus subrutas: sus ids se confundirían con los de las notas al pintar la cola encima. La cuadrícula sí funciona (`/notas/indice`), pero ese índice no trae contenido.
 - **Escrituras:** sin red, `POST /tareas|/notas|/carpetas` y `PUT`/`DELETE` de `/<entidad>/{id}` **personales** se encolan (compactadas como en móvil) y se pintan encima de las lecturas. Lo creado sin red tiene id negativo hasta sincronizar. Lo de organización, equipo o proyecto sigue necesitando red.
 - **Sincronización:** `Api::sincronizar` envía la cola en orden (con `Idempotency-Key`), traduce ids locales (`carpetaId`, `padreId`, `dependeDeId`) y se detiene ante red/401/409/5xx; otros 4xx descartan el cambio; un `PUT` con 404 vuelve a crear el elemento. `Espacio` lo intenta cada 10 s, al hacer otro cambio con red y desde el indicador de la barra superior o la paleta («Sincronizar cambios sin conexión»).

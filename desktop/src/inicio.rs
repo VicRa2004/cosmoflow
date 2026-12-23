@@ -7,6 +7,8 @@ use gpui_kit::component::{
     ActiveTheme,
     alert::Alert,
     button::{Button, ButtonVariants as _},
+    calendar::Date,
+    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
     notification::Notification,
     spinner::Spinner,
     tab::TabBar,
@@ -19,6 +21,9 @@ use crate::calendario::{
     FechaCivil, UrgenciaVencimiento, detalle_tarea_solo_lectura, etiqueta_vencimiento,
 };
 use crate::eventos::{Recurso, al_cambiar};
+use crate::filtros_tareas::{
+    Cambio, Catalogo, FiltrosPendientes, Vencimiento, selectores_pendientes,
+};
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tarea};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +60,11 @@ impl Pestana {
             Self::Esperando => "/tareas?asignadas=true&estado=en_revision&limite=100",
             Self::Todas => "/tareas/pendientes?limite=100&sinRevision=true&todas=true",
         }
+    }
+
+    /// Solo «Por hacer» y «Todas» se filtran, como en la web.
+    fn filtrable(self) -> bool {
+        matches!(self, Self::PorHacer | Self::Todas)
     }
 
     fn vacio(self) -> (&'static str, &'static str) {
@@ -136,6 +146,12 @@ pub struct InicioView {
     /// Una lista por pestaña (orden de `Pestana::ORDEN`) y su total en el backend.
     listas: [Vec<Tarea>; 4],
     totales: [i64; 4],
+    filtros: FiltrosPendientes,
+    /// La lista de la pestaña actual con los filtros puestos, y su total.
+    filtrada: (Vec<Tarea>, i64),
+    catalogo: Catalogo,
+    desde: Entity<DatePickerState>,
+    hasta: Entity<DatePickerState>,
     seleccion: Option<i64>,
     /// La seleccionada que salió de la lista al refrescar, mientras tenga un comentario a medias.
     retenida: Option<Tarea>,
@@ -146,14 +162,28 @@ pub struct InicioView {
     conversacion: Option<Entity<crate::conversacion_tarea::ConversacionTarea>>,
     adjuntos: Option<Entity<crate::adjuntos_tarea::AdjuntosTarea>>,
     _cambios: Subscription,
+    _fechas: [Subscription; 2],
 }
 
 impl InicioView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let desde = cx.new(|cx| DatePickerState::new(window, cx));
+        let hasta = cx.new(|cx| DatePickerState::new(window, cx));
+        let _fechas = [&desde, &hasta].map(|fecha| {
+            cx.subscribe_in(fecha, window, |this, _, _: &DatePickerEvent, window, cx| {
+                this.cambiar_rango(window, cx)
+            })
+        });
         let mut vista = Self {
             pestana: Pestana::PorHacer,
             listas: Default::default(),
             totales: [0; 4],
+            filtros: FiltrosPendientes::default(),
+            filtrada: Default::default(),
+            catalogo: Catalogo::default(),
+            desde,
+            hasta,
+            _fechas,
             seleccion: None,
             retenida: None,
             yo: None,
@@ -165,7 +195,63 @@ impl InicioView {
             _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
+        vista.cargar_catalogo(cx);
         vista
+    }
+
+    /// Organizaciones, equipos, proyectos y tags que ofrecen los filtros.
+    fn cargar_catalogo(&mut self, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        cx.spawn(async move |this, cx| {
+            let catalogo = cx
+                .background_spawn(async move { Catalogo::cargar(&api) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.catalogo = catalogo;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn filtrando(&self) -> bool {
+        self.pestana.filtrable() && self.filtros.activos() > 0
+    }
+
+    fn recargar_filtrada(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filtrada = Default::default();
+        self.seleccion = None;
+        self.cargar(window, cx);
+    }
+
+    fn filtrar(&mut self, cambio: Cambio, window: &mut Window, cx: &mut Context<Self>) {
+        self.filtros.aplicar(cambio);
+        if self.filtros.vencimiento != Some(Vencimiento::Rango) {
+            self.vaciar_fechas(window, cx);
+        }
+        self.recargar_filtrada(window, cx);
+    }
+
+    fn cambiar_rango(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let leer = |fecha: &Entity<DatePickerState>| {
+            let dia = fecha.read(cx).date().start()?;
+            FechaCivil::parsear(&dia.to_string())
+        };
+        (self.filtros.desde, self.filtros.hasta) = (leer(&self.desde), leer(&self.hasta));
+        self.recargar_filtrada(window, cx);
+    }
+
+    fn vaciar_fechas(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for fecha in [&self.desde, &self.hasta] {
+            fecha.update(cx, |f, cx| f.set_date(Date::Single(None), window, cx));
+        }
+    }
+
+    fn limpiar_filtros(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filtros = FiltrosPendientes::default();
+        self.vaciar_fechas(window, cx);
+        self.recargar_filtrada(window, cx);
     }
 
     fn indice(&self) -> usize {
@@ -176,7 +262,11 @@ impl InicioView {
     }
 
     fn lista(&self) -> &[Tarea] {
-        &self.listas[self.indice()]
+        if self.filtrando() {
+            &self.filtrada.0
+        } else {
+            &self.listas[self.indice()]
+        }
     }
 
     fn seleccionar_primera_si_falta(&mut self) {
@@ -217,6 +307,13 @@ impl InicioView {
         cx.notify();
 
         let api = crate::api(cx);
+        let ruta_filtrada = self.filtrando().then(|| {
+            format!(
+                "{}{}",
+                self.pestana.ruta(),
+                self.filtros.parametros(FechaCivil::hoy_local())
+            )
+        });
         cx.spawn_in(window, async move |this, cx| {
             let r = cx
                 .background_spawn(async move {
@@ -224,7 +321,11 @@ impl InicioView {
                     for p in Pestana::ORDEN {
                         paginas.push(api.get::<Pagina<Tarea>>(p.ruta())?);
                     }
-                    Ok::<_, crate::api::ErrorApi>(paginas)
+                    let filtrada = match ruta_filtrada {
+                        Some(ruta) => Some(api.get::<Pagina<Tarea>>(&ruta)?),
+                        None => None,
+                    };
+                    Ok::<_, crate::api::ErrorApi>((paginas, filtrada))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -233,12 +334,15 @@ impl InicioView {
                 }
                 this.cargando = false;
                 match r {
-                    Ok(paginas) => {
+                    Ok((paginas, filtrada)) => {
                         let abierta = silenciosa.then(|| this.abierta()).flatten();
                         this.error = None;
                         for (i, p) in paginas.into_iter().enumerate() {
                             this.totales[i] = p.total_elementos;
                             this.listas[i] = p.datos;
+                        }
+                        if let Some(p) = filtrada {
+                            this.filtrada = (p.datos, p.total_elementos);
                         }
                         this.retenida = abierta.filter(|t| {
                             !this.lista().iter().any(|x| x.id == t.id)
@@ -430,9 +534,10 @@ impl InicioView {
                                     .small()
                                     .icon(IconName::RefreshCw)
                                     .tooltip("Recargar")
-                                    .on_click(
-                                        cx.listener(|this, _, window, cx| this.cargar(window, cx)),
-                                    ),
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.cargar(window, cx);
+                                        this.cargar_catalogo(cx);
+                                    })),
                             )
                             .child(
                                 Button::new("inicio-nueva")
@@ -452,14 +557,83 @@ impl InicioView {
                     .small()
                     .selected_index(indice)
                     .children(etiquetas)
-                    .on_click(cx.listener(|this, i: &usize, _, cx| {
+                    .on_click(cx.listener(|this, i: &usize, window, cx| {
                         if let Some(&p) = Pestana::ORDEN.get(*i) {
                             this.pestana = p;
                             this.seleccion = None;
+                            // Cada pestaña empieza sin filtros, como en la web.
+                            if this.filtros.activos() > 0 || this.filtros.vencimiento.is_some() {
+                                this.filtros = FiltrosPendientes::default();
+                                this.filtrada = Default::default();
+                                this.vaciar_fechas(window, cx);
+                            }
                             this.seleccionar_primera_si_falta();
                             cx.notify();
                         }
                     })),
+            )
+    }
+
+    fn barra_filtros(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let activos = self.filtros.activos();
+        let total = if activos == 0 {
+            self.totales[self.indice()]
+        } else {
+            self.filtrada.1
+        };
+        h_flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .px_6()
+            .py_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .children(selectores_pendientes(
+                &self.filtros,
+                &self.catalogo,
+                Self::filtrar,
+                cx,
+            ))
+            .when(self.filtros.vencimiento == Some(Vencimiento::Rango), |d| {
+                d.child(
+                    div().w(px(170.)).child(
+                        DatePicker::new(&self.desde)
+                            .small()
+                            .cleanable(true)
+                            .placeholder("Vence desde"),
+                    ),
+                )
+                .child(
+                    div().w(px(170.)).child(
+                        DatePicker::new(&self.hasta)
+                            .small()
+                            .cleanable(true)
+                            .placeholder("Vence hasta"),
+                    ),
+                )
+            })
+            .when(activos > 0, |d| {
+                d.child(
+                    Button::new("limpiar-filtros")
+                        .ghost()
+                        .small()
+                        .icon(IconName::X)
+                        .label(format!("Limpiar ({activos})"))
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.limpiar_filtros(window, cx)),
+                        ),
+                )
+            })
+            .child(div().flex_1())
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(match total {
+                        1 => "1 pendiente".to_string(),
+                        n => format!("{n} pendientes"),
+                    }),
             )
     }
 
@@ -617,6 +791,35 @@ impl InicioView {
                 (None, true, true) => {
                     d.child(div().p_8().flex().justify_center().child(Spinner::new()))
                 }
+                (None, false, true) if self.filtrando() => {
+                    d.child(
+                        v_flex()
+                            .p_8()
+                            .gap_2()
+                            .items_center()
+                            .text_center()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(Icon::new(IconName::SearchX).size_6())
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_medium()
+                                    .child("No hay pendientes con estos filtros"),
+                            )
+                            .child(div().text_xs().child(
+                                "Prueba a ajustar o limpiar los filtros para ver más tareas.",
+                            ))
+                            .child(
+                                Button::new("vacio-limpiar")
+                                    .small()
+                                    .outline()
+                                    .label("Limpiar filtros")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.limpiar_filtros(window, cx)
+                                    })),
+                            ),
+                    )
+                }
                 (None, false, true) => d.child(
                     v_flex()
                         .p_8()
@@ -718,22 +921,28 @@ impl InicioView {
 impl Render for InicioView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let hoy = FechaCivil::hoy_utc();
-        v_flex().size_full().child(self.render_cabecera(cx)).child(
-            div().flex_1().min_h_0().child(
-                h_resizable("inicio-paneles")
-                    .on_resize(crate::preferencias::guardar_ancho_panel(
-                        "inicio-paneles",
-                        1,
-                    ))
-                    .child(resizable_panel().child(self.render_lista(hoy, cx)))
-                    .child(
-                        resizable_panel()
-                            .size(crate::preferencias::ancho_panel("inicio-paneles", 360., cx))
-                            .size_range(px(260.)..px(720.))
-                            .child(self.render_detalle(hoy, window, cx)),
-                    ),
-            ),
-        )
+        v_flex()
+            .size_full()
+            .child(self.render_cabecera(cx))
+            .when(self.pestana.filtrable(), |d| {
+                d.child(self.barra_filtros(cx))
+            })
+            .child(
+                div().flex_1().min_h_0().child(
+                    h_resizable("inicio-paneles")
+                        .on_resize(crate::preferencias::guardar_ancho_panel(
+                            "inicio-paneles",
+                            1,
+                        ))
+                        .child(resizable_panel().child(self.render_lista(hoy, cx)))
+                        .child(
+                            resizable_panel()
+                                .size(crate::preferencias::ancho_panel("inicio-paneles", 360., cx))
+                                .size_range(px(260.)..px(720.))
+                                .child(self.render_detalle(hoy, window, cx)),
+                        ),
+                ),
+            )
     }
 }
 

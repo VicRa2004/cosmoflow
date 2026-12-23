@@ -15,7 +15,6 @@ use gpui_kit::component::{
     menu::{DropdownMenu as _, PopupMenuItem},
     notification::Notification,
     spinner::Spinner,
-    tab::TabBar,
     text::TextView,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -26,20 +25,102 @@ use crate::adjuntos_tarea::AdjuntosTarea;
 use crate::conversacion_tarea::ConversacionTarea;
 use crate::editor_tarea::{self, Ambito, color_hex};
 use crate::eventos::{Recurso, al_cambiar};
-use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tag, Tarea};
+use crate::filtros_tareas::{Catalogo, Destino, Opcion, selector};
+use crate::modelos::{
+    Equipo, EstadoTarea, MiembroOrganizacion, Pagina, Prioridad, Proyecto, Tag, Tarea,
+};
 
-/// `None` = todas (como móvil al no elegir estado).
-const FILTROS: [Option<EstadoTarea>; 5] = [
+/// `None` = todos los estados.
+const FILTROS: [Option<EstadoTarea>; 6] = [
     None,
     Some(EstadoTarea::Pendiente),
     Some(EstadoTarea::EnProgreso),
+    Some(EstadoTarea::EnRevision),
     Some(EstadoTarea::Completada),
     Some(EstadoTarea::Cancelada),
 ];
 
+/// Qué tareas se ven, como `SelectorContextoTareas` de la web.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Contexto {
+    #[default]
+    Personales,
+    Asignadas,
+    AsignadasPorMi,
+    PorRevisar,
+    Destino(Destino),
+}
+
+/// `orden` de `GET /tareas`; vacío es el de por defecto (vencimiento más próximo).
+const ORDENES: [(&str, &str); 4] = [
+    ("", "Vencimiento más próximo"),
+    ("vencimiento_desc", "Vencimiento más lejano"),
+    ("recientes", "Más recientes"),
+    ("antiguas", "Más antiguas"),
+];
+
+#[derive(Clone, Default)]
+struct Filtros {
+    contexto: Contexto,
+    estado: Option<EstadoTarea>,
+    tag_id: Option<i64>,
+    responsable_id: Option<i64>,
+    fijadas: bool,
+    orden: &'static str,
+}
+
+/// El editor de una tarea existente usa los miembros y tags de su organización.
+fn ambito_de(t: &Tarea) -> Ambito {
+    Ambito {
+        organizacion_id: t.organizacion_id,
+        proyecto_id: t.proyecto_id,
+        equipo_id: t.equipo_id,
+    }
+}
+
+/// Quienes ven las tareas del destino (RN-23), como `useMiembrosDestino` de la web. Bloqueante.
+fn responsables_de(api: &crate::api::Api, destino: Destino) -> Vec<(i64, String)> {
+    let org = destino.organizacion();
+    let miembros = api
+        .get::<Vec<MiembroOrganizacion>>(&format!("/organizaciones/{org}/miembros"))
+        .unwrap_or_default();
+    let posibles: Option<Vec<i64>> = match destino {
+        Destino::Organizacion(_) => None,
+        Destino::Equipo { id, .. } | Destino::Proyecto { id, .. } => {
+            let equipos = api
+                .get::<Vec<Equipo>>(&format!("/organizaciones/{org}/equipos"))
+                .unwrap_or_default();
+            let proyecto = matches!(destino, Destino::Proyecto { .. })
+                .then(|| {
+                    api.get::<Vec<Proyecto>>(&format!("/organizaciones/{org}/proyectos"))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .find(|p| p.id == id)
+                })
+                .flatten();
+            let equipo_ids = proyecto.as_ref().map_or(vec![id], |p| p.equipo_ids.clone());
+            Some(
+                equipos
+                    .iter()
+                    .filter(|e| equipo_ids.contains(&e.id))
+                    .flat_map(|e| e.miembros.iter().map(|m| m.usuario_id))
+                    .chain(proyecto.into_iter().flat_map(|p| p.integrante_ids))
+                    .collect(),
+            )
+        }
+    };
+    miembros
+        .into_iter()
+        .filter(|m| posibles.as_ref().is_none_or(|p| p.contains(&m.usuario_id)))
+        .map(|m| (m.usuario_id, m.nombre))
+        .collect()
+}
+
 pub struct TareasView {
-    filtro: Option<EstadoTarea>,
-    solo_asignadas: bool,
+    filtros: Filtros,
+    catalogo: Catalogo,
+    /// Responsables por los que filtrar en una organización, equipo o proyecto.
+    responsables: Vec<(i64, String)>,
     /// Para mostrar el nombre de los tags en el detalle.
     tags: Vec<Tag>,
     busqueda: Entity<InputState>,
@@ -65,20 +146,34 @@ pub struct TareasView {
     _suscripciones: Vec<Subscription>,
 }
 
-/// `GET /tareas` de la vista. El tablero trae todos los estados (las columnas los separan).
-fn ruta_listado(
-    filtro: Option<EstadoTarea>,
-    tablero: bool,
-    solo_asignadas: bool,
-    busqueda: &str,
-) -> String {
+/// `GET /tareas` de la vista. El tablero trae todos los estados (las columnas los separan) y,
+/// como en la web, ignora el orden.
+fn ruta_listado(filtros: &Filtros, tablero: bool, busqueda: &str) -> String {
     // shortcut: solo la primera página de 100 (también el máximo de un lote); paginar si alguien tiene más.
     let mut ruta = "/tareas?limite=100".to_string();
-    if let Some(estado) = filtro.filter(|_| !tablero) {
+    // «Por revisar» ya son solo las «En revisión».
+    let con_estado = !tablero && filtros.contexto != Contexto::PorRevisar;
+    if let Some(estado) = filtros.estado.filter(|_| con_estado) {
         ruta.push_str(&format!("&estado={}", estado.api()));
     }
-    if solo_asignadas {
-        ruta.push_str("&asignadas=true");
+    match filtros.contexto {
+        Contexto::Personales => {}
+        Contexto::Asignadas => ruta.push_str("&asignadas=true"),
+        Contexto::AsignadasPorMi => ruta.push_str("&asignadasPorMi=true"),
+        Contexto::PorRevisar => ruta.push_str("&porRevisar=true"),
+        Contexto::Destino(d) => ruta.push_str(&format!("&{}", d.parametro())),
+    }
+    if let Some(tag) = filtros.tag_id {
+        ruta.push_str(&format!("&tagId={tag}"));
+    }
+    if let Some(responsable) = filtros.responsable_id {
+        ruta.push_str(&format!("&responsableId={responsable}"));
+    }
+    if filtros.fijadas {
+        ruta.push_str("&fijada=true");
+    }
+    if !tablero && !filtros.orden.is_empty() {
+        ruta.push_str(&format!("&orden={}", filtros.orden));
     }
     if !busqueda.is_empty() {
         ruta.push_str(&format!("&busqueda={}", crate::api::codificar(busqueda)));
@@ -220,8 +315,12 @@ impl TareasView {
             }
         });
         let mut vista = Self {
-            filtro: Some(EstadoTarea::Pendiente),
-            solo_asignadas: false,
+            filtros: Filtros {
+                estado: Some(EstadoTarea::Pendiente),
+                ..Filtros::default()
+            },
+            catalogo: Catalogo::default(),
+            responsables: vec![],
             tags: vec![],
             busqueda,
             ultima_busqueda: String::new(),
@@ -244,7 +343,87 @@ impl TareasView {
             ],
         };
         vista.cargar(window, cx);
+        vista.cargar_catalogo(cx);
         vista
+    }
+
+    /// Organizaciones, equipos, proyectos y tags que ofrecen los filtros.
+    fn cargar_catalogo(&mut self, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        cx.spawn(async move |this, cx| {
+            let catalogo = cx
+                .background_spawn(async move { Catalogo::cargar(&api) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.catalogo = catalogo;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Cualquier cambio de filtro empieza una lista nueva.
+    fn aplicar_filtros(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tareas.clear();
+        self.seleccion = None;
+        self.seleccionadas.clear();
+        self.cargar(window, cx);
+    }
+
+    fn cambiar_contexto(
+        &mut self,
+        contexto: Contexto,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.filtros.contexto = contexto;
+        // Los tags y responsables son de cada contexto.
+        self.filtros.tag_id = None;
+        self.filtros.responsable_id = None;
+        self.responsables.clear();
+        if let Contexto::Destino(destino) = contexto {
+            let api = crate::api(cx);
+            cx.spawn(async move |this, cx| {
+                let responsables = cx
+                    .background_spawn(async move { responsables_de(&api, destino) })
+                    .await;
+                this.update(cx, |this, cx| {
+                    if this.filtros.contexto == contexto {
+                        this.responsables = responsables;
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
+        self.aplicar_filtros(window, cx);
+    }
+
+    /// Los tags del contexto: los personales o los de la organización. Las listas que mezclan
+    /// organizaciones no filtran por tag.
+    fn tags_del_contexto(&self) -> &[Tag] {
+        match self.filtros.contexto {
+            Contexto::Personales => &self.tags,
+            Contexto::Destino(d) => self
+                .catalogo
+                .organizacion(d.organizacion())
+                .map_or(&[], |o| &o.tags),
+            _ => &[],
+        }
+    }
+
+    /// En un equipo con líder solo crean él y sus delegados (RN-22).
+    fn puede_crear(&self, cx: &App) -> bool {
+        let Contexto::Destino(Destino::Equipo { org, id }) = self.filtros.contexto else {
+            return true;
+        };
+        let yo = crate::api(cx).usuario().map(|u| u.id);
+        self.catalogo
+            .organizacion(org)
+            .and_then(|o| o.equipos.iter().find(|e| e.id == id))
+            .is_none_or(|e| e.puede_crear_tareas(yo))
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -279,7 +458,7 @@ impl TareasView {
 
         let api = crate::api(cx);
         let busqueda = self.ultima_busqueda.clone();
-        let ruta = ruta_listado(self.filtro, self.tablero, self.solo_asignadas, &busqueda);
+        let ruta = ruta_listado(&self.filtros, self.tablero, &busqueda);
         cx.spawn_in(window, async move |this, cx| {
             let (r, tags) = cx
                 .background_spawn(async move {
@@ -325,17 +504,6 @@ impl TareasView {
             .ok();
         })
         .detach();
-    }
-
-    fn filtrar(
-        &mut self,
-        filtro: Option<EstadoTarea>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.filtro = filtro;
-        self.seleccion = None;
-        self.cargar(window, cx);
     }
 
     /// PUT parcial de la tarea; sustituye la copia local con la respuesta del servidor.
@@ -550,11 +718,31 @@ impl TareasView {
 
     /// Editor completo (panel lateral); la tarea creada queda seleccionada.
     pub fn abrir_nueva(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let estado = self.filtro.unwrap_or(EstadoTarea::Pendiente);
+        // Sin permiso en el equipo elegido (atajo o paleta), queda como personal.
+        let ambito = match self.filtros.contexto {
+            Contexto::Destino(d) if self.puede_crear(cx) => Ambito {
+                organizacion_id: Some(d.organizacion()),
+                proyecto_id: match d {
+                    Destino::Proyecto { id, .. } => Some(id),
+                    _ => None,
+                },
+                equipo_id: match d {
+                    Destino::Equipo { id, .. } => Some(id),
+                    _ => None,
+                },
+            },
+            _ => Ambito::default(),
+        };
+        // Una tarea no nace entregada.
+        let estado = self
+            .filtros
+            .estado
+            .filter(|e| *e != EstadoTarea::EnRevision)
+            .unwrap_or(EstadoTarea::Pendiente);
         let vista = cx.entity().downgrade();
         editor_tarea::abrir(
             None,
-            Ambito::default(),
+            ambito,
             estado,
             move |t, window, cx| {
                 vista
@@ -580,10 +768,7 @@ impl TareasView {
             cx.update(|window, cx| match r {
                 Ok(tarea) => editor_tarea::abrir(
                     Some(tarea.clone()),
-                    Ambito {
-                        equipo_id: tarea.equipo_id,
-                        ..Ambito::default()
-                    },
+                    ambito_de(&tarea),
                     tarea.estado,
                     move |_, window, cx| {
                         vista.update(cx, |v, cx| v.cargar(window, cx)).ok();
@@ -603,9 +788,10 @@ impl TareasView {
             return;
         };
         let vista = cx.entity().downgrade();
+        let ambito = ambito_de(&tarea);
         editor_tarea::abrir(
             Some(tarea),
-            Ambito::default(),
+            ambito,
             EstadoTarea::Pendiente,
             move |t, _, cx| {
                 vista
@@ -746,7 +932,6 @@ impl TareasView {
 
     /// Buscador y botones comunes a lista y tablero; el filtro por estado solo en lista.
     fn cabecera(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let indice = FILTROS.iter().position(|f| *f == self.filtro).unwrap_or(0);
         v_flex()
             .p_3()
             .gap_3()
@@ -754,18 +939,6 @@ impl TareasView {
                 h_flex()
                     .gap_2()
                     .child(Input::new(&self.busqueda).small().cleanable(true).flex_1())
-                    .child(
-                        Button::new("solo-asignadas")
-                            .icon(IconName::UserCheck)
-                            .small()
-                            .when(self.solo_asignadas, |b| b.primary())
-                            .when(!self.solo_asignadas, |b| b.outline())
-                            .tooltip("Asignadas a mí")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.solo_asignadas = !this.solo_asignadas;
-                                this.cargar(window, cx);
-                            })),
-                    )
                     .child(
                         Button::new("seleccionar-tareas")
                             .icon(IconName::ListChecks)
@@ -801,28 +974,121 @@ impl TareasView {
                                 this.cargar(window, cx);
                             })),
                     )
-                    .child(
-                        Button::new("nueva-tarea")
-                            .icon(IconName::Plus)
-                            .small()
-                            .tooltip("Nueva tarea (Ctrl+N)")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.abrir_nueva(window, cx)),
-                            ),
-                    ),
+                    .when(self.puede_crear(cx), |d| {
+                        d.child(
+                            Button::new("nueva-tarea")
+                                .icon(IconName::Plus)
+                                .small()
+                                .tooltip("Nueva tarea (Ctrl+N)")
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.abrir_nueva(window, cx)),
+                                ),
+                        )
+                    }),
             )
-            .when(!self.tablero, |d| {
-                d.child(
-                    TabBar::new("filtro-tareas")
-                        .segmented()
-                        .small()
-                        .selected_index(indice)
-                        .children(FILTROS.map(|f| f.map_or("Todas", |e| e.etiqueta())))
-                        .on_click(cx.listener(|this, i: &usize, window, cx| {
-                            this.filtrar(FILTROS[*i], window, cx)
-                        })),
-                )
+            .child(self.barra_filtros(cx))
+    }
+
+    /// Los selectores de `BarraFiltrosTareas`; estado y orden solo en la lista.
+    fn barra_filtros(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut contextos = vec![
+            Opcion::Valor("Personales".into(), Contexto::Personales),
+            Opcion::Valor("Asignadas a mí".into(), Contexto::Asignadas),
+            Opcion::Valor("Asignadas por mí".into(), Contexto::AsignadasPorMi),
+            Opcion::Valor("Por revisar".into(), Contexto::PorRevisar),
+        ];
+        contextos.extend(self.catalogo.destinos(None, Contexto::Destino));
+        let estados = FILTROS
+            .map(|f| Opcion::Valor(f.map_or("Todos los estados", |e| e.etiqueta()).into(), f));
+        let tags = std::iter::once(Opcion::Valor("Todos los tags".into(), None))
+            .chain(
+                self.tags_del_contexto()
+                    .iter()
+                    .map(|t| Opcion::Valor(t.nombre.clone().into(), Some(t.id))),
+            )
+            .collect::<Vec<_>>();
+        let responsables = std::iter::once(Opcion::Valor("Todos los responsables".into(), None))
+            .chain(
+                self.responsables
+                    .iter()
+                    .map(|(id, nombre)| Opcion::Valor(nombre.clone().into(), Some(*id))),
+            )
+            .collect::<Vec<_>>();
+        h_flex()
+            .flex_wrap()
+            .gap_2()
+            .child(selector(
+                "tareas-contexto",
+                contextos,
+                &self.filtros.contexto,
+                Self::cambiar_contexto,
+                cx,
+            ))
+            .when(
+                !self.tablero && self.filtros.contexto != Contexto::PorRevisar,
+                |d| {
+                    d.child(selector(
+                        "tareas-estado",
+                        estados.to_vec(),
+                        &self.filtros.estado,
+                        |this, estado, window, cx| {
+                            this.filtros.estado = estado;
+                            this.aplicar_filtros(window, cx);
+                        },
+                        cx,
+                    ))
+                },
+            )
+            .when(tags.len() > 1, |d| {
+                d.child(selector(
+                    "tareas-tag",
+                    tags,
+                    &self.filtros.tag_id,
+                    |this, tag, window, cx| {
+                        this.filtros.tag_id = tag;
+                        this.aplicar_filtros(window, cx);
+                    },
+                    cx,
+                ))
             })
+            .when(!self.responsables.is_empty(), |d| {
+                d.child(selector(
+                    "tareas-responsable",
+                    responsables,
+                    &self.filtros.responsable_id,
+                    |this, responsable, window, cx| {
+                        this.filtros.responsable_id = responsable;
+                        this.aplicar_filtros(window, cx);
+                    },
+                    cx,
+                ))
+            })
+            .when(!self.tablero, |d| {
+                d.child(selector(
+                    "tareas-orden",
+                    ORDENES
+                        .map(|(valor, texto)| Opcion::Valor(texto.into(), valor))
+                        .to_vec(),
+                    &self.filtros.orden,
+                    |this, orden, window, cx| {
+                        this.filtros.orden = orden;
+                        this.aplicar_filtros(window, cx);
+                    },
+                    cx,
+                ))
+            })
+            .child(
+                Button::new("tareas-fijadas")
+                    .small()
+                    .icon(IconName::Pin)
+                    .label("Fijadas")
+                    .when(self.filtros.fijadas, |b| b.secondary())
+                    .when(!self.filtros.fijadas, |b| b.outline())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.filtros.fijadas = !this.filtros.fijadas;
+                        this.aplicar_filtros(window, cx);
+                    })),
+            )
     }
 
     /// Acciones sobre las seleccionadas (como `BarraAccionesLote` de la web).
@@ -963,7 +1229,13 @@ impl TareasView {
         let tags = t
             .tag_ids
             .iter()
-            .filter_map(|id| self.tags.iter().find(|x| x.id == *id))
+            .filter_map(|id| {
+                let de_organizaciones = self.catalogo.organizaciones.iter().flat_map(|o| &o.tags);
+                self.tags
+                    .iter()
+                    .chain(de_organizaciones)
+                    .find(|x| x.id == *id)
+            })
             .map(|tag| {
                 gpui_kit::component::tag::Tag::new()
                     .small()
@@ -1219,7 +1491,7 @@ impl Render for TareasView {
 
 #[cfg(test)]
 mod tests {
-    use super::{alternar, columnas, ruta_listado};
+    use super::{Contexto, Destino, Filtros, alternar, columnas, ruta_listado};
     use crate::modelos::{EstadoTarea, Tarea};
 
     fn tarea(id: i64, equipo_id: Option<i64>) -> Tarea {
@@ -1233,11 +1505,32 @@ mod tests {
     }
 
     #[test]
-    fn el_tablero_no_filtra_por_estado() {
-        let lista = ruta_listado(Some(EstadoTarea::Pendiente), false, true, "");
-        assert_eq!(lista, "/tareas?limite=100&estado=pendiente&asignadas=true");
-        let tablero = ruta_listado(Some(EstadoTarea::Pendiente), true, false, "");
-        assert_eq!(tablero, "/tareas?limite=100");
+    fn arma_la_query_y_el_tablero_ignora_estado_y_orden() {
+        let mut f = Filtros {
+            contexto: Contexto::Asignadas,
+            estado: Some(EstadoTarea::Pendiente),
+            orden: "recientes",
+            ..Filtros::default()
+        };
+        assert_eq!(
+            ruta_listado(&f, false, ""),
+            "/tareas?limite=100&estado=pendiente&asignadas=true&orden=recientes"
+        );
+        assert_eq!(
+            ruta_listado(&f, true, ""),
+            "/tareas?limite=100&asignadas=true"
+        );
+        f.contexto = Contexto::Destino(Destino::Equipo { org: 4, id: 1 });
+        f.tag_id = Some(2);
+        f.responsable_id = Some(3);
+        f.fijadas = true;
+        f.orden = "";
+        assert_eq!(
+            ruta_listado(&f, false, "a b"),
+            "/tareas?limite=100&estado=pendiente&equipoId=1&tagId=2&responsableId=3&fijada=true&busqueda=a%20b"
+        );
+        f.contexto = Contexto::PorRevisar;
+        assert!(!ruta_listado(&f, false, "").contains("estado="));
     }
 
     #[test]

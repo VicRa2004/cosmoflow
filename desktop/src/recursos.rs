@@ -16,6 +16,7 @@ icon_assets!(
         ChartColumn,
         CheckCheck,
         CircleDot,
+        SearchX,
         Clock,
         CloudOff,
         CloudUpload,
