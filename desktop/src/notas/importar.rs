@@ -106,15 +106,17 @@ fn recorrer(carpeta: &Path, ruta: &mut Vec<String>, lectura: &mut Lectura) -> st
     entradas.sort_by_key(|e| e.file_name());
     for entrada in entradas {
         let archivo = entrada.path();
-        // Sin seguir enlaces a carpetas: podrían formar un ciclo.
-        if entrada.file_type()?.is_dir() {
+        // Sin seguir enlaces: a carpetas podrían formar un ciclo, y a archivos meter lo de fuera
+        // del vault.
+        let tipo = entrada.file_type()?;
+        if tipo.is_dir() {
             let nombre = entrada.file_name().to_string_lossy().into_owned();
             if !nombre.starts_with('.') {
                 ruta.push(nombre);
                 recorrer(&archivo, ruta, lectura)?;
                 ruta.pop();
             }
-        } else if archivo.is_file() {
+        } else if tipo.is_file() {
             leer_archivo(&archivo, ruta, lectura)?;
         }
     }
@@ -147,6 +149,8 @@ struct ImportarView {
     lectura: Lectura,
     leyendo: bool,
     progreso: Option<String>,
+    /// Notas y carpetas que ya confirmó el servidor: al reintentar no se vuelven a enviar.
+    hechas: (usize, u64),
 }
 
 impl ImportarView {
@@ -178,7 +182,10 @@ impl ImportarView {
             this.update_in(cx, |this, window, cx| {
                 this.leyendo = false;
                 match lectura {
-                    Ok(lectura) => this.lectura = lectura,
+                    Ok(lectura) => {
+                        this.lectura = lectura;
+                        this.hechas = (0, 0);
+                    }
                     Err(e) => window.push_notification(
                         Notification::error(format!("No se pudieron leer los archivos: {e}")),
                         cx,
@@ -199,6 +206,7 @@ impl ImportarView {
         }
         let notas = self.lectura.notas.clone();
         let total = notas.len();
+        let (mut importadas, mut carpetas) = self.hechas;
         let (proyecto_id, carpeta_id) = (self.proyecto_id, self.carpeta_id);
         let vista = self.notas.clone();
         let api = crate::api(cx);
@@ -206,7 +214,6 @@ impl ImportarView {
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let lotes = total.div_ceil(LOTE);
-            let mut carpetas = 0;
             let mut error = None;
             for (i, lote) in notas.chunks(LOTE).enumerate() {
                 this.update(cx, |this, cx| {
@@ -232,7 +239,16 @@ impl ImportarView {
                     })
                     .await;
                 match r {
-                    Ok(r) => carpetas += r.carpetas,
+                    Ok(r) => {
+                        importadas += lote.len();
+                        carpetas += r.carpetas;
+                        // Lo confirmado sale de la lista: un reintento sigue donde se quedó.
+                        this.update(cx, |this, _| {
+                            this.lectura.notas.drain(..lote.len());
+                            this.hechas = (importadas, carpetas);
+                        })
+                        .ok();
+                    }
                     Err(e) => {
                         error = Some(e.mensaje);
                         break;
@@ -245,7 +261,7 @@ impl ImportarView {
                     None => {
                         window.push_notification(
                             Notification::success(format!(
-                                "{total} notas y {carpetas} carpetas importadas"
+                                "{importadas} notas y {carpetas} carpetas importadas"
                             )),
                             cx,
                         );
@@ -255,6 +271,14 @@ impl ImportarView {
                     }
                     // Los lotes anteriores ya quedaron guardados.
                     Some(e) => {
+                        let e = if importadas > 0 {
+                            format!(
+                                "{e}. Ya se importaron {importadas} notas; «Importar» envía \
+                                 solo las que faltan."
+                            )
+                        } else {
+                            e
+                        };
                         window.push_notification(Notification::error(e), cx);
                         if let Some(dialogo) = abierto {
                             dialogo.update(cx, |d, cx| {
@@ -380,6 +404,7 @@ impl NotasView {
             lectura: Lectura::default(),
             leyendo: false,
             progreso: None,
+            hechas: (0, 0),
         };
         let vista = cx.new(|_| vista);
         window.open_dialog(cx, move |dialog, _, _| {
@@ -420,6 +445,8 @@ mod tests {
             std::fs::write(vault.join(ruta), contenido).unwrap();
         }
         std::fs::write(vault.join("larga.md"), "a".repeat(MAX_CONTENIDO + 1)).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(vault.join("Inicio.md"), vault.join("enlace.md")).unwrap();
 
         let lectura = leer_obsidian(std::slice::from_ref(&vault)).unwrap();
         let nota = |carpeta: &[&str], titulo: &str, contenido: &str| NotaImportada {

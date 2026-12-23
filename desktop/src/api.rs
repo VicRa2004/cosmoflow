@@ -688,13 +688,19 @@ impl Api {
                 b
             }};
         }
+        // Importar un lote crea cientos de notas: no cabe en el tope general.
+        let agente = if ruta == "/notas/importar" {
+            &self.agente_archivos
+        } else {
+            &self.agente
+        };
         let respuesta = match (metodo, cuerpo) {
-            ("GET", _) => cabeceras!(self.agente.get(&url)).call(),
-            ("DELETE", _) => cabeceras!(self.agente.delete(&url)).call(),
-            ("PUT", Some(c)) => cabeceras!(self.agente.put(&url)).send_json(&c),
-            ("PUT", None) => cabeceras!(self.agente.put(&url)).send_empty(),
-            (_, Some(c)) => cabeceras!(self.agente.post(&url)).send_json(&c),
-            (_, None) => cabeceras!(self.agente.post(&url)).send_empty(),
+            ("GET", _) => cabeceras!(agente.get(&url)).call(),
+            ("DELETE", _) => cabeceras!(agente.delete(&url)).call(),
+            ("PUT", Some(c)) => cabeceras!(agente.put(&url)).send_json(&c),
+            ("PUT", None) => cabeceras!(agente.put(&url)).send_empty(),
+            (_, Some(c)) => cabeceras!(agente.post(&url)).send_json(&c),
+            (_, None) => cabeceras!(agente.post(&url)).send_empty(),
         };
         let respuesta = respuesta.map_err(|e| {
             self.sin_conexion.store(true, Ordering::Relaxed);
