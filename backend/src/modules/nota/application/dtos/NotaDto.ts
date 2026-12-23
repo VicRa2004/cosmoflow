@@ -1,7 +1,10 @@
 import type { DatosNota } from "../../domain/Nota";
 
-export interface NotaDto extends DatosNota {
+export interface NotaDto extends Omit<DatosNota, "sobre"> {
 	id: number;
+	isCifrada: boolean;
+	/** Solo en el detalle, no en los listados. */
+	sobre?: DatosNota["sobre"];
 	/** Las personales, `null`. */
 	organizacionId: number | null;
 	proyectoId: number | null;

@@ -20,4 +20,5 @@ export interface NotaVersionRepository {
 		version: Omit<VersionNota, "id">,
 		tope: number,
 	) => Promise<void>;
+	eliminarTodas: (notaId: number) => Promise<void>;
 }

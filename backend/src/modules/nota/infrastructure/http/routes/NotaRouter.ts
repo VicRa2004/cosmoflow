@@ -292,6 +292,7 @@ export class NotaRouter {
 			request: { params: versionNotaIdSchema },
 			responses: {
 				200: jsonResponse(notaDtoSchema, "Nota restaurada"),
+				409: errorResponse("La nota está cifrada"),
 				...protectedErrorResponses(`${recurso}:actualizar`),
 				404: errorResponse("Nota o versión no encontrada"),
 			},
@@ -318,8 +319,9 @@ export class NotaRouter {
 			responses: {
 				200: jsonResponse(notaDtoSchema, "Nota actualizada"),
 				400: errorResponse(
-					"Validación fallida, tags ajenos o carpeta inválida",
+					"Validación fallida, tags ajenos, carpeta inválida o nota de proyecto que no se puede cifrar",
 				),
+				409: errorResponse("Contenido en claro sobre una nota cifrada"),
 				...protectedErrorResponses(`${recurso}:actualizar`),
 				404: errorResponse("Nota no encontrada"),
 			},

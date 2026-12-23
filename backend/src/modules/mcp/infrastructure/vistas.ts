@@ -317,7 +317,7 @@ function pintarNota(nota) {
 			["Editada", momento(nota.updatedAt)],
 		]),
 		el("h2", {}, el("span", { textContent: "Contenido" })),
-		nota.contenido?.trim() ? el("div", { className: "texto", textContent: nota.contenido }) : el("p", { className: "tenue", textContent: "Nota vacía." }),
+		nota.contenido?.trim() ? el("div", { className: "texto", textContent: nota.contenido }) : el("p", { className: "tenue", textContent: nota.isCifrada ? "Nota cifrada: ábrela en la web." : "Nota vacía." }),
 	);
 }
 

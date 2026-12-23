@@ -18,6 +18,8 @@ export interface NotaExportada {
 	id: number;
 	titulo: string;
 	contenido: string;
+	/** Nota cifrada: solo se abre con su contraseña. */
+	sobre: unknown;
 	carpetaId: number | null;
 	organizacionId: number | null;
 	proyectoId: number | null;

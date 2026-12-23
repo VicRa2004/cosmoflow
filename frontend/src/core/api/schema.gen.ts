@@ -6219,6 +6219,7 @@ export interface paths {
                     "application/json": {
                         titulo: string;
                         contenido?: string;
+                        sobre?: components["schemas"]["SobreCifrado"];
                         /** @example #f59e0b */
                         color?: string | null;
                         isFijada?: boolean;
@@ -6728,6 +6729,7 @@ export interface paths {
                     "application/json": {
                         titulo?: string;
                         contenido?: string;
+                        sobre?: components["schemas"]["SobreCifrado"];
                         /** @example #f59e0b */
                         color?: string | null;
                         isFijada?: boolean;
@@ -6746,7 +6748,7 @@ export interface paths {
                         "application/json": components["schemas"]["NotaDto"];
                     };
                 };
-                /** @description Validación fallida, tags ajenos o carpeta inválida */
+                /** @description Validación fallida, tags ajenos, carpeta inválida o nota de proyecto que no se puede cifrar */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6775,6 +6777,15 @@ export interface paths {
                 };
                 /** @description Nota no encontrada */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Contenido en claro sobre una nota cifrada */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7094,6 +7105,15 @@ export interface paths {
                 };
                 /** @description Nota o versión no encontrada */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description La nota está cifrada */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13277,6 +13297,7 @@ export interface components {
                 id: number;
                 titulo: string;
                 contenido: string;
+                sobre?: unknown;
                 carpetaId: number | null;
                 organizacionId: number | null;
                 proyectoId: number | null;
@@ -13637,6 +13658,8 @@ export interface components {
              *     - Lisboa
              */
             contenido: string;
+            isCifrada: boolean;
+            sobre?: components["schemas"]["SobreCifrado"];
             /** @example #f59e0b */
             color: string | null;
             isFijada: boolean;
@@ -13655,6 +13678,22 @@ export interface components {
              */
             createdAt: string;
         };
+        SobreCifrado: {
+            /** @enum {number} */
+            v: 1;
+            /** @enum {string} */
+            alg: "A256GCM";
+            kdf: {
+                /** @enum {string} */
+                alg: "argon2id";
+                m: number;
+                t: number;
+                p: number;
+                salt: string;
+            };
+            nonce: string;
+            datos: string;
+        } | null;
         ResultadoImportacionDto: {
             /** @example 12 */
             notas: number;
@@ -13669,6 +13708,7 @@ export interface components {
             /** @example #f59e0b */
             color: string | null;
             isFijada: boolean;
+            isCifrada: boolean;
             carpetaId: number | null;
             /** @example 2026-11-27T10:00:00.000Z */
             createdAt: string;
@@ -14181,6 +14221,7 @@ export type PlantillaTareaDto = components['schemas']['PlantillaTareaDto'];
 export type SuscripcionCalendario = components['schemas']['SuscripcionCalendario'];
 export type UrlCalendario = components['schemas']['UrlCalendario'];
 export type NotaDto = components['schemas']['NotaDto'];
+export type SobreCifrado = components['schemas']['SobreCifrado'];
 export type ResultadoImportacionDto = components['schemas']['ResultadoImportacionDto'];
 export type NotaIndiceDto = components['schemas']['NotaIndiceDto'];
 export type EnlacesEntrantesDto = components['schemas']['EnlacesEntrantesDto'];

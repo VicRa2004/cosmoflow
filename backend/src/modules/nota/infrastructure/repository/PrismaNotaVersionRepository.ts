@@ -31,6 +31,10 @@ export class PrismaNotaVersionRepository implements NotaVersionRepository {
 		return ultima?.createdAt ?? null;
 	}
 
+	async eliminarTodas(notaId: number) {
+		await prisma.notaVersion.deleteMany({ where: { notaId } });
+	}
+
 	async guardar(
 		notaId: number,
 		version: { titulo: string; contenido: string; editadaEn: Date },

@@ -136,6 +136,7 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 						id: true,
 						titulo: true,
 						contenido: true,
+						sobre: true,
 						carpetaId: true,
 						organizacionId: true,
 						proyectoId: true,

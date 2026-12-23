@@ -26,6 +26,7 @@ export class DuplicarNotaUseCase {
 			{
 				titulo,
 				contenido: datos.contenido,
+				sobre: datos.sobre,
 				color: datos.color,
 				isFijada: false,
 				tagIds: datos.tagIds,

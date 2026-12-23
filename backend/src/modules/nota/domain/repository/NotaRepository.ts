@@ -30,6 +30,7 @@ export interface NotaIndice {
 	color: string | null;
 	carpetaId: number | null;
 	isFijada: boolean;
+	isCifrada: boolean;
 	/** ISO; para ordenar el explorador. */
 	createdAt: string;
 	updatedAt: string;
@@ -74,6 +75,11 @@ export interface NotaRepository {
 	) => Promise<boolean>;
 	/** `true` si es una carpeta viva de ese ámbito. */
 	esCarpetaDe: (ambito: AmbitoNotas, carpetaId: number) => Promise<boolean>;
+	/**
+	 * Bloquea la fila hasta que acabe la transacción en curso: sin esto, un guardado
+	 * que leyó la nota en claro podría pisar un cifrado recién hecho.
+	 */
+	bloquear: (id: number) => Promise<void>;
 	crear: (data: Nota) => Promise<Nota>;
 	actualizar: (data: Nota) => Promise<Nota>;
 	/** Borrado lógico (`deletedAt`). */

@@ -1,4 +1,5 @@
 import type { EventBus } from "@/core/shared/domain/events/EventBus";
+import type { UnitOfWork } from "@/core/shared/domain/UnitOfWork";
 import { NotaActualizadaEvent } from "../../domain/event/NotaEventos";
 import type { NotaRepository } from "../../domain/repository/NotaRepository";
 import type { ActualizarNotaDto } from "../dtos/ActualizarNotaDto";
@@ -14,26 +15,31 @@ export class ActualizarNotaUseCase {
 		private readonly proyectos: ProyectosNota,
 		private readonly historial: HistorialNota,
 		private readonly eventBus: EventBus,
+		private readonly uow: UnitOfWork,
 	) {}
 
-	async ejecutar(
+	ejecutar(
 		usuarioId: number,
 		id: number,
 		dto: ActualizarNotaDto,
 	): Promise<NotaDto> {
-		const nota = await this.proyectos.buscarVisible(usuarioId, id);
-		// Antes de cambiarla: si algo falla después, sobra una versión pero no se pierde nada.
-		await this.historial.antesDeCambiar(nota, dto);
-		nota.actualizar(dto);
-		await this.proyectos.validarReferencias(nota);
-		const actualizada = await this.notaRepository.actualizar(nota);
-		await this.eventBus.publish(
-			new NotaActualizadaEvent({
-				notaId: actualizada.getId(),
-				usuarioId: actualizada.getUsuarioId(),
-				organizacionId: actualizada.getProyecto()?.organizacionId ?? null,
-			}),
-		);
-		return NotaMapper.toDto(actualizada);
+		return this.uow.ejecutar(async () => {
+			await this.notaRepository.bloquear(id);
+			const nota = await this.proyectos.buscarVisible(usuarioId, id);
+			// Antes de cambiarla: si algo falla después, la transacción deshace la versión.
+			await this.historial.antesDeCambiar(nota, dto);
+			nota.actualizar(dto);
+			await this.proyectos.validarReferencias(nota);
+			const actualizada = await this.notaRepository.actualizar(nota);
+			if (actualizada.getDatos().sobre) await this.historial.borrar(id);
+			await this.eventBus.publish(
+				new NotaActualizadaEvent({
+					notaId: actualizada.getId(),
+					usuarioId: actualizada.getUsuarioId(),
+					organizacionId: actualizada.getProyecto()?.organizacionId ?? null,
+				}),
+			);
+			return NotaMapper.toDto(actualizada);
+		});
 	}
 }

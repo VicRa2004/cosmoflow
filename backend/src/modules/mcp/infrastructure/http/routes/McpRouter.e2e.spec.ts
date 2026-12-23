@@ -791,6 +791,37 @@ describe("Conector MCP (e2e)", () => {
 			]);
 		});
 
+		it("de una nota cifrada avisa sin mandar el sobre, y no deja pisarla", async () => {
+			const b64 = (n: number) => Buffer.alloc(n, 1).toString("base64");
+			const { id } = await datos(token, "crear_nota", { titulo: "Cifrada" });
+			const res = await api(`/api/notas/${id}`, {
+				method: "PUT",
+				token,
+				body: {
+					sobre: {
+						v: 1,
+						alg: "A256GCM",
+						kdf: { alg: "argon2id", m: 65536, t: 3, p: 1, salt: b64(16) },
+						nonce: b64(12),
+						datos: b64(32),
+					},
+				},
+			});
+			expect(res.status).toBe(200);
+
+			const leida = await datos(token, "obtener_nota", { id });
+			const pisada = await herramienta(token, "actualizar_nota", {
+				id,
+				contenido: "encima",
+			});
+
+			expect(leida).toMatchObject({ isCifrada: true, contenido: "" });
+			expect(leida.aviso).toContain("cifrada");
+			expect(leida).not.toHaveProperty("sobre");
+			expect(pisada.isError).toBe(true);
+			expect(pisada.texto).toContain("cifrada");
+		});
+
 		it("debería organizar, editar, borrar y restaurar notas", async () => {
 			const carpeta = await datos(token, "crear_carpeta", { nombre: "Viajes" });
 			const nota = await datos(token, "crear_nota", {
