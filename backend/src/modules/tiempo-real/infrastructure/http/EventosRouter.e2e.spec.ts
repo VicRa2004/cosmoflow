@@ -87,6 +87,35 @@ describe("Tiempo real por SSE (e2e)", () => {
 		expect(await siguienteCambio(deBeto)).toEqual({ recurso: "tareas" });
 	});
 
+	it("en una organización no avisa a sus clientes de soporte", async () => {
+		const org = await (
+			await api("/api/organizaciones", {
+				method: "POST",
+				token: ana,
+				body: { nombre: "Con cliente", color: "#6366f1" },
+			})
+		).json();
+		await prisma.miembroOrganizacion.create({
+			data: { organizacionId: org.id, usuarioId: betoId, tipo: "cliente" },
+		});
+		const deAna = await api("/api/eventos", { token: ana });
+		const deBeto = await api("/api/eventos", { token: beto });
+
+		await api("/api/tareas", {
+			method: "POST",
+			token: ana,
+			body: { titulo: "Interna", organizacionId: org.id },
+		});
+		await despacharEventos();
+
+		const [cambioAna, cambioBeto] = await Promise.all([
+			siguienteCambio(deAna),
+			siguienteCambio(deBeto, 300),
+		]);
+		expect(cambioAna).toEqual({ recurso: "tareas" });
+		expect(cambioBeto).toBeNull();
+	});
+
 	it("notificaciones: avisa solo al dueño al crearse y marcarse leída", async () => {
 		const org = await (
 			await api("/api/organizaciones", {

@@ -25,7 +25,7 @@ export class PrismaDestinatariosRepository implements DestinatariosRepository {
 
 	async deOrganizacion(organizacionId: number): Promise<number[]> {
 		const miembros = await prisma.miembroOrganizacion.findMany({
-			where: { organizacionId },
+			where: { organizacionId, tipo: "interno" },
 			select: { usuarioId: true },
 		});
 		return miembros.map((m) => m.usuarioId);
@@ -33,7 +33,7 @@ export class PrismaDestinatariosRepository implements DestinatariosRepository {
 
 	async adminsDeOrganizacion(organizacionId: number): Promise<number[]> {
 		const admins = await prisma.miembroOrganizacion.findMany({
-			where: { organizacionId, isAdmin: true },
+			where: { organizacionId, tipo: "interno", isAdmin: true },
 			select: { usuarioId: true },
 		});
 		return admins.map((m) => m.usuarioId);

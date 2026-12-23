@@ -64,6 +64,10 @@ model Usuario {
   recordatorios            Recordatorio[]
   releases                 Release[]
   artefactosRelease        ArtefactoRelease[]
+  ticketsCreados           Ticket[]                  @relation("TicketCreadoPor")
+  ticketsAsignados         Ticket[]                  @relation("TicketAsignadoA")
+  mensajesTicket           TicketMensaje[]
+  eventosTicket            TicketEvento[]
 
   @@map("usuario")
 }
@@ -419,6 +423,7 @@ model Tarea {
   /// De las que depende (#229): no se empieza ni se completa hasta resolverlas todas
   dependencias DependenciaTarea[] @relation("DependenciaDeTarea")
   dependientes DependenciaTarea[] @relation("TareaBloqueante")
+  tickets      TicketTarea[]
   revisor      Usuario?           @relation("RevisorTarea", fields: [revisorId], references: [id], onDelete: SetNull)
   adjuntos     Adjunto[]
 
@@ -671,17 +676,20 @@ model Adjunto {
 
 /// Espacio de trabajo compartido (RN-13). Solo la ven sus miembros (RN-90).
 model Organizacion {
-  id          Int       @id @default(autoincrement()) @map("org_id")
-  nombre      String    @map("org_nombre") @db.VarChar(100)
-  descripcion String    @default("") @map("org_descripcion") @db.VarChar(500)
+  id           Int       @id @default(autoincrement()) @map("org_id")
+  nombre       String    @map("org_nombre") @db.VarChar(100)
+  descripcion  String    @default("") @map("org_descripcion") @db.VarChar(500)
   /// Hex `#rrggbb` (RN-15)
-  color       String    @map("org_color") @db.VarChar(7)
+  color        String    @map("org_color") @db.VarChar(7)
   /// Clave en el almacenamiento; sin ella la interfaz muestra las iniciales
-  avatar      String?   @map("org_avatar") @db.VarChar(255)
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime? @updatedAt @map("updated_at")
+  avatar       String?   @map("org_avatar") @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime? @updatedAt @map("updated_at")
   /// Borrado lógico (RN-91)
-  deletedAt   DateTime? @map("deleted_at")
+  deletedAt    DateTime? @map("deleted_at")
+  /// Último número de ticket dado. Se reserva con `UPDATE … RETURNING` dentro de la
+  /// transacción que crea el ticket: así dos altas simultáneas no repiten número.
+  ultimoTicket Int       @default(0) @map("org_ultimo_ticket")
 
   miembros                 MiembroOrganizacion[]
   invitaciones             Invitacion[]
@@ -695,25 +703,40 @@ model Organizacion {
   preferenciasNotificacion PreferenciaNotificacionOrganizacion[]
   recordatorios            Recordatorio[]
   releases                 Release[]
+  accesosCliente           AccesoClienteProyecto[]
+  tickets                  Ticket[]
+  categoriasTicket         TicketCategoria[]
 
   @@map("organizacion")
 }
 
+/// `cliente` solo abre tickets de soporte: para todo lo demás cuenta como NO miembro,
+/// así que toda consulta de pertenencia exige `tipo: interno` (ADR 0009).
+enum TipoMiembro {
+  interno
+  cliente
+
+  @@map("tipo_miembro")
+}
+
 /// Pertenencia de un usuario a una organización (RN-02, RN-10).
 model MiembroOrganizacion {
-  organizacionId Int      @map("mor_fkorganizacion")
-  usuarioId      Int      @map("mor_fkusuario")
+  organizacionId Int         @map("mor_fkorganizacion")
+  usuarioId      Int         @map("mor_fkusuario")
   /// RN-11: el creador lo es por defecto
-  isAdmin        Boolean  @default(false) @map("mor_is_admin")
-  createdAt      DateTime @default(now()) @map("created_at")
+  isAdmin        Boolean     @default(false) @map("mor_is_admin")
+  /// Un cliente nunca es admin (CHECK `miembro_cliente_sin_admin`)
+  tipo           TipoMiembro @default(interno) @map("mor_tipo")
+  createdAt      DateTime    @default(now()) @map("created_at")
 
-  organizacion Organizacion             @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
-  usuario      Usuario                  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  roles        MiembroRolOrganizacion[]
-  equipos      MiembroEquipo[]
-  proyectos    IntegranteProyecto[]
-  tareas       TareaResponsable[]
+  organizacion              Organizacion               @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  usuario                   Usuario                    @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  roles                     MiembroRolOrganizacion[]
+  equipos                   MiembroEquipo[]
+  proyectos                 IntegranteProyecto[]
+  tareas                    TareaResponsable[]
   recordatoriosDestinatario RecordatorioDestinatario[]
+  accesosCliente            AccesoClienteProyecto[]
 
   @@id([organizacionId, usuarioId])
   @@index([usuarioId])
@@ -741,6 +764,9 @@ model Invitacion {
   expiraEn       DateTime         @map("inv_expira_en")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime?        @updatedAt @map("updated_at")
+  tipo           TipoMiembro      @default(interno) @map("inv_tipo")
+  /// Proyectos a los que accederá un cliente; al aceptar se ignoran los ya borrados
+  proyectoIds    Int[]            @default([]) @map("inv_proyectos")
 
   organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
 
@@ -857,28 +883,31 @@ enum EstadoProyecto {
 
 /// Trabajo dentro de una organización (RN-30), con al menos un equipo o integrante suelto (RN-31).
 model Proyecto {
-  id             Int            @id @default(autoincrement()) @map("pry_id")
-  organizacionId Int            @map("pry_fkorganizacion")
-  nombre         String         @map("pry_nombre") @db.VarChar(100)
-  descripcion    String         @default("") @map("pry_descripcion") @db.VarChar(500)
-  estado         EstadoProyecto @default(activo) @map("pry_estado")
+  id                 Int            @id @default(autoincrement()) @map("pry_id")
+  organizacionId     Int            @map("pry_fkorganizacion")
+  nombre             String         @map("pry_nombre") @db.VarChar(100)
+  descripcion        String         @default("") @map("pry_descripcion") @db.VarChar(500)
+  estado             EstadoProyecto @default(activo) @map("pry_estado")
   /// Color de acento opcional (#rrggbb) para destacarlo
-  color          String?        @map("pry_color") @db.VarChar(7)
-  fechaInicio    DateTime?      @map("pry_fecha_inicio") @db.Date
-  fechaFin       DateTime?      @map("pry_fecha_fin") @db.Date
-  createdAt      DateTime       @default(now()) @map("created_at")
-  updatedAt      DateTime?      @updatedAt @map("updated_at")
+  color              String?        @map("pry_color") @db.VarChar(7)
+  fechaInicio        DateTime?      @map("pry_fecha_inicio") @db.Date
+  fechaFin           DateTime?      @map("pry_fecha_fin") @db.Date
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime?      @updatedAt @map("updated_at")
   /// Borrado lógico (RN-91)
-  deletedAt      DateTime?      @map("deleted_at")
+  deletedAt          DateTime?      @map("deleted_at")
+  ticketsHabilitados Boolean        @default(false) @map("pry_tickets_habilitados")
 
-  organizacion Organizacion         @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
-  equipos      ProyectoEquipo[]
-  integrantes  IntegranteProyecto[]
-  tareas       Tarea[]
-  notas        Nota[]
-  carpetasNota CarpetaNota[]
-  adjuntos     Adjunto[]
-  releases     Release[]
+  organizacion   Organizacion            @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  equipos        ProyectoEquipo[]
+  integrantes    IntegranteProyecto[]
+  tareas         Tarea[]
+  notas          Nota[]
+  carpetasNota   CarpetaNota[]
+  adjuntos       Adjunto[]
+  releases       Release[]
+  accesosCliente AccesoClienteProyecto[]
+  tickets        Ticket[]
 
   /// Destino de las FK compuestas de `ProyectoEquipo` e `IntegranteProyecto`
   @@unique([organizacionId, id])
@@ -1193,4 +1222,147 @@ model ArtefactoRelease {
 
   @@index([releaseId])
   @@map("artefacto_release")
+}
+
+// ─────────────────────────────────────────────
+//  Soporte: clientes y tickets (ADR 0009)
+// ─────────────────────────────────────────────
+
+/// Proyectos sobre los que un cliente puede abrir tickets. FK compuestas: salir de la
+/// organización (o borrar el proyecto) quita el acceso.
+model AccesoClienteProyecto {
+  organizacionId Int @map("acp_fkorganizacion")
+  usuarioId      Int @map("acp_fkusuario")
+  proyectoId     Int @map("acp_fkproyecto")
+
+  organizacion Organizacion        @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  miembro      MiembroOrganizacion @relation(fields: [organizacionId, usuarioId], references: [organizacionId, usuarioId], onDelete: Cascade)
+  proyecto     Proyecto            @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: Cascade)
+
+  @@id([proyectoId, usuarioId])
+  @@index([organizacionId, usuarioId])
+  @@map("acceso_cliente_proyecto")
+}
+
+enum TipoTicket {
+  falla
+  solicitud
+  duda
+
+  @@map("tipo_ticket")
+}
+
+enum EstadoTicket {
+  abierto
+  en_progreso
+  esperando_cliente
+  resuelto
+  cerrado
+
+  @@map("estado_ticket")
+}
+
+/// Pertenece a la organización: sobrevive a quien lo abrió o lo atiende (SetNull).
+/// `NoAction` en proyecto y categoría: borrarlos del todo no puede llevarse tickets.
+model Ticket {
+  id                 Int            @id @default(autoincrement()) @map("tck_id")
+  organizacionId     Int            @map("tck_fkorganizacion")
+  /// Correlativo por organización (`Organizacion.ultimoTicket`)
+  numero             Int            @map("tck_numero")
+  proyectoId         Int?           @map("tck_fkproyecto")
+  creadoPorId        Int?           @map("tck_fkcreado_por")
+  /// Siempre un miembro interno: lo valida la aplicación
+  asignadoAId        Int?           @map("tck_fkasignado_a")
+  titulo             String         @map("tck_titulo") @db.VarChar(255)
+  /// Markdown
+  descripcion        String         @default("") @map("tck_descripcion") @db.Text
+  tipo               TipoTicket     @map("tck_tipo")
+  prioridad          PrioridadTarea @default(media) @map("tck_prioridad")
+  estado             EstadoTicket   @default(abierto) @map("tck_estado")
+  categoriaId        Int?           @map("tck_fkcategoria")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  primeraRespuestaEn DateTime?      @map("tck_primera_respuesta_en")
+  resueltoEn         DateTime?      @map("tck_resuelto_en")
+  cerradoEn          DateTime?      @map("tck_cerrado_en")
+
+  organizacion Organizacion     @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  proyecto     Proyecto?        @relation(fields: [organizacionId, proyectoId], references: [organizacionId, id], onDelete: NoAction)
+  categoria    TicketCategoria? @relation(fields: [organizacionId, categoriaId], references: [organizacionId, id], onDelete: NoAction)
+  creadoPor    Usuario?         @relation("TicketCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+  asignadoA    Usuario?         @relation("TicketAsignadoA", fields: [asignadoAId], references: [id], onDelete: SetNull)
+  mensajes     TicketMensaje[]
+  tareas       TicketTarea[]
+  eventos      TicketEvento[]
+
+  @@unique([organizacionId, numero])
+  /// Destino de la FK compuesta de `TicketTarea`
+  @@unique([organizacionId, id])
+  @@index([organizacionId, estado])
+  @@index([proyectoId, estado])
+  @@index([creadoPorId])
+  @@index([asignadoAId])
+  @@map("ticket")
+}
+
+model TicketMensaje {
+  id        Int      @id @default(autoincrement()) @map("tkm_id")
+  ticketId  Int      @map("tkm_fkticket")
+  autorId   Int?     @map("tkm_fkautor")
+  contenido String   @map("tkm_contenido") @db.Text
+  /// `true`: nota del equipo que el cliente NUNCA ve. Por defecto `false` (visible para
+  /// el cliente): quien escriba una nota interna tiene que marcarla.
+  interno   Boolean  @default(false) @map("tkm_interno")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  ticket Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  autor  Usuario? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, id])
+  @@index([autorId])
+  @@map("ticket_mensaje")
+}
+
+/// Tareas que resuelven un ticket; las FK compuestas impiden cruzar organizaciones.
+model TicketTarea {
+  organizacionId Int @map("tkt_fkorganizacion")
+  ticketId       Int @map("tkt_fkticket")
+  tareaId        Int @map("tkt_fktarea")
+
+  ticket Ticket @relation(fields: [organizacionId, ticketId], references: [organizacionId, id], onDelete: Cascade)
+  tarea  Tarea  @relation(fields: [organizacionId, tareaId], references: [organizacionId, id], onDelete: Cascade)
+
+  @@id([ticketId, tareaId])
+  @@index([tareaId])
+  @@map("ticket_tarea")
+}
+
+/// Historial del ticket (cambios de estado, asignación…).
+model TicketEvento {
+  id        Int      @id @default(autoincrement()) @map("tke_id")
+  ticketId  Int      @map("tke_fkticket")
+  actorId   Int?     @map("tke_fkactor")
+  tipo      String   @map("tke_tipo") @db.VarChar(50)
+  datos     Json?    @map("tke_datos")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  ticket Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor  Usuario? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, id])
+  @@map("ticket_evento")
+}
+
+model TicketCategoria {
+  id             Int       @id @default(autoincrement()) @map("tka_id")
+  organizacionId Int       @map("tka_fkorganizacion")
+  nombre         String    @map("tka_nombre") @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  /// Borrado lógico (RN-91); el nombre único entre las vivas lo valida la aplicación
+  deletedAt      DateTime? @map("deleted_at")
+
+  organizacion Organizacion @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
+  tickets      Ticket[]
+
+  @@unique([organizacionId, id])
+  @@map("ticket_categoria")
 }

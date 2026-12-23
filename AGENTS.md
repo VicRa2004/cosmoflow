@@ -99,6 +99,7 @@ El porqué de las reglas no negociables está en `docs/decisions/`. Leer el ADR 
 - [0006 — Contenedor propio en lugar de TSyringe](docs/decisions/0006-contenedor-propio.md)
 - [0007 — Chats dentro de organizaciones, equipos y proyectos](docs/decisions/0007-chats-de-organizacion.md)
 - [0008 — Notas cifradas en el navegador](docs/decisions/0008-notas-cifradas.md)
+- [0009 — Clientes de soporte: miembros que cuentan como ajenos](docs/decisions/0009-clientes-de-soporte.md)
 
 ## Estructura
 

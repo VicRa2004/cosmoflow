@@ -223,7 +223,10 @@ export class PrismaRecordatorioRepository implements RecordatorioRepository {
 				{ organizacionId: null, usuarioId },
 				{
 					organizacionId: { not: null },
-					organizacion: { deletedAt: null, miembros: { some: { usuarioId } } },
+					organizacion: {
+						deletedAt: null,
+						miembros: { some: { usuarioId, tipo: "interno" } },
+					},
 					OR: [
 						{ usuarioId },
 						{
@@ -302,6 +305,7 @@ export class PrismaRecordatorioRepository implements RecordatorioRepository {
 		const filas = await prisma.miembroOrganizacion.findMany({
 			where: {
 				organizacionId,
+				tipo: "interno",
 				usuario: { deletedAt: null, isActivo: true },
 			},
 			select: { usuarioId: true },
@@ -319,6 +323,7 @@ export class PrismaRecordatorioRepository implements RecordatorioRepository {
 		const count = await prisma.miembroOrganizacion.count({
 			where: {
 				organizacionId,
+				tipo: "interno",
 				usuarioId: { in: unicos },
 				usuario: { deletedAt: null },
 			},

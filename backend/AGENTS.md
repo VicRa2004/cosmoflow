@@ -72,6 +72,10 @@ Sin decoradores ni librería de DI (ADR [0006](../docs/decisions/0006-contenedor
 - **Tokens:** los compartidos del núcleo en `TOKENS` (`src/core/shared/infrastructure/di/tokens.ts`: `EventBus`, `PermisoGuard`, `Mailer`, `Scheduler`, `UnitOfWork`, `Almacenamiento`); los de cada módulo en su `infrastructure/tokens.ts` (`USUARIO_TOKENS`, `AUTH_TOKENS`), exportados por `index.ts`. Lo interno de un módulo no lleva token.
 - `container.ts` solo registra la infraestructura compartida (`EventBus`, guard por defecto, `Mailer`: SMTP si hay `SMTP_HOST`, si no Resend si hay `RESEND_API_KEY`, si no consola; `Scheduler`, `UnitOfWork`; `Almacenamiento`: S3 si hay `S3_BUCKET`, si no disco) y luego recorre `src/modules.ts`.
 
+## Miembros internos y clientes
+
+`miembro_organizacion` incluye a los clientes de soporte, que para lo interno son ajenos (ADR [0009](../docs/decisions/0009-clientes-de-soporte.md)): toda consulta de pertenencia (`miembroOrganizacion.*`, `organizacion.miembros`) filtra `tipo: "interno"`.
+
 ## Piezas de infraestructura del núcleo
 
 Puertos en `core/shared/domain/`, implementaciones en `core/shared/infrastructure/`.

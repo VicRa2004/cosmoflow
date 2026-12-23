@@ -18,9 +18,23 @@ export const PERMISOS_ORGANIZACION = [
 	"plantillas:gestionar",
 	/** Reasignar responsables y revisor en cualquier tarea de la organización, equipos incluidos. */
 	"tareas:asignar",
+	"tickets:ver",
+	"tickets:gestionar",
+	"tickets:configurar",
+	"clientes:invitar",
 ] as const;
 
 export type PermisoOrganizacion = (typeof PERMISOS_ORGANIZACION)[number];
+
+/**
+ * Lo que puede hacer un cliente. Es fijo y va aparte del catálogo: ningún rol puede
+ * darlo ni un cliente puede tener roles (ADR 0009). Los aplica la API de tickets (#424).
+ */
+export const PERMISOS_CLIENTE = [
+	"tickets:crear",
+	"tickets:ver_propios",
+	"tickets:comentar",
+] as const;
 
 /** Plantillas que el admin copia y ajusta al crear un rol (RN-17). */
 export const PLANTILLAS_ROL: {

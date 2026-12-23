@@ -53,12 +53,18 @@ export function InvitacionPage({ token }: { token: string }) {
 		);
 	}
 
+	const esCliente = data.tipo === "cliente";
+
 	const responderCon = (aceptar: boolean) =>
 		responder.mutate(
 			{ token, aceptar },
 			{
 				onSuccess: ({ organizacionId }) => {
-					if (aceptar) {
+					if (aceptar && esCliente) {
+						// Un cliente no ve la organización: su portal llega con los tickets web.
+						toast.success(`Ya eres cliente de ${data.nombreOrganizacion}`);
+						navigate({ to: "/dashboard" });
+					} else if (aceptar) {
 						toast.success(`Ya eres miembro de ${data.nombreOrganizacion}`);
 						navigate({
 							to: "/organizaciones/$id",
@@ -76,7 +82,7 @@ export function InvitacionPage({ token }: { token: string }) {
 		<EmptyState
 			icono={Building2}
 			titulo={`Te han invitado a «${data.nombreOrganizacion}»`}
-			descripcion={`La invitación es para ${data.email}. Al aceptar entrarás como miembro.`}
+			descripcion={`La invitación es para ${data.email}. Al aceptar entrarás como ${esCliente ? "cliente de soporte" : "miembro"}.`}
 			accion={
 				<div className="flex gap-2">
 					<Button

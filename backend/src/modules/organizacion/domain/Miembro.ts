@@ -1,3 +1,6 @@
+/** `cliente` solo abre tickets de soporte: para todo lo demás es ajeno (ADR 0009). */
+export type TipoMiembro = "interno" | "cliente";
+
 /** Miembro de una organización tal como lo ven los demás (lectura, sin comportamiento). */
 export interface Miembro {
 	usuarioId: number;

@@ -11,13 +11,15 @@ const DIA = 24 * 60 * 60 * 1000;
 const preparar = (expiraEn = new Date(Date.now() + DIA)) => {
 	const invitacion = Invitacion.reconstituir(3, {
 		organizacionId: 1,
+		tipo: "interno",
+		proyectoIds: [],
 		email: "beto@x.com",
 		tokenHash: hashearToken(TOKEN),
 		estado: "pendiente",
 		expiraEn,
 		createdAt: new Date(),
 	});
-	const organizaciones = { agregarMiembro: mock(async () => {}) };
+	const organizaciones = { agregarMiembro: mock(async () => "interno") };
 	const invitaciones = {
 		buscarPorTokenHash: mock(async (hash: string) =>
 			hash === invitacion.getTokenHash()
@@ -46,7 +48,12 @@ describe("ResponderInvitacionUseCase", () => {
 		);
 
 		expect(res).toEqual({ organizacionId: 1 });
-		expect(organizaciones.agregarMiembro).toHaveBeenCalledWith(1, 9);
+		expect(organizaciones.agregarMiembro).toHaveBeenCalledWith(
+			1,
+			9,
+			"interno",
+			[],
+		);
 		expect(invitacion.getEstado()).toBe("aceptada");
 	});
 

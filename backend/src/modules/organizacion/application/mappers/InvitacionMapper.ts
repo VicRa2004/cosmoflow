@@ -6,6 +6,7 @@ export const InvitacionMapper = {
 		return {
 			id: invitacion.getId(),
 			email: invitacion.getEmail(),
+			proyectoIds: invitacion.getProyectoIds(),
 			expiraEn: invitacion.getExpiraEn().toISOString(),
 			isCaducada: !invitacion.isVigente(),
 			createdAt: invitacion.getCreatedAt().toISOString(),

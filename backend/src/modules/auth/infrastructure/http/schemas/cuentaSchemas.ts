@@ -67,5 +67,24 @@ export const datosExportadosSchema = z
 			}),
 		),
 		recordatorios: z.array(recordatorioExportadoSchema),
+		tickets: z.array(
+			z.object({
+				id: z.number().int(),
+				numero: z.number().int(),
+				titulo: z.string(),
+				descripcion: z.string(),
+				estado: z.string(),
+				organizacionId: z.number().int(),
+				createdAt: z.iso.datetime(),
+			}),
+		),
+		mensajesTicket: z.array(
+			z.object({
+				id: z.number().int(),
+				ticketId: z.number().int(),
+				contenido: z.string(),
+				createdAt: z.iso.datetime(),
+			}),
+		),
 	})
 	.openapi("DatosExportados");

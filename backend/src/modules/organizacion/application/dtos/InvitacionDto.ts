@@ -2,6 +2,8 @@
 export interface InvitacionDto {
 	id: number;
 	email: string;
+	/** Proyectos a los que entrará un cliente; vacío en las internas. */
+	proyectoIds: number[];
 	/** ISO 8601 */
 	expiraEn: string;
 	/** Pendiente pero ya caducada: hay que reenviarla. */
@@ -13,6 +15,7 @@ export interface InvitacionDto {
 /** Invitación vista por quien la recibe, antes de responder. */
 export interface InvitacionRecibidaDto {
 	nombreOrganizacion: string;
+	tipo: "interno" | "cliente";
 	email: string;
 	/** Se puede aceptar o rechazar. */
 	isVigente: boolean;

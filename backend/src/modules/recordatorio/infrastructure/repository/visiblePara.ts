@@ -14,7 +14,7 @@ export const filtroOrganizacion = (
 	organizacionId: organizacionId ?? { not: null },
 	organizacion: {
 		deletedAt: null,
-		miembros: { some: { usuarioId } },
+		miembros: { some: { usuarioId, tipo: "interno" } },
 	},
 	OR: [
 		{ paraTodos: true },
