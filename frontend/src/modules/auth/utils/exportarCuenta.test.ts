@@ -48,6 +48,8 @@ describe("archivosExportacion", () => {
 			],
 			carpetas: [{ id: 7, nombre: "Personal", padreId: null }],
 			recordatorios: [],
+			tickets: [],
+			mensajesTicket: [],
 		});
 		expect(Object.keys(archivos).sort()).toEqual([
 			"notas/Personal/Diario.md",
@@ -55,6 +57,7 @@ describe("archivosExportacion", () => {
 			"recordatorios.json",
 			"tareas.csv",
 			"tareas.json",
+			"tickets.json",
 		]);
 		expect(
 			JSON.parse(strFromU8(archivos["perfil.json"] as Uint8Array)),
