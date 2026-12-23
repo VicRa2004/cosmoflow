@@ -4,9 +4,105 @@ use std::collections::HashSet;
 
 use gpui_kit::SharedString;
 use gpui_kit::component::select::SelectItem;
+use serde::Deserialize;
 use serde_json::json;
 
 use crate::modelos::{Carpeta, Nota, NotaIndice};
+
+/// De quién son las notas que muestra la vista. Una nota compartida siempre es de un proyecto
+/// (RN-33).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ambito {
+    Personal,
+    Proyecto {
+        organizacion_id: i64,
+        proyecto_id: i64,
+    },
+}
+
+impl Ambito {
+    pub fn de(nota: &Nota) -> Option<Self> {
+        match (nota.organizacion_id, nota.proyecto_id) {
+            (_, None) => Some(Self::Personal),
+            (Some(organizacion_id), Some(proyecto_id)) => Some(Self::Proyecto {
+                organizacion_id,
+                proyecto_id,
+            }),
+            (None, Some(_)) => None,
+        }
+    }
+
+    pub fn proyecto_id(self) -> Option<i64> {
+        match self {
+            Self::Personal => None,
+            Self::Proyecto { proyecto_id, .. } => Some(proyecto_id),
+        }
+    }
+
+    /// Añade `proyectoId` a una ruta de notas o carpetas.
+    pub fn filtrar(self, ruta: &str) -> String {
+        match self.proyecto_id() {
+            None => ruta.to_string(),
+            Some(id) => {
+                let union = if ruta.contains('?') { '&' } else { '?' };
+                format!("{ruta}{union}proyectoId={id}")
+            }
+        }
+    }
+
+    /// Los tags de una nota de proyecto son los de su organización (RN-60).
+    pub fn ruta_tags(self) -> String {
+        match self {
+            Self::Personal => "/tags?limite=100".into(),
+            Self::Proyecto {
+                organizacion_id, ..
+            } => format!("/organizaciones/{organizacion_id}/tags?limite=100"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Permiso {
+    pub recurso: String,
+    pub accion: String,
+}
+
+/// Permisos globales sobre notas (`GET /api/permisos/mios`), como `usePermisos` de la web.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Permisos {
+    /// Cargando: no se enseña ninguna acción.
+    #[default]
+    Desconocidos,
+    /// Sin módulo de autorización, o sin red y sin copia (decide el backend al sincronizar).
+    Todos,
+    Notas(Vec<String>),
+}
+
+impl Permisos {
+    pub fn de_lista(lista: Vec<Permiso>) -> Self {
+        Self::Notas(
+            lista
+                .into_iter()
+                .filter(|p| p.recurso == "notas")
+                .map(|p| p.accion)
+                .collect(),
+        )
+    }
+
+    /// Si se ofrece la acción (`crear`, `actualizar`, `eliminar`).
+    pub fn puede(&self, accion: &str) -> bool {
+        match self {
+            Self::Desconocidos => false,
+            Self::Todos => true,
+            Self::Notas(acciones) => acciones.iter().any(|a| a == accion),
+        }
+    }
+
+    /// Se sabe que no puede: para atajos y comandos, que no esperan a la carga.
+    pub fn niega(&self, accion: &str) -> bool {
+        matches!(self, Self::Notas(_)) && !self.puede(accion)
+    }
+}
 
 /// Opción del selector de carpetas (incluye la opción nula inicial).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -249,6 +345,45 @@ mod tests {
             nombre: nombre.into(),
             padre_id,
         }
+    }
+
+    #[test]
+    fn el_ambito_filtra_rutas_y_reconoce_sus_notas() {
+        let proyecto = Ambito::Proyecto {
+            organizacion_id: 4,
+            proyecto_id: 3,
+        };
+        assert_eq!(Ambito::Personal.filtrar("/carpetas"), "/carpetas");
+        assert_eq!(proyecto.filtrar("/carpetas"), "/carpetas?proyectoId=3");
+        assert_eq!(
+            proyecto.filtrar("/notas?limite=100"),
+            "/notas?limite=100&proyectoId=3"
+        );
+        assert_eq!(proyecto.ruta_tags(), "/organizaciones/4/tags?limite=100");
+        let nota = Nota {
+            organizacion_id: Some(4),
+            proyecto_id: Some(3),
+            ..Nota::default()
+        };
+        assert_eq!(Ambito::de(&nota), Some(proyecto));
+        assert_eq!(Ambito::de(&Nota::default()), Some(Ambito::Personal));
+    }
+
+    #[test]
+    fn los_permisos_solo_miran_los_de_notas() {
+        let p = Permisos::de_lista(vec![
+            Permiso {
+                recurso: "notas".into(),
+                accion: "crear".into(),
+            },
+            Permiso {
+                recurso: "tareas".into(),
+                accion: "eliminar".into(),
+            },
+        ]);
+        assert!(p.puede("crear") && !p.puede("eliminar") && p.niega("eliminar"));
+        let cargando = Permisos::Desconocidos;
+        assert!(!cargando.puede("crear") && !cargando.niega("crear"));
     }
 
     #[test]

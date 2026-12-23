@@ -19,7 +19,8 @@ use gpui_kit::*;
 use serde_json::json;
 
 use super::datos::{
-    cadena_de, carpeta_cabe_en, contenido_de, etiqueta_elementos, formatear_fecha, opciones_carpeta,
+    Permisos, cadena_de, carpeta_cabe_en, contenido_de, etiqueta_elementos, formatear_fecha,
+    opciones_carpeta,
 };
 use super::{ModoEditor, NotasView};
 use crate::modelos::{Carpeta, Nota, NotaIndice};
@@ -89,46 +90,53 @@ impl Render for Arrastrado {
 
 /// Acciones del menú contextual de una nota comunes a la lista y la cuadrícula.
 pub fn acciones_nota(
-    menu: PopupMenu,
+    mut menu: PopupMenu,
     nota: &Arrastrado,
     is_fijada: bool,
     vista: &WeakEntity<NotasView>,
+    permisos: &Permisos,
 ) -> PopupMenu {
     let id = nota.id;
-    let nota = nota.clone();
-    let (fijar, mover, eliminar) = (vista.clone(), vista.clone(), vista.clone());
-    menu.item(
-        PopupMenuItem::new(if is_fijada { "Desfijar" } else { "Fijar" })
-            .icon(if is_fijada {
-                IconName::PinOff
-            } else {
-                IconName::Pin
-            })
-            .on_click(move |_, window, cx| {
-                fijar
-                    .update(cx, |v, cx| v.alternar_fijada(id, !is_fijada, window, cx))
-                    .ok();
-            }),
-    )
-    .item(
-        PopupMenuItem::new("Mover a…")
-            .icon(IconName::FolderInput)
-            .on_click(move |_, window, cx| {
-                mover
-                    .update(cx, |v, cx| v.dialogo_mover(nota.clone(), window, cx))
-                    .ok();
-            }),
-    )
-    .separator()
-    .item(
-        PopupMenuItem::new("Eliminar")
-            .icon(IconName::Delete)
-            .on_click(move |_, window, cx| {
-                eliminar
-                    .update(cx, |v, cx| v.confirmar_eliminar(id, window, cx))
-                    .ok();
-            }),
-    )
+    if permisos.puede("actualizar") {
+        let (fijar, mover) = (vista.clone(), vista.clone());
+        let nota = nota.clone();
+        menu = menu
+            .item(
+                PopupMenuItem::new(if is_fijada { "Desfijar" } else { "Fijar" })
+                    .icon(if is_fijada {
+                        IconName::PinOff
+                    } else {
+                        IconName::Pin
+                    })
+                    .on_click(move |_, window, cx| {
+                        fijar
+                            .update(cx, |v, cx| v.alternar_fijada(id, !is_fijada, window, cx))
+                            .ok();
+                    }),
+            )
+            .item(
+                PopupMenuItem::new("Mover a…")
+                    .icon(IconName::FolderInput)
+                    .on_click(move |_, window, cx| {
+                        mover
+                            .update(cx, |v, cx| v.dialogo_mover(nota.clone(), window, cx))
+                            .ok();
+                    }),
+            );
+    }
+    if permisos.puede("eliminar") {
+        let eliminar = vista.clone();
+        menu = menu.separator().item(
+            PopupMenuItem::new("Eliminar")
+                .icon(IconName::Delete)
+                .on_click(move |_, window, cx| {
+                    eliminar
+                        .update(cx, |v, cx| v.confirmar_eliminar(id, window, cx))
+                        .ok();
+                }),
+        );
+    }
+    menu
 }
 
 impl NotasView {
@@ -165,11 +173,13 @@ impl NotasView {
         cx: &mut Context<Self>,
     ) -> E {
         let carpetas = carpetas.clone();
+        let puede_mover = self.permisos.puede("actualizar");
         elemento
             .can_drop(move |valor, _, _| {
-                valor
-                    .downcast_ref::<Arrastrado>()
-                    .is_some_and(|a| a.puede_ir_a(destino, &carpetas))
+                puede_mover
+                    && valor
+                        .downcast_ref::<Arrastrado>()
+                        .is_some_and(|a| a.puede_ir_a(destino, &carpetas))
             })
             .drag_over::<Arrastrado>(|estilo, _, _, cx| {
                 estilo
@@ -253,6 +263,7 @@ impl NotasView {
         let arrastrado = Arrastrado::carpeta(c);
         let vista = cx.entity().downgrade();
         let carpeta = c.clone();
+        let permisos = self.permisos.clone();
         let tarjeta = Self::tarjeta(("carpeta", id as u64), &c.nombre, arrastrado.clone(), cx)
             .child(Icon::new(IconName::Folder).text_color(cx.theme().muted_foreground))
             .child(
@@ -273,40 +284,50 @@ impl NotasView {
                 this.abrir_carpeta(Some(id), window, cx);
             }));
         self.soltable(tarjeta, Some(id), carpetas, cx)
-            .context_menu(move |menu, _, _| {
-                let (renombrar, mover, eliminar) = (vista.clone(), vista.clone(), vista.clone());
-                let carpeta = carpeta.clone();
-                let arrastrado = arrastrado.clone();
-                menu.item(
-                    PopupMenuItem::new("Renombrar…")
-                        .icon(IconName::Pencil)
-                        .on_click(move |_, window, cx| {
-                            renombrar
-                                .update(cx, |v, cx| {
-                                    v.dialogo_carpeta(Some(carpeta.clone()), window, cx)
-                                })
-                                .ok();
-                        }),
-                )
-                .item(
-                    PopupMenuItem::new("Mover a…")
-                        .icon(IconName::FolderInput)
-                        .on_click(move |_, window, cx| {
-                            mover
-                                .update(cx, |v, cx| v.dialogo_mover(arrastrado.clone(), window, cx))
-                                .ok();
-                        }),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new("Eliminar…")
-                        .icon(IconName::Trash)
-                        .on_click(move |_, window, cx| {
-                            eliminar
-                                .update(cx, |v, cx| v.confirmar_eliminar_carpeta(id, window, cx))
-                                .ok();
-                        }),
-                )
+            .context_menu(move |mut menu, _, _| {
+                if permisos.puede("actualizar") {
+                    let (renombrar, mover) = (vista.clone(), vista.clone());
+                    let carpeta = carpeta.clone();
+                    let arrastrado = arrastrado.clone();
+                    menu = menu
+                        .item(
+                            PopupMenuItem::new("Renombrar…")
+                                .icon(IconName::Pencil)
+                                .on_click(move |_, window, cx| {
+                                    renombrar
+                                        .update(cx, |v, cx| {
+                                            v.dialogo_carpeta(Some(carpeta.clone()), window, cx)
+                                        })
+                                        .ok();
+                                }),
+                        )
+                        .item(
+                            PopupMenuItem::new("Mover a…")
+                                .icon(IconName::FolderInput)
+                                .on_click(move |_, window, cx| {
+                                    mover
+                                        .update(cx, |v, cx| {
+                                            v.dialogo_mover(arrastrado.clone(), window, cx)
+                                        })
+                                        .ok();
+                                }),
+                        );
+                }
+                if permisos.puede("eliminar") {
+                    let eliminar = vista.clone();
+                    menu = menu.separator().item(
+                        PopupMenuItem::new("Eliminar…")
+                            .icon(IconName::Trash)
+                            .on_click(move |_, window, cx| {
+                                eliminar
+                                    .update(cx, |v, cx| {
+                                        v.confirmar_eliminar_carpeta(id, window, cx)
+                                    })
+                                    .ok();
+                            }),
+                    );
+                }
+                menu
             })
     }
 
@@ -315,6 +336,7 @@ impl NotasView {
         let is_fijada = n.is_fijada;
         let arrastrado = Arrastrado::nota(id, n.carpeta_id, &n.titulo);
         let vista = cx.entity().downgrade();
+        let permisos = self.permisos.clone();
         Self::tarjeta(
             ("tarjeta-nota", id as u64),
             &n.titulo,
@@ -346,7 +368,9 @@ impl NotasView {
         .on_click(cx.listener(move |this, _, window, cx| {
             this.abrir_por_id(id, window, cx);
         }))
-        .context_menu(move |menu, _, _| acciones_nota(menu, &arrastrado, is_fijada, &vista))
+        .context_menu(move |menu, _, _| {
+            acciones_nota(menu, &arrastrado, is_fijada, &vista, &permisos)
+        })
     }
 
     pub(super) fn cuadricula(&self, cargando: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -361,6 +385,8 @@ impl NotasView {
                         d.flex().justify_center().child(Spinner::new())
                     } else if self.filtro_carpeta.is_some() {
                         d.child("Carpeta vacía. Crea una nota o subcarpeta aquí.")
+                    } else if self.ambito.proyecto_id().is_some() {
+                        d.child("Aún no hay notas en este proyecto.")
                     } else {
                         d.child("Aún no tienes notas.")
                     }
@@ -464,7 +490,7 @@ impl NotasView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !a.puede_ir_a(destino, &self.carpetas) {
+        if self.permisos.niega("actualizar") || !a.puede_ir_a(destino, &self.carpetas) {
             return;
         }
         let api = crate::api(cx);

@@ -1,6 +1,7 @@
 //! Notas: lista ordenada con fijadas arriba o cuadrícula de carpetas (`explorador.rs`), filtros
 //! por carpeta y tags, menú contextual y detalle/editor completo en Markdown, con wikilinks,
-//! enlaces entrantes e historial de versiones.
+//! enlaces entrantes e historial de versiones. La misma vista sirve para las notas personales y
+//! para las de un proyecto (`Ambito`).
 
 mod carpetas;
 mod datos;
@@ -28,10 +29,11 @@ use serde_json::json;
 
 use crate::modelos::{Carpeta, Nota, NotaIndice, Pagina, Referencia, Tag};
 
+pub use datos::Ambito;
 use datos::{
-    OpcionCarpeta, construir_cuerpo_actualizar, construir_cuerpo_crear, extracto_nota,
-    formatear_fecha, hay_cambios, nota_coincide_filtros, opciones_carpeta, ordenar_notas,
-    ruta_listado, validar_titulo,
+    OpcionCarpeta, Permiso, Permisos, construir_cuerpo_actualizar, construir_cuerpo_crear,
+    extracto_nota, formatear_fecha, hay_cambios, nota_coincide_filtros, opciones_carpeta,
+    ordenar_notas, ruta_listado, validar_titulo,
 };
 use wikilinks::{convertir_wikilinks, titulo_de_wikilink};
 
@@ -60,7 +62,17 @@ enum ModoEditor {
     Editar(i64),
 }
 
+/// Se pidió abrir una nota de un proyecto distinto al que muestra la vista.
+pub struct NotaDeProyecto {
+    pub id: i64,
+    pub organizacion_id: i64,
+    pub proyecto_id: i64,
+}
+impl EventEmitter<NotaDeProyecto> for NotasView {}
+
 pub struct NotasView {
+    ambito: Ambito,
+    permisos: Permisos,
     busqueda: Entity<InputState>,
     ultima_busqueda: String,
     filtro_carpeta: Option<i64>,
@@ -72,11 +84,11 @@ pub struct NotasView {
     total: i64,
     /// Cuadrícula de carpetas en vez de lista (preferencia local).
     vista_carpetas: bool,
-    /// Todas las notas personales, sin contenido, para la cuadrícula.
+    /// Todas las notas del ámbito, sin contenido, para la cuadrícula.
     indice: Vec<NotaIndice>,
     seleccion: Option<i64>,
     /// La seleccionada, pedida por id: puede no estar en `notas` (búsqueda global, wikilinks,
-    /// cuadrícula o una nota de proyecto). Si está, manda sobre la copia de `notas`.
+    /// cuadrícula). Si está, manda sobre la copia de `notas`.
     abierta: Option<Nota>,
     /// Nota cuya carga está en curso.
     abriendo: Option<i64>,
@@ -99,6 +111,10 @@ pub struct NotasView {
 
 impl NotasView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::con_ambito(Ambito::Personal, window, cx)
+    }
+
+    pub fn con_ambito(ambito: Ambito, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let busqueda = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar notas…"));
         let filtro_carpeta_select = cx.new(|cx| {
             SelectState::new(
@@ -155,6 +171,8 @@ impl NotasView {
         );
 
         let mut vista = Self {
+            ambito,
+            permisos: Permisos::default(),
             busqueda,
             ultima_busqueda: String::new(),
             filtro_carpeta: None,
@@ -206,17 +224,27 @@ impl NotasView {
         let api = crate::api(cx);
         let busqueda = self.busqueda.read(cx).value().trim().to_string();
         self.ultima_busqueda = busqueda.clone();
-        let ruta = ruta_listado(&busqueda, self.filtro_tag, self.filtro_carpeta);
+        let ambito = self.ambito;
+        let ruta = ambito.filtrar(&ruta_listado(
+            &busqueda,
+            self.filtro_tag,
+            self.filtro_carpeta,
+        ));
         let explorando = self.explorando();
 
         cx.spawn_in(window, async move |this, cx| {
-            let (r_notas, r_indice, r_tags, r_carpetas) = cx
+            let (r_notas, r_indice, r_tags, r_carpetas, r_permisos) = cx
                 .background_spawn(async move {
                     let notas = (!explorando).then(|| api.get::<Pagina<Nota>>(&ruta));
-                    let indice = explorando.then(|| api.get::<Vec<NotaIndice>>("/notas/indice"));
-                    let tags = cargar_catalogos.then(|| api.get::<Pagina<Tag>>("/tags?limite=100"));
-                    let carpetas = cargar_catalogos.then(|| api.get::<Vec<Carpeta>>("/carpetas"));
-                    (notas, indice, tags, carpetas)
+                    let indice = explorando
+                        .then(|| api.get::<Vec<NotaIndice>>(&ambito.filtrar("/notas/indice")));
+                    let tags =
+                        cargar_catalogos.then(|| api.get::<Pagina<Tag>>(&ambito.ruta_tags()));
+                    let carpetas = cargar_catalogos
+                        .then(|| api.get::<Vec<Carpeta>>(&ambito.filtrar("/carpetas")));
+                    let permisos =
+                        cargar_catalogos.then(|| api.get::<Vec<Permiso>>("/permisos/mios"));
+                    (notas, indice, tags, carpetas, permisos)
                 })
                 .await;
 
@@ -226,6 +254,13 @@ impl NotasView {
                 }
                 this.cargando = false;
 
+                match r_permisos {
+                    Some(Ok(lista)) => this.permisos = Permisos::de_lista(lista),
+                    Some(Err(e)) if matches!(e.estado, None | Some(404)) => {
+                        this.permisos = Permisos::Todos;
+                    }
+                    _ => {}
+                }
                 if let Some(Ok(p_tags)) = r_tags {
                     this.tags = p_tags.datos;
                     if let Some(tag_activo) = this.filtro_tag
@@ -261,7 +296,13 @@ impl NotasView {
                         this.indice = indice;
                         this.conciliar_seleccion(window, cx);
                     }
-                    (Some(Err(e)), _) | (_, Some(Err(e))) => this.error = Some(e.mensaje.into()),
+                    (Some(Err(e)), _) | (_, Some(Err(e))) => {
+                        this.error = Some(if e.estado.is_none() && ambito != Ambito::Personal {
+                            "Las notas compartidas necesitan conexión.".into()
+                        } else {
+                            e.mensaje.into()
+                        });
+                    }
                     (None, None) => {}
                 }
                 if matches!(this.modo, ModoEditor::Editar(id) if Some(id) != this.seleccion)
@@ -285,7 +326,7 @@ impl NotasView {
         self.abierta.iter().chain(&self.notas).find(|n| n.id == id)
     }
 
-    /// Carpeta de la nota cuando no está entre las cargadas, que son solo las personales.
+    /// Carpeta de la nota cuando aún no está entre las cargadas.
     fn carpeta_desconocida(&self, id: i64) -> Option<i64> {
         let carpeta_id = self.buscar_nota(id)?.carpeta_id?;
         (!self.carpetas.iter().any(|c| c.id == carpeta_id)).then_some(carpeta_id)
@@ -387,6 +428,20 @@ impl NotasView {
                     return;
                 }
                 match r {
+                    // La de un proyecto se ve en su organización, con sus carpetas y tags.
+                    Ok(nota) if Ambito::de(&nota) != Some(this.ambito) => {
+                        if let (Some(organizacion_id), Some(proyecto_id)) =
+                            (nota.organizacion_id, nota.proyecto_id)
+                        {
+                            cx.emit(NotaDeProyecto {
+                                id,
+                                organizacion_id,
+                                proyecto_id,
+                            });
+                        }
+                        this.elegir_siguiente();
+                        this.cargar_enlaces(cx);
+                    }
                     Ok(nota) => this.abierta = Some(nota),
                     // Sin red pero con una copia a la vista: se sigue viendo.
                     Err(e) if e.estado.is_none() && this.buscar_nota(id).is_some() => {}
@@ -465,7 +520,7 @@ impl NotasView {
     /// Añade una nota recién creada y la abre, aunque no cumpla los filtros; si entretanto se
     /// empezó a editar otra, solo la añade.
     fn incorporar_creada(&mut self, nota: Nota, window: &mut Window, cx: &mut Context<Self>) {
-        if nota.proyecto_id.is_none() {
+        if Ambito::de(&nota) == Some(self.ambito) {
             self.indice.push(NotaIndice::from(&nota));
             if !self.explorando()
                 && nota_coincide_filtros(&nota, self.filtro_tag, self.filtro_carpeta)
@@ -475,7 +530,7 @@ impl NotasView {
                 self.total += 1;
             }
         }
-        if self.modo == ModoEditor::Lectura {
+        if self.modo == ModoEditor::Lectura && Ambito::de(&nota) == Some(self.ambito) {
             self.mostrar_nota(nota, window, cx);
         }
         cx.notify();
@@ -630,7 +685,7 @@ impl NotasView {
 
     /// Abre el formulario completo en el panel derecho para crear una nota nueva.
     pub fn abrir_nueva(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.guardando {
+        if self.guardando || self.permisos.niega("crear") {
             return;
         }
         self.editor_titulo
@@ -675,7 +730,10 @@ impl NotasView {
     }
 
     fn iniciar_edicion_nota(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        if self.guardando || self.modo == ModoEditor::Editar(id) {
+        if self.guardando
+            || self.modo == ModoEditor::Editar(id)
+            || self.permisos.niega("actualizar")
+        {
             return;
         }
         let Some(nota) = self.buscar_nota(id).cloned() else {
@@ -753,7 +811,10 @@ impl NotasView {
         let api = crate::api(cx);
         match modo {
             ModoEditor::Crear => {
-                let cuerpo = construir_cuerpo_crear(&titulo, &contenido, carpeta_id, &tag_ids);
+                let mut cuerpo = construir_cuerpo_crear(&titulo, &contenido, carpeta_id, &tag_ids);
+                if let Some(id) = self.ambito.proyecto_id() {
+                    cuerpo["proyectoId"] = json!(id);
+                }
                 cx.spawn_in(window, async move |this, cx| {
                     let r = cx
                         .background_spawn(async move { api.post::<Nota>("/notas", cuerpo) })
@@ -776,7 +837,7 @@ impl NotasView {
             ModoEditor::Editar(id) => {
                 let actual = self.buscar_nota(id);
                 let color_actual = actual.and_then(|n| n.color.clone());
-                // La que el selector no puede mostrar no cambia (p. ej. la de una nota de proyecto).
+                // La que el selector aún no puede mostrar no cambia.
                 let carpeta_id = self.carpeta_desconocida(id).or(carpeta_id);
                 let cuerpo = construir_cuerpo_actualizar(
                     &titulo,
@@ -923,6 +984,7 @@ impl NotasView {
         let extracto = extracto_nota(&n.contenido, carpeta);
         let arrastrado = explorador::Arrastrado::nota(n.id, n.carpeta_id, &n.titulo);
         let vista = cx.entity().downgrade();
+        let permisos = self.permisos.clone();
 
         v_flex()
             .id(("nota", id as u64))
@@ -974,16 +1036,20 @@ impl NotasView {
             })
             .context_menu(move |menu, _, _| {
                 let vista_editar = vista.clone();
-                let menu = menu.item(
-                    PopupMenuItem::new("Editar")
-                        .icon(IconName::Pencil)
-                        .on_click(move |_, window, cx| {
-                            vista_editar
-                                .update(cx, |v, cx| v.iniciar_edicion_nota(id, window, cx))
-                                .ok();
-                        }),
-                );
-                explorador::acciones_nota(menu, &arrastrado, is_fijada, &vista)
+                let menu = if permisos.puede("actualizar") {
+                    menu.item(
+                        PopupMenuItem::new("Editar")
+                            .icon(IconName::Pencil)
+                            .on_click(move |_, window, cx| {
+                                vista_editar
+                                    .update(cx, |v, cx| v.iniciar_edicion_nota(id, window, cx))
+                                    .ok();
+                            }),
+                    )
+                } else {
+                    menu
+                };
+                explorador::acciones_nota(menu, &arrastrado, is_fijada, &vista, &permisos)
             })
     }
 
@@ -999,6 +1065,7 @@ impl NotasView {
             .map(|t| t.nombre.clone())
             .collect();
         let tiene_metadatos = carpeta.is_some() || !tags_nota.is_empty();
+        let puede_editar = self.permisos.puede("actualizar");
 
         v_flex()
             .id("detalle-nota")
@@ -1041,30 +1108,32 @@ impl NotasView {
                                     .child(format!("Actualizada: {fecha}")),
                             ),
                     )
-                    .child(
-                        Button::new("fijar-nota")
-                            .icon(if is_fijada {
-                                IconName::PinOff
-                            } else {
-                                IconName::Pin
-                            })
-                            .label(if is_fijada { "Desfijar" } else { "Fijar" })
-                            .outline()
-                            .small()
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.alternar_fijada(id, !is_fijada, window, cx);
-                            })),
-                    )
-                    .child(
-                        Button::new("editar-nota")
-                            .icon(IconName::Pencil)
-                            .label("Editar")
-                            .outline()
-                            .small()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.iniciar_edicion(window, cx);
-                            })),
-                    )
+                    .when(puede_editar, |fila| {
+                        fila.child(
+                            Button::new("fijar-nota")
+                                .icon(if is_fijada {
+                                    IconName::PinOff
+                                } else {
+                                    IconName::Pin
+                                })
+                                .label(if is_fijada { "Desfijar" } else { "Fijar" })
+                                .outline()
+                                .small()
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.alternar_fijada(id, !is_fijada, window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("editar-nota")
+                                .icon(IconName::Pencil)
+                                .label("Editar")
+                                .outline()
+                                .small()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.iniciar_edicion(window, cx);
+                                })),
+                        )
+                    })
                     .child(
                         Button::new("historial-nota")
                             .icon(IconName::Clock)
@@ -1073,20 +1142,29 @@ impl NotasView {
                             .tooltip("Historial de versiones")
                             // Creada sin conexión: aún no tiene versiones en el servidor.
                             .disabled(id < 0)
-                            .on_click(cx.listener(move |_, _, window, cx| {
-                                historial::abrir(id, cx.entity().downgrade(), window, cx);
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                let restaurable = this.permisos.puede("actualizar");
+                                historial::abrir(
+                                    id,
+                                    restaurable,
+                                    cx.entity().downgrade(),
+                                    window,
+                                    cx,
+                                );
                             })),
                     )
-                    .child(
-                        Button::new("eliminar-nota")
-                            .icon(IconName::Delete)
-                            .ghost()
-                            .small()
-                            .tooltip("Eliminar")
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.confirmar_eliminar(id, window, cx);
-                            })),
-                    ),
+                    .when(self.permisos.puede("eliminar"), |fila| {
+                        fila.child(
+                            Button::new("eliminar-nota")
+                                .icon(IconName::Delete)
+                                .ghost()
+                                .small()
+                                .tooltip("Eliminar")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.confirmar_eliminar(id, window, cx);
+                                })),
+                        )
+                    }),
             )
             .when(tiene_metadatos, |d| {
                 d.child(
@@ -1115,7 +1193,11 @@ impl NotasView {
                 div()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
-                    .child("Sin contenido. Pulsa Editar para escribir.")
+                    .child(if puede_editar {
+                        "Sin contenido. Pulsa Editar para escribir."
+                    } else {
+                        "Sin contenido."
+                    })
                     .into_any_element()
             } else {
                 let vista = cx.entity().downgrade();
@@ -1183,11 +1265,7 @@ impl NotasView {
             (false, true) => "Crear",
             (false, false) => "Guardar",
         };
-        // Las carpetas y los tags cargados son los personales: no valen para una de proyecto.
-        let es_de_proyecto = matches!(self.modo, ModoEditor::Editar(id)
-            if self.buscar_nota(id).is_some_and(|n| n.proyecto_id.is_some()));
-        let tiene_metadatos =
-            !es_de_proyecto && (!self.carpetas.is_empty() || !self.tags.is_empty());
+        let tiene_metadatos = !self.carpetas.is_empty() || !self.tags.is_empty();
 
         v_flex()
             .id("editor-nota")
@@ -1333,15 +1411,17 @@ impl Render for NotasView {
                                 this.alternar_vista(window, cx);
                             })),
                     )
-                    .child(
-                        Button::new("nueva-nota")
-                            .icon(IconName::Plus)
-                            .small()
-                            .tooltip("Nueva nota")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.abrir_nueva(window, cx);
-                            })),
-                    ),
+                    .when(self.permisos.puede("crear"), |fila| {
+                        fila.child(
+                            Button::new("nueva-nota")
+                                .icon(IconName::Plus)
+                                .small()
+                                .tooltip("Nueva nota")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.abrir_nueva(window, cx);
+                                })),
+                        )
+                    }),
             )
             .child(
                 h_flex()
@@ -1481,13 +1561,17 @@ impl Render for NotasView {
                                         .items_center()
                                         .gap_2()
                                         .child("Selecciona una nota")
-                                        .child(
-                                            Button::new("vacio-nueva-nota")
-                                                .label("Nueva nota")
-                                                .on_click(cx.listener(|this, _, window, cx| {
-                                                    this.abrir_nueva(window, cx);
-                                                })),
-                                        ),
+                                        .when(self.permisos.puede("crear"), |col| {
+                                            col.child(
+                                                Button::new("vacio-nueva-nota")
+                                                    .label("Nueva nota")
+                                                    .on_click(cx.listener(
+                                                        |this, _, window, cx| {
+                                                            this.abrir_nueva(window, cx);
+                                                        },
+                                                    )),
+                                            )
+                                        }),
                                 )
                         }
                     }))),

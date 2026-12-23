@@ -6,10 +6,12 @@ mod datos;
 mod equipos;
 mod formularios;
 mod miembros;
+mod notas;
 mod proyectos;
 mod resumen;
 mod roles;
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
@@ -33,6 +35,7 @@ use crate::modelos::{
     CatalogoPermisosOrganizacion, Equipo, EstadoProyecto, EstadoTarea, InvitacionOrganizacion,
     MiembroOrganizacion, Organizacion, Pagina, Proyecto, RolOrganizacion, Tag, Tarea,
 };
+use crate::notas::NotasView;
 
 use crate::vistas_tareas::{TareasCambiadas, VistasTareas};
 
@@ -45,6 +48,7 @@ pub enum PestanaOrg {
     Resumen,
     Proyectos,
     Tareas,
+    Notas,
     Equipos,
     Metricas,
     Miembros,
@@ -58,6 +62,7 @@ impl PestanaOrg {
             Self::Resumen => "Resumen",
             Self::Proyectos => "Proyectos",
             Self::Tareas => "Tareas",
+            Self::Notas => "Notas",
             Self::Equipos => "Equipos",
             Self::Miembros => "Miembros",
             Self::Roles => "Roles",
@@ -128,6 +133,10 @@ pub struct OrganizacionesView {
     /// Tareas del proyecto abierto o de la organización (pestaña Tareas).
     vistas: Option<(Entity<VistasTareas>, Subscription)>,
     metricas: Option<Entity<MetricasView>>,
+    /// Proyecto elegido en la pestaña Notas.
+    notas_proyecto: Option<i64>,
+    /// Bóveda de cada proyecto visitado: se conservan para no perder lo que se esté editando.
+    notas: HashMap<i64, Entity<NotasView>>,
 
     pub(crate) filtro_tag_equipo: Option<i64>,
     pub(crate) equipo_activo: Option<i64>,
@@ -175,6 +184,8 @@ impl OrganizacionesView {
             proyecto_activo: None,
             vistas: None,
             metricas: None,
+            notas_proyecto: None,
+            notas: HashMap::new(),
             filtro_tag_equipo: None,
             equipo_activo: None,
             tareas_equipo: vec![],
@@ -299,6 +310,23 @@ impl OrganizacionesView {
         self.cargar(window, cx);
     }
 
+    /// Pestaña Notas del proyecto, de cualquier organización.
+    fn ir_a_notas(
+        &mut self,
+        org_id: i64,
+        proyecto_id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.busqueda
+            .update(cx, |e, cx| e.set_value(String::new(), window, cx));
+        self.seleccion = Some(org_id);
+        self.limpiar_detalle();
+        self.pestana = PestanaOrg::Notas;
+        self.notas_proyecto = Some(proyecto_id);
+        self.cargar(window, cx);
+    }
+
     fn seleccionar(&mut self, org_id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if self.seleccion == Some(org_id) {
             return;
@@ -323,6 +351,7 @@ impl OrganizacionesView {
         self.proyecto_activo = None;
         self.vistas = None;
         self.metricas = None;
+        self.notas_proyecto = None;
         self.equipo_activo = None;
         self.tareas_equipo.clear();
         self.filtro_estado_proyecto = None;
@@ -436,6 +465,9 @@ impl OrganizacionesView {
                         }
                         if let Some((vistas, _)) = &this.vistas {
                             vistas.update(cx, |v, cx| v.cargar(window, cx));
+                        }
+                        if this.pestana == PestanaOrg::Notas {
+                            this.recargar_notas(window, cx);
                         }
                         if let Some(eid) = this.equipo_activo {
                             if this.equipos.iter().any(|e| e.id == eid) {
@@ -1034,6 +1066,7 @@ impl OrganizacionesView {
             PestanaOrg::Resumen,
             PestanaOrg::Proyectos,
             PestanaOrg::Tareas,
+            PestanaOrg::Notas,
             PestanaOrg::Equipos,
             PestanaOrg::Metricas,
             PestanaOrg::Miembros,
@@ -1197,6 +1230,7 @@ impl OrganizacionesView {
                         .into_any_element()
                 }
                 PestanaOrg::Metricas => self.metricas(org.id, window, cx).into_any_element(),
+                PestanaOrg::Notas => notas::render_notas(self, &org, window, cx),
                 PestanaOrg::Proyectos => proyectos::render_proyectos(self, &org, cx),
                 PestanaOrg::Equipos => equipos::render_equipos(self, &org, cx),
                 PestanaOrg::Miembros => miembros::render_miembros(self, &org, cx),
@@ -1282,10 +1316,13 @@ impl OrganizacionesView {
                             .small()
                             .selected_index(indice)
                             .children(tabs.iter().map(|t| t.etiqueta()))
-                            .on_click(cx.listener(move |this, i: &usize, _, cx| {
+                            .on_click(cx.listener(move |this, i: &usize, window, cx| {
                                 if let Some(&tab) = tabs_click.get(*i) {
                                     this.pestana = tab;
                                     cx.notify();
+                                    if tab == PestanaOrg::Notas {
+                                        this.recargar_notas(window, cx);
+                                    }
                                 }
                             })),
                     ),

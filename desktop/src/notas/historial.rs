@@ -20,6 +20,7 @@ use crate::modelos::{Nota, VersionNota};
 
 pub struct HistorialView {
     nota_id: i64,
+    restaurable: bool,
     notas: WeakEntity<NotasView>,
     versiones: Vec<VersionNota>,
     cargando: bool,
@@ -31,10 +32,17 @@ pub struct HistorialView {
     restaurando: bool,
 }
 
-pub fn abrir(nota_id: i64, notas: WeakEntity<NotasView>, window: &mut Window, cx: &mut App) {
+pub fn abrir(
+    nota_id: i64,
+    restaurable: bool,
+    notas: WeakEntity<NotasView>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let vista = cx.new(|cx| {
         let mut v = HistorialView {
             nota_id,
+            restaurable,
             notas,
             versiones: vec![],
             cargando: true,
@@ -200,15 +208,19 @@ impl HistorialView {
                             .font_medium()
                             .child(v.titulo.clone()),
                     )
-                    .child(
-                        Button::new("restaurar-version")
-                            .primary()
-                            .small()
-                            .label("Restaurar")
-                            .loading(self.restaurando)
-                            .disabled(self.restaurando)
-                            .on_click(cx.listener(move |this, _, w, cx| this.restaurar(id, w, cx))),
-                    ),
+                    .when(self.restaurable, |fila| {
+                        fila.child(
+                            Button::new("restaurar-version")
+                                .primary()
+                                .small()
+                                .label("Restaurar")
+                                .loading(self.restaurando)
+                                .disabled(self.restaurando)
+                                .on_click(
+                                    cx.listener(move |this, _, w, cx| this.restaurar(id, w, cx)),
+                                ),
+                        )
+                    }),
             )
             .child(
                 div()

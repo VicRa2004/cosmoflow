@@ -253,6 +253,16 @@ pub fn render_detalle_proyecto(
                     h_flex()
                         .gap_1p5()
                         .child(vista.boton_fijar(pid, cx))
+                        .child(
+                            Button::new("notas-proyecto")
+                                .outline()
+                                .small()
+                                .icon(IconName::StickyNote)
+                                .label("Notas")
+                                .on_click(cx.listener(move |this, _, w, cx| {
+                                    this.abrir_notas_de(pid, w, cx);
+                                })),
+                        )
                         .when(puede_editar, |row| {
                             row.child(
                                 Button::new("editar-proyecto-det")
