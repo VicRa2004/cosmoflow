@@ -27,6 +27,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 
 ### Seguridad
 - Parches de vulnerabilidades de producción en dependencias del monorepo.
+- El rol `USUARIO` ya no puede listar a los demás usuarios: exponía el nombre y el email de todos (migración incluida).
 
 ### Corregido
 - Cliente de escritorio: crear una tarea dentro de un equipo o proyecto daba error.
