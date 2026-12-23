@@ -98,6 +98,7 @@ El porqué de las reglas no negociables está en `docs/decisions/`. Leer el ADR 
 - [0005 — Zustand solo para la sesión](docs/decisions/0005-zustand-solo-sesion.md)
 - [0006 — Contenedor propio en lugar de TSyringe](docs/decisions/0006-contenedor-propio.md)
 - [0007 — Chats dentro de organizaciones, equipos y proyectos](docs/decisions/0007-chats-de-organizacion.md)
+- [0009 — Clientes de soporte: miembros que cuentan como ajenos](docs/decisions/0009-clientes-de-soporte.md)
 
 ## Estructura
 
