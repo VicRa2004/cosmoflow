@@ -50,6 +50,9 @@ pub struct Estado {
     /// Dueño de `respuestas` y `cola`.
     pub usuario_id: Option<i64>,
     pub respuestas: BTreeMap<String, Value>,
+    /// Orden en que llegó cada listado de tareas: dice cuál de dos copias es la reciente.
+    turnos: BTreeMap<String, u64>,
+    ultimo_turno: u64,
     pub cola: Vec<Operacion>,
     ultimo_local: i64,
     /// `tareas:-3` → id real, para resolver lo que se encoló después de crear.
@@ -248,18 +251,33 @@ impl Estado {
     pub fn cerrar_sesion(&mut self) {
         self.usuario = None;
         self.respuestas.clear();
+        self.turnos.clear();
         self.guardar();
     }
 
     /// Guarda la respuesta de un `GET`. Devuelve `false` si no cambió nada.
     pub fn guardar_respuesta(&mut self, ruta: &str, valor: &Value) -> bool {
         // Las búsquedas se resuelven filtrando el listado guardado.
-        if !se_guarda(ruta) || self.respuestas.get(ruta) == Some(valor) {
+        if !se_guarda(ruta) {
             return false;
+        }
+        // Aunque no cambie, pasa a ser la más reciente.
+        let renovada = matches!(
+            ruta.split('?').next(),
+            Some("/tareas" | "/tareas/pendientes")
+        ) && self.turnos.get(ruta) != Some(&self.ultimo_turno);
+        if renovada {
+            self.ultimo_turno += 1;
+            self.turnos.insert(ruta.to_string(), self.ultimo_turno);
+        }
+        if self.respuestas.get(ruta) == Some(valor) {
+            return renovada;
         }
         self.respuestas.insert(ruta.to_string(), valor.clone());
         while self.respuestas.len() > MAX_RESPUESTAS {
-            self.respuestas.pop_first();
+            if let Some((descartada, _)) = self.respuestas.pop_first() {
+                self.turnos.remove(&descartada);
+            }
         }
         true
     }
@@ -304,7 +322,7 @@ impl Estado {
     }
 
     /// `/tareas` o `/tareas/pendientes` con filtros u orden, resueltos sobre el listado
-    /// guardado del mismo contexto. `None` si la ruta no filtra o no hay de dónde partir.
+    /// guardado del mismo contexto, completado con la respuesta guardada de la ruta. `None` si la ruta no filtra o no hay de dónde partir.
     fn filtrar_tareas(&self, ruta: &str) -> Option<Value> {
         let camino = ruta.split('?').next()?;
         let contexto: &[&str] = match camino {
@@ -332,11 +350,24 @@ impl Estado {
         if filtros.is_empty() {
             return None;
         }
-        let (base_ruta, guardada) = self.respuestas.iter().find(|(r, _)| {
-            let (b, f) = separar(r);
-            r.split('?').next() == Some(camino) && b == base && f.is_empty()
-        })?;
-        let mut valor = self.aplicar_cola(base_ruta, guardada.clone());
+        let turno = |r: &str| self.turnos.get(r).copied().unwrap_or(0);
+        let (base_ruta, guardada) = self
+            .respuestas
+            .iter()
+            .filter(|(r, _)| {
+                let (b, f) = separar(r);
+                r.split('?').next() == Some(camino) && b == base && f.is_empty()
+            })
+            .max_by_key(|(r, _)| turno(r))?;
+        let valor = match self.respuestas.get(ruta) {
+            // En empate (copia de una versión anterior) manda la de la propia ruta.
+            Some(exacta) if turno(ruta) >= turno(base_ruta) => {
+                self.completar(exacta.clone(), guardada, false)
+            }
+            Some(exacta) => self.completar(guardada.clone(), exacta, true),
+            None => guardada.clone(),
+        };
+        let mut valor = self.aplicar_cola(base_ruta, valor);
         let lista = lista_mut(&mut valor)?;
         lista.retain(|t| filtros.iter().all(|(k, v)| cumple(t, k, v)));
         let orden = filtros.iter().find(|(k, _)| k == "orden");
@@ -346,6 +377,31 @@ impl Estado {
             valor["totalElementos"] = json!(total);
         }
         Some(valor)
+    }
+
+    /// Añade a la copia `reciente` lo que solo está en la `vieja` y aquella no puede saber: lo
+    /// que tiene cambios en cola (puede pasar a cumplir el filtro) y, si `reciente` es el
+    /// listado sin filtrar y llegó cortado, lo que quedó fuera. Lo demás que le falta se borró o
+    /// ya no cumple.
+    fn completar(&self, mut reciente: Value, vieja: &Value, es_base: bool) -> Value {
+        let total = reciente.get("totalElementos").and_then(Value::as_u64);
+        let mut vieja = vieja.clone();
+        let (Some(lista), Some(otras)) = (lista_mut(&mut reciente), lista_mut(&mut vieja)) else {
+            return reciente;
+        };
+        let cortada = es_base && total.is_some_and(|t| t > lista.len() as u64);
+        for t in otras.drain(..) {
+            let id = id_de(&t);
+            let en_cola = || {
+                self.cola
+                    .iter()
+                    .any(|o| o.entidad == "tareas" && Some(o.id) == id)
+            };
+            if (cortada || en_cola()) && !lista.iter().any(|x| id_de(x) == id) {
+                lista.push(t);
+            }
+        }
+        reciente
     }
 
     /// Un elemento por id, buscado en todo lo guardado y con sus cambios pendientes aplicados.
@@ -872,6 +928,70 @@ mod tests {
             e.leer("/tareas?limite=100&asignadas=true&estado=pendiente")
                 .is_none()
         );
+    }
+
+    fn ids_de(e: &Estado, ruta: &str) -> Vec<i64> {
+        e.leer(ruta).unwrap()["datos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(id_de)
+            .collect()
+    }
+
+    fn listado(tareas: &[(i64, &str)]) -> Value {
+        let datos: Vec<_> = tareas
+            .iter()
+            .map(|(id, estado)| json!({ "id": id, "titulo": "t", "estado": estado }))
+            .collect();
+        json!({ "totalElementos": datos.len(), "datos": datos })
+    }
+
+    #[test]
+    fn la_copia_filtrada_mas_nueva_no_se_pierde_con_cambios_en_cola() {
+        const FILTRADA: &str = "/tareas?limite=100&estado=pendiente";
+        let mut e = Estado::default();
+        e.guardar_respuesta(
+            "/tareas?limite=100",
+            &listado(&[(1, "en_progreso"), (2, "pendiente"), (3, "pendiente")]),
+        );
+        // Después: 1 volvió a pendiente, 2 se borró y 3 ya no cumple; 4 y 5 son nuevas.
+        e.guardar_respuesta(
+            FILTRADA,
+            &listado(&[(1, "pendiente"), (4, "pendiente"), (5, "pendiente")]),
+        );
+        encolar(
+            &mut e,
+            "PUT",
+            "/tareas/4",
+            json!({ "estado": "en_progreso" }),
+        )
+        .unwrap();
+        assert_eq!(ids_de(&e, FILTRADA), [1, 5]);
+        // Lo que la cola mete en el filtro se toma del listado, aunque sea viejo.
+        encolar(&mut e, "PUT", "/tareas/3", json!({ "estado": "pendiente" })).unwrap();
+        assert_eq!(ids_de(&e, FILTRADA), [1, 3, 5]);
+        encolar(&mut e, "DELETE", "/tareas/5", Value::Null).unwrap();
+        assert_eq!(ids_de(&e, FILTRADA), [1, 3]);
+    }
+
+    #[test]
+    fn el_listado_mas_nuevo_manda_sobre_la_copia_filtrada() {
+        const FILTRADA: &str = "/tareas/pendientes?limite=100&tipo=personal";
+        const BASE: &str = "/tareas/pendientes?limite=100";
+        let mut e = Estado::default();
+        e.guardar_respuesta(BASE, &listado(&[(1, "pendiente"), (2, "pendiente")]));
+        e.guardar_respuesta(FILTRADA, &listado(&[(1, "pendiente"), (2, "pendiente")]));
+        // La 2 se borró y el listado se volvió a pedir después que la filtrada.
+        e.guardar_respuesta(BASE, &listado(&[(1, "pendiente")]));
+        encolar(&mut e, "POST", "/tareas", json!({ "titulo": "n" })).unwrap();
+        assert_eq!(ids_de(&e, FILTRADA), [-1, 1]);
+        // Si llegó cortado, lo que quedó fuera sigue en la copia filtrada.
+        e.guardar_respuesta(
+            BASE,
+            &json!({ "totalElementos": 2, "datos": [{ "id": 1, "estado": "pendiente" }] }),
+        );
+        assert_eq!(ids_de(&e, FILTRADA), [-1, 1, 2]);
     }
 
     #[test]
