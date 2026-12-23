@@ -66,6 +66,7 @@ describe("Invitaciones (e2e)", () => {
 		});
 		expect(await consulta.json()).toEqual({
 			nombreOrganizacion: "Acme",
+			tipo: "interno",
 			email: "beto@inv.dev",
 			isVigente: true,
 		});

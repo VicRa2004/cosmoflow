@@ -1,4 +1,11 @@
 import { env } from "@/core/config/env";
+import {
+	CambiarProyectosClienteUseCase,
+	ObtenerClientesUseCase,
+	RevocarClienteUseCase,
+} from "./application/useCases/ClientesUseCases";
+import { ClienteController } from "./infrastructure/http/controllers/ClienteController";
+import { ClienteRouter } from "./infrastructure/http/routes/ClienteRouter";
 import type { AppModule } from "@/core/shared/infrastructure/di/AppModule";
 import { TOKENS } from "@/core/shared/infrastructure/di/tokens";
 import { AUTH_TOKENS } from "@/modules/auth";
@@ -118,6 +125,22 @@ export const organizacionModule: AppModule = {
 		const emisor = new EmisorInvitaciones(
 			container.get(TOKENS.Mailer),
 			env.APP_URL,
+		);
+		app.route(
+			"/api/organizaciones",
+			new ClienteRouter(
+				authMiddleware,
+				guard,
+				new ClienteController({
+					obtenerTodos: new ObtenerClientesUseCase(repo),
+					cambiarProyectos: new CambiarProyectosClienteUseCase(repo),
+					revocar: new RevocarClienteUseCase(repo),
+					invitar: new InvitarUseCase(repo, invitaciones, emisor),
+					invitaciones: new ObtenerInvitacionesUseCase(repo, invitaciones),
+					reenviar: new ReenviarInvitacionUseCase(repo, invitaciones, emisor),
+					cancelar: new CancelarInvitacionUseCase(repo, invitaciones),
+				}),
+			).router,
 		);
 		app.route(
 			"/api/organizaciones",

@@ -1,5 +1,6 @@
 import type { InvitacionRepository } from "../../domain/repository/InvitacionRepository";
 import type { OrganizacionRepository } from "../../domain/repository/OrganizacionRepository";
+import type { TipoMiembro } from "../../domain/Miembro";
 import { buscarInvitacionPendiente } from "./buscarInvitacionPendiente";
 
 export class CancelarInvitacionUseCase {
@@ -12,6 +13,7 @@ export class CancelarInvitacionUseCase {
 		usuarioId: number,
 		organizacionId: number,
 		id: number,
+		tipo: TipoMiembro = "interno",
 	): Promise<void> {
 		const { invitacion } = await buscarInvitacionPendiente(
 			{
@@ -21,6 +23,7 @@ export class CancelarInvitacionUseCase {
 			usuarioId,
 			organizacionId,
 			id,
+			tipo,
 		);
 		invitacion.responder("cancelada");
 		await this.invitacionRepository.actualizar(invitacion);

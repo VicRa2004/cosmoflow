@@ -1,4 +1,5 @@
 import { InvitacionDuplicadaError } from "../../domain/error/InvitacionDuplicadaError";
+import { ProyectoNoEncontradoError } from "../../domain/error/ProyectoNoEncontradoError";
 import { YaEsMiembroError } from "../../domain/error/YaEsMiembroError";
 import { Invitacion } from "../../domain/Invitacion";
 import type { InvitacionRepository } from "../../domain/repository/InvitacionRepository";
@@ -7,8 +8,9 @@ import type { InvitacionDto } from "../dtos/InvitacionDto";
 import { InvitacionMapper } from "../mappers/InvitacionMapper";
 import type { EmisorInvitaciones } from "../services/EmisorInvitaciones";
 import { buscarConPermiso } from "./buscarConPermiso";
+import { permisoInvitar } from "./permisoInvitar";
 
-/** Invita por correo a una organización (RN-12). Solo el administrador. */
+/** Invita por correo a una organización (RN-12), como interno o como cliente. */
 export class InvitarUseCase {
 	constructor(
 		private readonly organizacionRepository: OrganizacionRepository,
@@ -20,12 +22,15 @@ export class InvitarUseCase {
 		usuarioId: number,
 		organizacionId: number,
 		email: string,
+		cliente?: { proyectoIds: number[] },
 	): Promise<InvitacionDto> {
+		const tipo = cliente ? "cliente" : "interno";
+		const proyectoIds = [...new Set(cliente?.proyectoIds)];
 		const { organizacion } = await buscarConPermiso(
 			this.organizacionRepository,
 			usuarioId,
 			organizacionId,
-			"miembros:invitar",
+			permisoInvitar(tipo),
 		);
 		if (
 			await this.organizacionRepository.esMiembroPorEmail(organizacionId, email)
@@ -40,10 +45,26 @@ export class InvitarUseCase {
 		) {
 			throw new InvitacionDuplicadaError();
 		}
+		if (
+			cliente &&
+			!(await this.organizacionRepository.sonProyectos(
+				organizacionId,
+				proyectoIds,
+			))
+		) {
+			throw new ProyectoNoEncontradoError();
+		}
 
 		const { token, tokenHash, expiraEn } = this.emisor.nuevoToken();
 		const creada = await this.invitacionRepository.crear(
-			Invitacion.crear({ organizacionId, email, tokenHash, expiraEn }),
+			Invitacion.crear({
+				organizacionId,
+				email,
+				tokenHash,
+				expiraEn,
+				tipo,
+				proyectoIds,
+			}),
 		);
 		await this.emisor.enviar(
 			creada.getEmail(),

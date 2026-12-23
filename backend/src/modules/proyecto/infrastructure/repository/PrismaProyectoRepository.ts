@@ -191,7 +191,7 @@ export class PrismaProyectoRepository implements ProyectoRepository {
 	async sonMiembros(organizacionId: number, usuarioIds: number[]) {
 		const unicos = [...new Set(usuarioIds)];
 		const encontrados = await prisma.miembroOrganizacion.count({
-			where: { organizacionId, usuarioId: { in: unicos } },
+			where: { tipo: "interno", organizacionId, usuarioId: { in: unicos } },
 		});
 		return encontrados === unicos.length;
 	}

@@ -28,7 +28,7 @@ export function tareasCsv(tareas: DatosExportados["tareas"]): string {
 	return [COLUMNAS.join(","), ...filas].join("\r\n");
 }
 
-/** Notas en `.md` dentro de `notas/` (con sus carpetas), perfil, tareas en JSON/CSV y recordatorios en JSON. */
+/** Notas en `.md` dentro de `notas/` (con sus carpetas), perfil, tareas en JSON/CSV, recordatorios y tickets en JSON. */
 export function archivosExportacion(
 	datos: DatosExportados,
 ): Record<string, Uint8Array> {
@@ -37,6 +37,13 @@ export function archivosExportacion(
 		"tareas.json": strToU8(JSON.stringify(datos.tareas, null, 2)),
 		"tareas.csv": strToU8(tareasCsv(datos.tareas)),
 		"recordatorios.json": strToU8(JSON.stringify(datos.recordatorios, null, 2)),
+		"tickets.json": strToU8(
+			JSON.stringify(
+				{ tickets: datos.tickets, mensajes: datos.mensajesTicket },
+				null,
+				2,
+			),
+		),
 	};
 	for (const [ruta, bytes] of Object.entries(
 		archivosZip(datos.notas, datos.carpetas, null),

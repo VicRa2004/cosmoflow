@@ -18,6 +18,11 @@ export const ETIQUETA_PERMISO: Record<PermisoOrganizacion, string> = {
 		"Gestionar las plantillas de tareas de la organización",
 	"tareas:asignar":
 		"Reasignar cualquier tarea de la organización, equipos incluidos",
+	"tickets:ver": "Ver los tickets de soporte",
+	"tickets:gestionar":
+		"Atender los tickets (responder, asignar y cambiar estado)",
+	"tickets:configurar": "Configurar el soporte y sus categorías",
+	"clientes:invitar": "Invitar y gestionar clientes",
 };
 
 /** Solo oculta en la interfaz: quien decide es siempre el backend. */

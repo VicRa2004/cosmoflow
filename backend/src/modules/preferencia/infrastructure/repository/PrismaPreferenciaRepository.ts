@@ -21,7 +21,10 @@ export class PrismaPreferenciaRepository implements PreferenciaRepository {
 			where: {
 				id: { in: ids },
 				deletedAt: null,
-				organizacion: { deletedAt: null, miembros: esMiembro },
+				organizacion: {
+					deletedAt: null,
+					miembros: { some: { usuarioId, tipo: "interno" } },
+				},
 				OR: [
 					{
 						organizacion: {

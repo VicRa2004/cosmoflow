@@ -43,12 +43,30 @@ export interface RecordatorioExportado {
 	updatedAt: Date | null;
 }
 
+export interface TicketExportado {
+	id: number;
+	numero: number;
+	titulo: string;
+	descripcion: string;
+	estado: string;
+	organizacionId: number;
+	createdAt: Date;
+}
+
 export interface DatosExportados {
 	perfil: { fechaNacimiento: string | null };
 	tareas: TareaExportada[];
 	notas: NotaExportada[];
 	carpetas: { id: number; nombre: string; padreId: number | null }[];
 	recordatorios: RecordatorioExportado[];
+	/** Los que abrió. */
+	tickets: TicketExportado[];
+	mensajesTicket: {
+		id: number;
+		ticketId: number;
+		contenido: string;
+		createdAt: Date;
+	}[];
 }
 
 /** Datos del propio usuario para exportarlos o darse de baja. */

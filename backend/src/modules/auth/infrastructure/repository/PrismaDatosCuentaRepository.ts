@@ -76,6 +76,11 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 		await prisma.claveIdempotencia.deleteMany(delUsuario);
 		await prisma.usuarioRol.deleteMany(delUsuario);
 		await prisma.usuarioPermiso.deleteMany(delUsuario);
+		// Los tickets son de la organización: se quedan, solo dejan de estar asignados.
+		await prisma.ticket.updateMany({
+			where: { asignadoAId: usuarioId },
+			data: { asignadoAId: null },
+		});
 
 		// La fila se queda (borrado lógico) porque la referencian sus tareas, notas y
 		// comentarios compartidos; se anonimiza y libera el email.
@@ -101,8 +106,8 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 	}
 
 	async exportar(usuarioId: number): Promise<DatosExportados> {
-		const [usuario, tareas, notas, carpetas, recordatorios] = await Promise.all(
-			[
+		const [usuario, tareas, notas, carpetas, recordatorios, tickets, mensajes] =
+			await Promise.all([
 				prisma.usuario.findUniqueOrThrow({
 					where: { id: usuarioId },
 					select: { fechaNacimiento: true },
@@ -168,8 +173,30 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 						updatedAt: true,
 					},
 				}),
-			],
-		);
+				prisma.ticket.findMany({
+					where: { creadoPorId: usuarioId },
+					orderBy: { id: "asc" },
+					select: {
+						id: true,
+						numero: true,
+						titulo: true,
+						descripcion: true,
+						estado: true,
+						organizacionId: true,
+						createdAt: true,
+					},
+				}),
+				prisma.ticketMensaje.findMany({
+					where: { autorId: usuarioId },
+					orderBy: { id: "asc" },
+					select: {
+						id: true,
+						ticketId: true,
+						contenido: true,
+						createdAt: true,
+					},
+				}),
+			]);
 		return {
 			perfil: {
 				fechaNacimiento:
@@ -179,6 +206,8 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 			notas,
 			carpetas,
 			recordatorios,
+			tickets,
+			mensajesTicket: mensajes,
 		};
 	}
 }

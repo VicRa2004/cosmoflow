@@ -1,5 +1,6 @@
 import type { Paginacion } from "@/core/shared/domain/Paginacion";
-import type { Miembro } from "../Miembro";
+import type { Cliente } from "../Cliente";
+import type { Miembro, TipoMiembro } from "../Miembro";
 import type { Organizacion } from "../Organizacion";
 
 export interface OrganizacionFiltros {
@@ -20,6 +21,7 @@ export interface OrganizacionDelMiembro {
 
 /**
  * Las lecturas van acotadas a las organizaciones de las que `usuarioId` es miembro
+ * interno (un cliente cuenta como ajeno, ADR 0009)
  * e ignoran las borradas: para quien no es miembro, la organización no existe (404, RN-90).
  */
 export interface OrganizacionRepository {
@@ -34,15 +36,41 @@ export interface OrganizacionRepository {
 	/** Crea la organización con `adminId` como primer miembro y administrador (RN-10, RN-11). */
 	crear: (data: Organizacion, adminId: number) => Promise<Organizacion>;
 	actualizar: (data: Organizacion) => Promise<Organizacion>;
-	/** `true` si el usuario vivo con ese email ya es miembro. */
+	/** `true` si el usuario vivo con ese email ya pertenece, como interno o cliente. */
 	esMiembroPorEmail: (
 		organizacionId: number,
 		email: string,
 	) => Promise<boolean>;
-	/** No hace nada si ya lo es. */
-	agregarMiembro: (organizacionId: number, usuarioId: number) => Promise<void>;
-	/** Miembros con usuario vivo: el admin primero y luego por nombre. */
+	/**
+	 * No cambia el tipo de quien ya pertenece y devuelve el que queda. A un cliente
+	 * le da además acceso a `proyectoIds`.
+	 */
+	agregarMiembro: (
+		organizacionId: number,
+		usuarioId: number,
+		tipo: TipoMiembro,
+		proyectoIds: number[],
+	) => Promise<TipoMiembro>;
+	/** Miembros internos con usuario vivo: el admin primero y luego por nombre. */
 	buscarMiembros: (organizacionId: number) => Promise<Miembro[]>;
+	/** `true` si todos son proyectos vivos de la organización. */
+	sonProyectos: (
+		organizacionId: number,
+		proyectoIds: number[],
+	) => Promise<boolean>;
+	/** Clientes con usuario vivo y sus proyectos vivos, por nombre. */
+	buscarClientes: (organizacionId: number) => Promise<Cliente[]>;
+	/** `false` si no es cliente. */
+	cambiarProyectosCliente: (
+		organizacionId: number,
+		usuarioId: number,
+		proyectoIds: number[],
+	) => Promise<boolean>;
+	/** Borra su membresía y sus accesos; sus tickets se quedan. `false` si no es cliente. */
+	revocarCliente: (
+		organizacionId: number,
+		usuarioId: number,
+	) => Promise<boolean>;
 	quitarMiembro: (organizacionId: number, usuarioId: number) => Promise<void>;
 	/** Pasa el puesto de administrador de un miembro a otro (RN-11). */
 	delegarAdministracion: (

@@ -22,6 +22,12 @@ const EXENTOS: Record<string, string> = {
 	TareaResponsable: "relación",
 	RecordatorioDestinatario: "relación",
 	TareaMencion: "relación",
+	AccesoClienteProyecto: "relación",
+	TicketTarea: "relación",
+	// Soporte: un ticket se cierra, no se borra; su historial va con él (ADR 0009).
+	Ticket: "no se borra: se cierra (`estado`)",
+	TicketMensaje: "conversación del ticket: no se borra",
+	TicketEvento: "historial del ticket, nunca se borra",
 	// Técnicas: no son datos del usuario y caducan o se purgan solas.
 	RefreshToken: "técnica",
 	TokenCuenta: "técnica",
