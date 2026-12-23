@@ -18,8 +18,12 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::arrastre_tareas::{
+    Cambio, EnVuelo, Extremo, TareaArrastrada, VistaArrastrable, desplazar_fechas, soltar,
+};
 use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{EstadoTarea, Pagina, Prioridad, Tarea};
+use crate::tareas::duplicar::puede_en_tareas;
 use crate::vistas_tareas::TareasCambiadas;
 
 const DIAS_SEMANA_CORTOS: [&str; 7] = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -224,6 +228,12 @@ pub(crate) fn etiqueta_vencimiento(
     }
 }
 
+/// Cada tarea va en su vencimiento o, sin él, en su inicio (como en la web).
+fn dia_de(t: &Tarea) -> Option<FechaCivil> {
+    let fecha = |f: &Option<String>| f.as_deref().and_then(FechaCivil::parsear);
+    fecha(&t.fecha_vencimiento).or_else(|| fecha(&t.fecha_inicio))
+}
+
 /// Agrupa las tareas abiertas por su fecha de vencimiento (o de inicio si no tiene vencimiento).
 pub(crate) fn agrupar_tareas_por_dia(tareas: Vec<Tarea>) -> BTreeMap<String, Vec<Tarea>> {
     let mut por_dia: BTreeMap<String, Vec<Tarea>> = BTreeMap::new();
@@ -231,12 +241,7 @@ pub(crate) fn agrupar_tareas_por_dia(tareas: Vec<Tarea>) -> BTreeMap<String, Vec
         if !t.estado.is_abierta() {
             continue;
         }
-        let dia_raw = t
-            .fecha_vencimiento
-            .as_deref()
-            .filter(|s| !s.trim().is_empty())
-            .or_else(|| t.fecha_inicio.as_deref().filter(|s| !s.trim().is_empty()));
-        let Some(dia) = dia_raw.and_then(FechaCivil::parsear) else {
+        let Some(dia) = dia_de(&t) else {
             continue;
         };
         por_dia.entry(dia.formatear()).or_default().push(t);
@@ -382,6 +387,9 @@ pub struct CalendarioView {
     cargando: bool,
     error: Option<SharedString>,
     revision: u64,
+    /// `tareas:actualizar`: sin él no se arrastran tareas.
+    puede_mover: bool,
+    en_vuelo: EnVuelo,
     _cambios: Subscription,
 }
 
@@ -405,10 +413,45 @@ impl CalendarioView {
             cargando: false,
             error: None,
             revision: 0,
+            puede_mover: false,
+            en_vuelo: EnVuelo::default(),
             _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
+        vista.cargar_permiso(cx);
         vista
+    }
+
+    fn cargar_permiso(&self, cx: &mut Context<Self>) {
+        let api = crate::api(cx);
+        cx.spawn(async move |this, cx| {
+            let puede = cx
+                .background_spawn(async move { puede_en_tareas(&api, "actualizar") })
+                .await;
+            this.update(cx, |this, cx| {
+                this.puede_mover = puede;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn mover_al_dia(
+        &mut self,
+        id: i64,
+        dia: FechaCivil,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(t) = self.tarea_local(id) else {
+            return;
+        };
+        // Se mueven las fechas que tenga, conservando la duración (como la web).
+        let dias = dia_de(&t).map_or(0, |actual| dia.diferencia_dias(actual));
+        if let Some((inicio, vence)) = desplazar_fechas(&t, dias, Extremo::Ambos) {
+            soltar(self, id, Cambio::Fechas(inicio, vence), window, cx);
+        }
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -467,8 +510,11 @@ impl CalendarioView {
                 }
                 this.cargando = false;
                 match r {
-                    Ok(tareas) => {
+                    Ok(mut tareas) => {
                         this.error = None;
+                        for t in &mut tareas {
+                            this.en_vuelo.aplicar(t);
+                        }
                         this.por_dia = agrupar_tareas_por_dia(tareas);
                     }
                     Err(e) if !silenciosa => this.error = Some(e.mensaje.into()),
@@ -687,11 +733,10 @@ impl CalendarioView {
                             let es_hoy = fecha == hoy;
                             let seleccionada = fecha == self.seleccionado;
                             let vencida = fecha < hoy && total_dia > 0;
-                            let previews: Vec<String> = tareas
-                                .map(|lista| {
-                                    lista.iter().take(2).map(|t| t.titulo.clone()).collect()
-                                })
+                            let previews: Vec<Tarea> = tareas
+                                .map(|lista| lista.iter().take(2).cloned().collect())
                                 .unwrap_or_default();
+                            let puede_mover = self.puede_mover;
 
                             v_flex()
                                 .id(("cal-dia", fecha.clave_id()))
@@ -712,6 +757,21 @@ impl CalendarioView {
                                     d.bg(cx.theme().muted.opacity(0.25))
                                 })
                                 .hover(|d| d.bg(cx.theme().accent.opacity(0.35)))
+                                .when(puede_mover, |d| {
+                                    d.drag_over::<TareaArrastrada>(move |estilo, a, _, cx| {
+                                        if dia_de(&a.0) == Some(fecha) {
+                                            return estilo;
+                                        }
+                                        estilo
+                                            .bg(cx.theme().drop_target)
+                                            .border_color(cx.theme().drag_border)
+                                    })
+                                    .on_drop(cx.listener(
+                                        move |this, a: &TareaArrastrada, window, cx| {
+                                            this.mover_al_dia(a.0.id, fecha, window, cx)
+                                        },
+                                    ))
+                                })
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.seleccionar_dia(fecha, window, cx);
                                 }))
@@ -764,8 +824,15 @@ impl CalendarioView {
                                         .min_h_0()
                                         .overflow_hidden()
                                         .gap_0p5()
-                                        .children(previews.into_iter().map(|titulo| {
+                                        .children(previews.into_iter().map(|t| {
+                                            let titulo = t.titulo.clone();
                                             div()
+                                                .id(("cal-previa", t.id as u64))
+                                                .when(puede_mover, |d| {
+                                                    d.on_drag(TareaArrastrada(t), |a, _, _, cx| {
+                                                        cx.new(|_| a.clone())
+                                                    })
+                                                })
                                                 .px_1p5()
                                                 .py_0p5()
                                                 .rounded(cx.theme().radius / 2.)
@@ -924,6 +991,11 @@ impl CalendarioView {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.abrir_detalle(tarea_detalle.clone(), window, cx);
             }))
+            .when(self.puede_mover, |d| {
+                d.on_drag(TareaArrastrada(t.clone()), |a, _, _, cx| {
+                    cx.new(|_| a.clone())
+                })
+            })
             .child(
                 Checkbox::new(("cal-check", id as u64))
                     .checked(completada)
@@ -969,6 +1041,36 @@ impl CalendarioView {
     }
 }
 
+impl VistaArrastrable for CalendarioView {
+    fn en_vuelo(&mut self) -> &mut EnVuelo {
+        &mut self.en_vuelo
+    }
+
+    fn tarea_local(&self, id: i64) -> Option<Tarea> {
+        self.por_dia
+            .values()
+            .flatten()
+            .find(|t| t.id == id)
+            .cloned()
+    }
+
+    fn modificar(&mut self, f: &mut dyn FnMut(&mut Tarea)) {
+        let mut tareas: Vec<Tarea> = std::mem::take(&mut self.por_dia)
+            .into_values()
+            .flatten()
+            .collect();
+        tareas.iter_mut().for_each(f);
+        self.por_dia = agrupar_tareas_por_dia(tareas);
+    }
+
+    fn guardado(&mut self, bien: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if bien {
+            cx.emit(TareasCambiadas);
+        }
+        self.refrescar(window, cx);
+    }
+}
+
 impl Render for CalendarioView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let hoy = FechaCivil::hoy_utc();
@@ -1011,6 +1113,7 @@ mod tests {
             subtareas: Vec::<Subtarea>::new(),
             bloqueada: false,
             revisor_ids: vec![],
+            dependencias: vec![],
         }
     }
 

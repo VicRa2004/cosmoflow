@@ -975,6 +975,7 @@ mod tests {
             subtareas: Vec::<Subtarea>::new(),
             bloqueada: false,
             revisor_ids: vec![],
+            dependencias: vec![],
         }
     }
 

@@ -2,7 +2,7 @@
 //! estado. Con «Seleccionar» (o Ctrl/Cmd+clic) se eligen varias para cambiar estado,
 //! prioridad o eliminarlas en lote.
 
-mod duplicar;
+pub(crate) mod duplicar;
 
 use std::rc::Rc;
 
@@ -24,6 +24,9 @@ use gpui_kit::*;
 use serde_json::json;
 
 use crate::adjuntos_tarea::AdjuntosTarea;
+use crate::arrastre_tareas::{
+    EnVuelo, TareaArrastrada, VistaArrastrable, motivo_no_mover, mover_estado,
+};
 use crate::conversacion_tarea::ConversacionTarea;
 use crate::editor_tarea::{self, Ambito, color_hex};
 use crate::eventos::{Recurso, al_cambiar};
@@ -137,6 +140,9 @@ pub struct TareasView {
     duplicada: Option<i64>,
     duplicando: bool,
     puede_duplicar: bool,
+    /// `tareas:actualizar`: sin él no se arrastra ni se mueve.
+    puede_mover: bool,
+    en_vuelo: EnVuelo,
     cargando: bool,
     error: Option<SharedString>,
     /// Descarta respuestas de una carga anterior si el filtro cambió entretanto.
@@ -196,17 +202,27 @@ fn columnas(tareas: &[Tarea]) -> Vec<EstadoTarea> {
         .collect()
 }
 
-/// Tarjeta del tablero; el menú la mueve a otro estado.
+/// Acción de mover la tarea `id` a otro estado (menú de la tarjeta o soltar en una columna).
+pub(crate) type MoverTarea = Rc<dyn Fn(i64, EstadoTarea, &mut Window, &mut App)>;
+
+/// Tarjeta del tablero; con `mover` se arrastra a otra columna o se mueve desde su menú.
 pub(crate) fn tarjeta(
     t: &Tarea,
     marcada: bool,
     al_pulsar: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    al_mover: impl Fn(EstadoTarea, &mut Window, &mut App) + 'static,
+    mover: Option<MoverTarea>,
     cx: &App,
 ) -> AnyElement {
     let id = t.id;
-    let actual = t.estado;
-    let al_mover = Rc::new(al_mover);
+    let yo = crate::api(cx).usuario().map(|u| u.id);
+    // (estado, si las reglas lo impiden)
+    let destinos: Vec<_> = EstadoTarea::TODOS
+        .into_iter()
+        .filter(|e| *e != t.estado)
+        .filter(|e| *e != EstadoTarea::EnRevision || t.tiene_revision())
+        .map(|e| (e, motivo_no_mover(t, e, yo).is_some()))
+        .collect();
+    let arrastrada = TareaArrastrada(t.clone());
     v_flex()
         .id(("tarjeta", id as u64))
         .gap_1()
@@ -225,29 +241,38 @@ pub(crate) fn tarjeta(
         })
         .hover(|d| d.bg(cx.theme().accent.opacity(0.6)))
         .on_click(al_pulsar)
+        .when(mover.is_some(), |d| {
+            d.on_drag(arrastrada, |a, _, _, cx| cx.new(|_| a.clone()))
+        })
         .child(
             h_flex()
                 .gap_1()
                 .items_start()
                 .child(div().flex_1().min_w_0().text_sm().child(t.titulo.clone()))
-                .child(
-                    Button::new(("mover", id as u64))
-                        .icon(IconName::EllipsisVertical)
-                        .ghost()
-                        .xsmall()
-                        .tooltip("Mover a…")
-                        .dropdown_menu(move |menu, _, _| {
-                            EstadoTarea::TODOS
-                                .into_iter()
-                                .filter(|e| *e != actual)
-                                .fold(menu.label("Mover a"), |menu, estado| {
-                                    let al_mover = al_mover.clone();
-                                    menu.item(PopupMenuItem::new(estado.etiqueta()).on_click(
-                                        move |_, window, cx| al_mover(estado, window, cx),
-                                    ))
-                                })
-                        }),
-                ),
+                .when_some(mover, |d, mover| {
+                    d.child(
+                        Button::new(("mover", id as u64))
+                            .icon(IconName::EllipsisVertical)
+                            .ghost()
+                            .xsmall()
+                            .tooltip("Mover a…")
+                            .dropdown_menu(move |menu, _, _| {
+                                destinos.iter().fold(
+                                    menu.label("Mover a"),
+                                    |menu, (estado, impedido)| {
+                                        let (mover, estado) = (mover.clone(), *estado);
+                                        menu.item(
+                                            PopupMenuItem::new(estado.etiqueta())
+                                                .disabled(*impedido)
+                                                .on_click(move |_, window, cx| {
+                                                    mover(id, estado, window, cx)
+                                                }),
+                                        )
+                                    },
+                                )
+                            }),
+                    )
+                }),
         )
         .child(
             h_flex()
@@ -262,12 +287,15 @@ pub(crate) fn tarjeta(
         .into_any_element()
 }
 
-/// Una columna por estado con las tarjetas de sus tareas.
+/// Una columna por estado con las tarjetas de sus tareas; las admite al soltarlas si las
+/// reglas permiten ese estado.
 pub(crate) fn columnas_tablero(
     tareas: &[Tarea],
     tarjeta: impl Fn(&Tarea) -> AnyElement,
+    mover: Option<MoverTarea>,
     cx: &App,
 ) -> Vec<AnyElement> {
+    let yo = crate::api(cx).usuario().map(|u| u.id);
     columnas(tareas)
         .into_iter()
         .map(|estado| {
@@ -277,11 +305,29 @@ pub(crate) fn columnas_tablero(
                 .map(&tarjeta)
                 .collect();
             v_flex()
+                .id(("columna-destino", estado as u64))
                 .w(px(280.))
                 .flex_none()
                 .h_full()
                 .rounded(cx.theme().radius)
+                .border_1()
+                .border_color(cx.theme().secondary)
                 .bg(cx.theme().secondary)
+                // Sin `can_drop`: al rechazar, gpui no repinta y la sombra se queda en pantalla.
+                // Soltar donde no se puede dice por qué, y la columna no se resalta.
+                .when_some(mover.clone(), |d, mover| {
+                    d.drag_over::<TareaArrastrada>(move |estilo, a, _, cx| {
+                        if a.0.estado == estado || motivo_no_mover(&a.0, estado, yo).is_some() {
+                            return estilo;
+                        }
+                        estilo
+                            .bg(cx.theme().drop_target)
+                            .border_color(cx.theme().drag_border)
+                    })
+                    .on_drop(move |a: &TareaArrastrada, window, cx| {
+                        mover(a.0.id, estado, window, cx)
+                    })
+                })
                 .child(div().px_3().py_2().text_sm().font_medium().child(format!(
                     "{} · {}",
                     estado.etiqueta(),
@@ -337,6 +383,8 @@ impl TareasView {
             duplicada: None,
             duplicando: false,
             puede_duplicar: false,
+            puede_mover: false,
+            en_vuelo: EnVuelo::default(),
             cargando: false,
             error: None,
             revision: 0,
@@ -502,6 +550,9 @@ impl TareasView {
                         this.error = None;
                         this.total = p.total_elementos;
                         this.tareas = p.datos;
+                        for t in &mut this.tareas {
+                            this.en_vuelo.aplicar(t);
+                        }
                         let tareas = &this.tareas;
                         this.seleccionadas
                             .retain(|id| tareas.iter().any(|t| t.id == *id));
@@ -1190,11 +1241,18 @@ impl TareasView {
     }
 
     fn tablero(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let vista = cx.entity().downgrade();
+        let mover = self.puede_mover.then(|| {
+            Rc::new(move |id, estado, window: &mut Window, cx: &mut App| {
+                vista
+                    .update(cx, |v, cx| mover_estado(v, id, estado, window, cx))
+                    .ok();
+            }) as MoverTarea
+        });
         let columnas = columnas_tablero(
             &self.tareas,
             |t| {
                 let id = t.id;
-                let vista = cx.entity().downgrade();
                 tarjeta(
                     t,
                     self.seleccionadas.contains(&id),
@@ -1206,14 +1264,11 @@ impl TareasView {
                             this.abrir_editar(id, window, cx);
                         }
                     }),
-                    move |estado, window, cx| {
-                        vista
-                            .update(cx, |v, cx| v.cambiar_estado(id, estado, window, cx))
-                            .ok();
-                    },
+                    mover.clone(),
                     cx,
                 )
             },
+            mover.clone(),
             cx,
         );
         h_flex()
@@ -1420,6 +1475,24 @@ impl TareasView {
             })
             .child(adjuntos)
             .child(conversacion)
+    }
+}
+
+impl VistaArrastrable for TareasView {
+    fn en_vuelo(&mut self) -> &mut EnVuelo {
+        &mut self.en_vuelo
+    }
+
+    fn tarea_local(&self, id: i64) -> Option<Tarea> {
+        self.buscar(id).cloned()
+    }
+
+    fn modificar(&mut self, f: &mut dyn FnMut(&mut Tarea)) {
+        self.tareas.iter_mut().chain(&mut self.retenida).for_each(f);
+    }
+
+    fn guardado(&mut self, _: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.refrescar(window, cx);
     }
 }
 

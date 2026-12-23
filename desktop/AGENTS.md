@@ -36,6 +36,7 @@ desktop/
     ├── eventos.rs      # tiempo real: stream `GET /api/eventos` (SSE) y aviso a las vistas
     ├── modelos.rs      # DTOs del backend (solo los campos usados)
     ├── tareas/duplicar.rs # «Duplicar» tarea (permiso `tareas:crear`; necesita red)
+    ├── arrastre_tareas.rs # arrastrar tareas (tablero, calendario, línea de tiempo): reglas, fechas y guardado optimista
     ├── filtros_tareas.rs # filtros de Pendientes y Tareas: su query, el catálogo de organizaciones y el selector
     ├── app.rs          # raíz: cargando → login → espacio
     ├── login.rs        # login + verificación en dos pasos
@@ -68,6 +69,7 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 - Paridad con móvil: cada pantalla ofrece las mismas opciones que `mobile/lib/modules/<capacidad>` con diseño de escritorio (maestro-detalle, paneles, atajos).
 - Atajos: `Ctrl`/`Cmd` + `1`–`7` secciones (`7` recordatorios), `,` configuración, `K` paleta, `N` nueva tarea, `R` recargar; «Atrás» con `Alt+←` (`Cmd+[` en macOS) o el botón de la barra superior (`espacio.rs`). Global del sistema (Linux): `Ctrl+Alt+N` tarea rápida. Un comando nuevo va en la paleta y, si es frecuente, con atajo.
 - El sidebar de la app se ve siempre. Perfil y Configuración son pestañas (Cuenta, Seguridad, Apariencia, Notificaciones, Acerca de) de `PerfilView`, no una pantalla aparte.
+- Arrastres: no uses `can_drop` (al rechazar, gpui no repinta y la sombra se queda); decide en `drag_over` y `on_drop`. Los cambios optimistas van en `EnVuelo` para que una recarga no los pise.
 - «Atrás» recorre el historial de secciones de `Espacio`; si la sección tiene un detalle abierto (proyecto o equipo en Organizaciones), lo cierra primero.
 - Textos de UI y código en español (ver `../AGENTS.md`).
 

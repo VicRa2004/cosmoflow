@@ -17,18 +17,18 @@ struct Permiso {
 }
 
 /// Como `usePermisos` de la web: sin la ruta (404) se permite; si falla, no se ofrece.
-fn permite_crear(permisos: Result<Vec<Permiso>, ErrorApi>) -> bool {
+fn permite(permisos: Result<Vec<Permiso>, ErrorApi>, accion: &str) -> bool {
     match permisos {
         Ok(lista) => lista
             .iter()
-            .any(|p| p.recurso == "tareas" && p.accion == "crear"),
+            .any(|p| p.recurso == "tareas" && p.accion == accion),
         Err(e) => e.estado == Some(404),
     }
 }
 
-/// Bloqueante.
-fn puede_crear_tareas(api: &Api) -> bool {
-    permite_crear(api.get("/permisos/mios"))
+/// Si el rol permite `tareas:<accion>`. Bloqueante.
+pub(crate) fn puede_en_tareas(api: &Api, accion: &str) -> bool {
+    permite(api.get("/permisos/mios"), accion)
 }
 
 impl TareasView {
@@ -36,10 +36,15 @@ impl TareasView {
         let api = crate::api(cx);
         cx.spawn(async move |this, cx| {
             let puede = cx
-                .background_spawn(async move { puede_crear_tareas(&api) })
+                .background_spawn(async move {
+                    (
+                        puede_en_tareas(&api, "crear"),
+                        puede_en_tareas(&api, "actualizar"),
+                    )
+                })
                 .await;
             this.update(cx, |this, cx| {
-                this.puede_duplicar = puede;
+                (this.puede_duplicar, this.puede_mover) = puede;
                 cx.notify();
             })
             .ok();
@@ -83,7 +88,7 @@ impl TareasView {
 
 #[cfg(test)]
 mod tests {
-    use super::{ErrorApi, Permiso, permite_crear};
+    use super::{ErrorApi, Permiso, permite};
 
     #[test]
     fn sigue_el_permiso_de_la_web() {
@@ -99,9 +104,9 @@ mod tests {
                 mensaje: String::new(),
             })
         };
-        assert!(permite_crear(con("crear")));
-        assert!(!permite_crear(con("leer")));
-        assert!(permite_crear(error(Some(404))));
-        assert!(!permite_crear(error(None)));
+        assert!(permite(con("crear"), "crear"));
+        assert!(!permite(con("leer"), "crear"));
+        assert!(permite(error(Some(404)), "crear"));
+        assert!(!permite(error(None), "crear"));
     }
 }
