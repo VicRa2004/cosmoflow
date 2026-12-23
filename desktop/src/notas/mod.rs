@@ -584,7 +584,13 @@ impl NotasView {
                 Ok(_) if this.modo != ModoEditor::Lectura => {}
                 Ok(p) => match p.datos.into_iter().next() {
                     Some(nota) => this.mostrar_nota(nota, window, cx),
-                    None => this.ofrecer_crear(titulo, proyecto_id, window, cx),
+                    None if this.permisos.puede("crear") => {
+                        this.ofrecer_crear(titulo, proyecto_id, window, cx)
+                    }
+                    None => window.push_notification(
+                        Notification::warning(format!("No hay ninguna nota «{titulo}».")),
+                        cx,
+                    ),
                 },
                 Err(e) => window.push_notification(Notification::error(e.mensaje), cx),
             })
