@@ -234,6 +234,8 @@ impl NotasView {
         let api = crate::api(cx);
         let busqueda = self.busqueda.read(cx).value().trim().to_string();
         self.ultima_busqueda = busqueda.clone();
+        // La comparten la bóveda personal y las de proyecto.
+        self.vista_carpetas = crate::preferencias::notas_en_carpetas(cx);
         let ambito = self.ambito;
         let ruta = ambito.filtrar(&ruta_listado(
             &busqueda,
