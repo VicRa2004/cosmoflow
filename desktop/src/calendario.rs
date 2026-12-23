@@ -389,6 +389,7 @@ pub struct CalendarioView {
     revision: u64,
     /// `tareas:actualizar`: sin él no se arrastran tareas.
     puede_mover: bool,
+    permiso_cargado: bool,
     en_vuelo: EnVuelo,
     _cambios: Subscription,
 }
@@ -414,11 +415,11 @@ impl CalendarioView {
             error: None,
             revision: 0,
             puede_mover: false,
+            permiso_cargado: false,
             en_vuelo: EnVuelo::default(),
             _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         vista.cargar(window, cx);
-        vista.cargar_permiso(cx);
         vista
     }
 
@@ -429,8 +430,11 @@ impl CalendarioView {
                 .background_spawn(async move { puede_en_tareas(&api, "actualizar") })
                 .await;
             this.update(cx, |this, cx| {
-                this.puede_mover = puede;
-                cx.notify();
+                if let Some(puede) = puede {
+                    this.puede_mover = puede;
+                    this.permiso_cargado = true;
+                    cx.notify();
+                }
             })
             .ok();
         })
@@ -463,6 +467,9 @@ impl CalendarioView {
     }
 
     fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.permiso_cargado {
+            self.cargar_permiso(cx);
+        }
         self.revision += 1;
         let revision = self.revision;
         if !silenciosa {

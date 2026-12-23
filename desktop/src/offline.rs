@@ -1056,6 +1056,7 @@ mod tests {
             "/notas?limite=100",
             "/notas/indice",
             "/notas/papelera?limite=100",
+            "/permisos/mios",
         ] {
             assert!(e.guardar_respuesta(ruta, &json!([])), "{ruta}");
         }

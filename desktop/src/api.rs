@@ -471,6 +471,7 @@ impl Api {
             "/plantillas",
             "/recordatorios?limite=100",
             "/organizaciones?limite=50",
+            "/permisos/mios",
         ] {
             if self.leer(ruta).is_err() && self.sin_conexion() {
                 return;

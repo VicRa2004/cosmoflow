@@ -142,6 +142,7 @@ pub struct TareasView {
     puede_duplicar: bool,
     /// `tareas:actualizar`: sin él no se arrastra ni se mueve.
     puede_mover: bool,
+    permisos_cargados: bool,
     en_vuelo: EnVuelo,
     cargando: bool,
     error: Option<SharedString>,
@@ -392,6 +393,7 @@ impl TareasView {
             duplicando: false,
             puede_duplicar: false,
             puede_mover: false,
+            permisos_cargados: false,
             en_vuelo: EnVuelo::default(),
             cargando: false,
             error: None,
@@ -409,7 +411,6 @@ impl TareasView {
         };
         vista.cargar(window, cx);
         vista.cargar_catalogo(cx);
-        vista.cargar_permisos(cx);
         vista
     }
 
@@ -526,6 +527,9 @@ impl TareasView {
     }
 
     fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.permisos_cargados {
+            self.cargar_permisos(cx);
+        }
         self.revision += 1;
         let revision = self.revision;
         if !silenciosa {

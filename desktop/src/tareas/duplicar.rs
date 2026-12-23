@@ -16,18 +16,21 @@ struct Permiso {
     accion: String,
 }
 
-/// Como `usePermisos` de la web: sin la ruta (404) se permite; si falla, no se ofrece.
-fn permite(permisos: Result<Vec<Permiso>, ErrorApi>, accion: &str) -> bool {
+/// Como `usePermisos` de la web: sin la ruta (404) se permite. `None` si no se pudo saber:
+/// mientras no se ofrece, y la vista lo vuelve a pedir en la siguiente recarga.
+fn permite(permisos: Result<Vec<Permiso>, ErrorApi>, accion: &str) -> Option<bool> {
     match permisos {
-        Ok(lista) => lista
-            .iter()
-            .any(|p| p.recurso == "tareas" && p.accion == accion),
-        Err(e) => e.estado == Some(404),
+        Ok(lista) => Some(
+            lista
+                .iter()
+                .any(|p| p.recurso == "tareas" && p.accion == accion),
+        ),
+        Err(e) => (e.estado == Some(404)).then_some(true),
     }
 }
 
 /// Si el rol permite `tareas:<accion>`. Bloqueante.
-pub(crate) fn puede_en_tareas(api: &Api, accion: &str) -> bool {
+pub(crate) fn puede_en_tareas(api: &Api, accion: &str) -> Option<bool> {
     permite(api.get("/permisos/mios"), accion)
 }
 
@@ -44,8 +47,11 @@ impl TareasView {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                (this.puede_duplicar, this.puede_mover) = puede;
-                cx.notify();
+                if let (Some(crear), Some(actualizar)) = puede {
+                    (this.puede_duplicar, this.puede_mover) = (crear, actualizar);
+                    this.permisos_cargados = true;
+                    cx.notify();
+                }
             })
             .ok();
         })
@@ -103,9 +109,10 @@ mod tests {
                 mensaje: String::new(),
             })
         };
-        assert!(permite(con("crear"), "crear"));
-        assert!(!permite(con("leer"), "crear"));
-        assert!(permite(error(Some(404)), "crear"));
-        assert!(!permite(error(None), "crear"));
+        assert_eq!(permite(con("crear"), "crear"), Some(true));
+        assert_eq!(permite(con("leer"), "crear"), Some(false));
+        assert_eq!(permite(error(Some(404)), "crear"), Some(true));
+        assert_eq!(permite(error(None), "crear"), None);
+        assert_eq!(permite(error(Some(500)), "crear"), None);
     }
 }

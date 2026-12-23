@@ -60,6 +60,7 @@ pub struct VistasTareas {
     ancla: FechaCivil,
     /// `tareas:actualizar`: sin él no se arrastra ni se mueve.
     puede_mover: bool,
+    permiso_cargado: bool,
     en_vuelo: EnVuelo,
     /// Barra que se está arrastrando en la línea de tiempo.
     barra: Option<BarraArrastrada>,
@@ -120,13 +121,13 @@ impl VistasTareas {
             por_mes: false,
             ancla: FechaCivil::hoy_local(),
             puede_mover: false,
+            permiso_cargado: false,
             en_vuelo: EnVuelo::default(),
             barra: None,
             pulsada_en: px(0.),
             _cambios: al_cambiar(Recurso::Tareas, window, cx, Self::refrescar),
         };
         yo.cargar(window, cx);
-        yo.cargar_permiso(cx);
         yo
     }
 
@@ -137,8 +138,11 @@ impl VistasTareas {
                 .background_spawn(async move { puede_en_tareas(&api, "actualizar") })
                 .await;
             this.update(cx, |this, cx| {
-                this.puede_mover = puede;
-                cx.notify();
+                if let Some(puede) = puede {
+                    this.puede_mover = puede;
+                    this.permiso_cargado = true;
+                    cx.notify();
+                }
             })
             .ok();
         })
@@ -174,6 +178,9 @@ impl VistasTareas {
     }
 
     fn pedir(&mut self, silenciosa: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.permiso_cargado {
+            self.cargar_permiso(cx);
+        }
         self.revision += 1;
         let revision = self.revision;
         if !silenciosa {
