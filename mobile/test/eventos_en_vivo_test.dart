@@ -188,23 +188,28 @@ void main() {
     testWidgets('la espera crece y vuelve a 5 s tras conectar bien', (t) async {
       await montar(t, estado: 503);
       expect(servidor.conexiones, hasLength(1));
-      // Con hasta un 20 % de variación: 5 s → 6 s, 10 s → 12 s.
-      await segundos(t, 4);
-      expect(servidor.conexiones, hasLength(1));
-      await segundos(t, 3);
-      expect(servidor.conexiones, hasLength(2));
-      await segundos(t, 9);
-      expect(servidor.conexiones, hasLength(2));
-      await segundos(t, 4);
-      expect(servidor.conexiones, hasLength(3));
+
+      /// Segundos hasta el siguiente intento.
+      Future<int> hastaReintentar() async {
+        final antes = servidor.conexiones.length;
+        var s = 0;
+        while (servidor.conexiones.length == antes && s < 100) {
+          await segundos(t, 1);
+          s++;
+        }
+        return s;
+      }
+
+      // Cada espera lleva hasta un 20 % de variación al azar.
+      for (final base in [5, 10, 20, 40, 60, 60]) {
+        expect(await hastaReintentar(), inInclusiveRange(base, base * 1.2 + 1));
+      }
       servidor.estado = 200;
-      await segundos(t, 25);
-      expect(servidor.conexiones, hasLength(4));
+      await hastaReintentar();
       servidor.enviar(': latido\n\n');
       await asentar(t);
       await servidor.conexiones.last.close();
-      await segundos(t, 7);
-      expect(servidor.conexiones, hasLength(5));
+      expect(await hastaReintentar(), inInclusiveRange(5, 7));
       eventos.dispose();
     });
 
