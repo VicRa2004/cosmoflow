@@ -1,4 +1,8 @@
-import type { PreferenciasInterfaz } from "../../domain/PreferenciasInterfaz";
+import {
+	combinarFijados,
+	PREFERENCIAS_PREDETERMINADAS,
+	type PreferenciasInterfaz,
+} from "../../domain/PreferenciasInterfaz";
 import type { PreferenciaRepository } from "../../domain/repository/PreferenciaRepository";
 import type { ObtenerPreferenciasInterfazUseCase } from "./ObtenerPreferenciasInterfazUseCase";
 
@@ -13,8 +17,25 @@ export class ActualizarPreferenciasInterfazUseCase {
 		usuarioId: number,
 		cambios: Partial<PreferenciasInterfaz>,
 	): Promise<PreferenciasInterfaz> {
-		const datos = { ...(await this.obtener.ejecutar(usuarioId)), ...cambios };
+		// Lo guardado, no lo mostrado: `obtener` oculta fijados que hay que conservar.
+		const guardadas = {
+			...PREFERENCIAS_PREDETERMINADAS,
+			...(await this.repo.obtener(usuarioId)),
+		};
+		const datos = { ...guardadas, ...cambios };
+		const enviados = cambios.proyectosFijados;
+		if (enviados) {
+			const visibles = await this.repo.proyectosVisibles(usuarioId, [
+				...Object.values(guardadas.proyectosFijados).flat(),
+				...Object.values(enviados).flat(),
+			]);
+			datos.proyectosFijados = combinarFijados(
+				guardadas.proyectosFijados,
+				enviados,
+				visibles,
+			);
+		}
 		await this.repo.guardar(usuarioId, datos);
-		return datos;
+		return this.obtener.ejecutar(usuarioId);
 	}
 }

@@ -1,4 +1,5 @@
 import {
+	fijadosMostrados,
 	PREFERENCIAS_PREDETERMINADAS,
 	type PreferenciasInterfaz,
 } from "../../domain/PreferenciasInterfaz";
@@ -9,9 +10,16 @@ export class ObtenerPreferenciasInterfazUseCase {
 	constructor(private readonly repo: PreferenciaRepository) {}
 
 	async ejecutar(usuarioId: number): Promise<PreferenciasInterfaz> {
-		return {
+		const datos = {
 			...PREFERENCIAS_PREDETERMINADAS,
 			...(await this.repo.obtener(usuarioId)),
+		};
+		const ids = Object.values(datos.proyectosFijados).flat();
+		if (ids.length === 0) return datos;
+		const visibles = await this.repo.proyectosVisibles(usuarioId, ids);
+		return {
+			...datos,
+			proyectosFijados: fijadosMostrados(datos.proyectosFijados, visibles),
 		};
 	}
 }

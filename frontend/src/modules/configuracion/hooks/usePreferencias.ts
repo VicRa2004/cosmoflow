@@ -8,7 +8,7 @@ import {
 } from "../api/preferenciasApi";
 import { aplicarPreferencias } from "../aplicarPreferencias";
 
-const preferenciasKey = ["preferencias"] as const;
+export const preferenciasKey = ["preferencias"] as const;
 
 /** Las del usuario autenticado (guardadas en el servidor); `undefined` mientras cargan. */
 export function usePreferenciasQuery() {
