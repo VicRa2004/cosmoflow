@@ -81,7 +81,7 @@ Un archivo (o carpeta) por **capacidad**, no carpetas globales `views/`/`models/
 Como `useEventosEnVivo` de la web: cada evento `cambio` solo trae el recurso (`tareas`, `notificaciones`, `notas`, `recordatorios`) y al conectar o reconectar se avisan los cuatro. Lo lee un hilo propio con su agente `ureq` (60 s sin datos = conexión muerta; reintento a los 5 s); soltar `Escucha` corta el socket al momento. Las ráfagas se agrupan (300 ms).
 
 - Una vista que dependa de un recurso se suscribe con `eventos::al_cambiar` en su constructor (así solo se recargan las ya creadas; en `notas/` y `organizaciones/`, desde su `tiempo_real.rs`).
-- La recarga por evento es silenciosa: sin `cargando`, sin borrar errores de acción ni tocar selección, formularios o el texto a medias, y solo lee (no escribe, así que no hace bucle con la cola sin conexión).
+- La recarga por evento es silenciosa: sin `cargando`, sin borrar errores de acción ni tocar selección, formularios o el texto a medias, y solo lee (no escribe, así que no hace bucle con la cola sin conexión). Si el detalle abierto en lectura no viene en el listado (cuadrícula, filtro, paginación), se pide aparte (`notas/tiempo_real.rs`): editar sobre una copia vieja pisaría el cambio remoto.
 
 ## Sin conexión (`src/offline.rs`)
 

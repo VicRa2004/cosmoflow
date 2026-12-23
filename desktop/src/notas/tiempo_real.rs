@@ -1,9 +1,11 @@
-//! Refresco silencioso de la lista (o cuadrícula) al cambiar las notas en el servidor. Como en
-//! la web, el detalle abierto en el editor no se vuelve a pedir: evita el eco del autoguardado.
+//! Refresco silencioso de la lista (o cuadrícula) al cambiar las notas en el servidor, y de la
+//! nota abierta en lectura que no venga en ella. Como en la web, el detalle abierto en el editor
+//! no se vuelve a pedir: evita el eco del autoguardado.
 
 use gpui_kit::*;
 
-use super::{ModoEditor, NotasView, ordenar_notas, ruta_listado};
+use super::{Ambito, ModoEditor, NotasView, ordenar_notas, ruta_listado};
+use crate::api::ErrorApi;
 use crate::eventos::{Recurso, al_cambiar};
 use crate::modelos::{Carpeta, Nota, NotaIndice, Pagina, Tag};
 
@@ -15,13 +17,15 @@ pub(super) fn suscribir(window: &mut Window, cx: &mut Context<NotasView>) -> Sub
 }
 
 /// Mientras se edita, el detalle conserva la versión de partida: al salir del editor se vuelve
-/// a pedir, o «Cancelar» enseñaría una nota que ya cambió en el servidor.
+/// a pedir, o «Cancelar» enseñaría una nota que ya cambió en el servidor. Vale también al
+/// cancelar una nota nueva, que tapaba la seleccionada.
 fn al_salir_del_editor(window: &mut Window, cx: &mut Context<NotasView>) -> Subscription {
     let mut editada = None;
     cx.observe_in(&cx.entity(), window, move |vista, _, window, cx| {
         let ahora = match vista.modo {
             ModoEditor::Editar(id) => Some(id),
-            _ => None,
+            ModoEditor::Crear => vista.seleccion,
+            ModoEditor::Lectura => None,
         };
         let antes = std::mem::replace(&mut editada, ahora);
         if let Some(id) = antes
@@ -38,7 +42,12 @@ fn refrescar(vista: &mut NotasView, window: &mut Window, cx: &mut Context<NotasV
     if vista.cargando || vista.guardando {
         return;
     }
+    // Entre dos refrescos seguidos solo vale el último.
+    vista.revision += 1;
     let revision = vista.revision;
+    let seleccion = vista
+        .seleccion
+        .filter(|id| *id > 0 && vista.modo == ModoEditor::Lectura);
     let explorando = vista.explorando();
     let ambito = vista.ambito;
     let ruta = ambito.filtrar(&ruta_listado(
@@ -48,10 +57,19 @@ fn refrescar(vista: &mut NotasView, window: &mut Window, cx: &mut Context<NotasV
     ));
     let api = crate::api(cx);
     cx.spawn_in(window, async move |this, cx| {
-        let (notas, indice, tags, carpetas) = cx
+        let (notas, pedida, indice, tags, carpetas) = cx
             .background_spawn(async move {
+                let notas = (!explorando).then(|| api.get::<Pagina<Nota>>(&ruta));
+                let pedida = seleccion
+                    .filter(|id| match &notas {
+                        Some(Ok(p)) => !p.datos.iter().any(|n| n.id == *id),
+                        Some(Err(_)) => false,
+                        None => true,
+                    })
+                    .map(|id| (id, api.get::<Nota>(&format!("/notas/{id}"))));
                 (
-                    (!explorando).then(|| api.get::<Pagina<Nota>>(&ruta)),
+                    notas,
+                    pedida,
                     explorando
                         .then(|| api.get::<Vec<NotaIndice>>(&ambito.filtrar("/notas/indice"))),
                     api.get::<Pagina<Tag>>(&ambito.ruta_tags()),
@@ -93,9 +111,43 @@ fn refrescar(vista: &mut NotasView, window: &mut Window, cx: &mut Context<NotasV
                     None => {}
                 }
             }
+            if let Some((id, r)) = pedida {
+                reemplazar_abierta(this, id, r, cx);
+            }
             cx.notify();
         })
         .ok();
     })
     .detach();
+}
+
+/// Aplica la copia pedida aparte, salvo que entretanto se eligiera otra nota o se abriera el
+/// editor. Si ya no existe, deja de verse.
+fn reemplazar_abierta(
+    vista: &mut NotasView,
+    id: i64,
+    respuesta: Result<Nota, ErrorApi>,
+    cx: &mut Context<NotasView>,
+) {
+    if vista.seleccion != Some(id) || vista.modo != ModoEditor::Lectura {
+        return;
+    }
+    match respuesta {
+        // Ni una copia anterior a la que ya se ve (guardada entretanto, o la de sin conexión).
+        Ok(nota)
+            if Ambito::de(&nota) == Some(vista.ambito)
+                && vista
+                    .buscar_nota(id)
+                    .is_none_or(|n| n.updated_at <= nota.updated_at) =>
+        {
+            vista.abriendo = None;
+            vista.abierta = Some(nota);
+        }
+        Err(e) if e.estado == Some(404) => {
+            vista.abriendo = None;
+            vista.elegir_siguiente();
+            vista.cargar_enlaces(cx);
+        }
+        _ => {}
+    }
 }
