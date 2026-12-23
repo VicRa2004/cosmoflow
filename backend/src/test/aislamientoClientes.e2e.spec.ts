@@ -208,6 +208,31 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 			await (await invitarCliente("otro@clientes.dev", [a.proyecto])).json()
 		).id;
 
+		// Ticket ajeno a carla en su mismo proyecto, con nota interna, archivo y tarea.
+		a.ticket = (
+			await prisma.ticket.create({
+				data: {
+					organizacionId: a.org,
+					numero: 900,
+					proyectoId: a.proyecto,
+					creadoPorId: id.ana,
+					titulo: "secreto ajeno",
+					tipo: "falla",
+				},
+			})
+		).id;
+		const ruta = `${o}/tickets/${a.ticket}`;
+		a.nota_ticket = await crear(`${ruta}/mensajes`, {
+			contenido: "secreto interno",
+			interno: true,
+		});
+		a.archivoTicket = (
+			await (
+				await conArchivo(`${ruta}/archivos?mensajeId=${a.nota_ticket}`, t.ana)
+			).json()
+		).id;
+		await json("POST", `${ruta}/tareas`, t.ana, { tareaId: a.tarea });
+
 		zeta = await crear(
 			"/api/organizaciones",
 			{ nombre: "Zeta", color },
@@ -239,8 +264,15 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 		const permitidas: Record<string, string> = {
 			"get /api/organizaciones/{id}/roles/catalogo":
 				"constante igual para todas las organizaciones",
+			"get /api/organizaciones/{organizacionId}/tickets":
+				"sus propios tickets (se comprueba abajo que no salen los ajenos)",
 		};
 		const idDe = (ruta: string, nombre: string): number => {
+			if (ruta.includes("/tickets/{id}")) {
+				if (nombre === "id") return a.ticket as number;
+				if (nombre === "archivoId") return a.archivoTicket as number;
+				if (nombre === "tareaId") return a.tarea as number;
+			}
 			const porNombre: Record<string, number | undefined> = {
 				organizacionId: a.org,
 				proyectoId: a.proyecto,
@@ -367,6 +399,63 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 			);
 		}
 		expect(await json("GET", o, t.ana)).toMatchObject({ nombre: "Acme" });
+	});
+
+	it("de los tickets solo ve los suyos, sin notas, sus archivos ni tareas", async () => {
+		const base = `${o}/tickets`;
+		const ajeno = `${base}/${a.ticket}`;
+		const imagenAjena = `/api/adjuntos/${a.archivoTicket}`;
+		const propio = await crear(
+			base,
+			{ titulo: "No carga", tipo: "falla", proyectoId: a.proyecto },
+			t.carla,
+		);
+		const suyo = `${base}/${propio}`;
+		const nota = await crear(`${suyo}/mensajes`, {
+			contenido: "secreto en mi ticket",
+			interno: true,
+		});
+		const oculto = (
+			await (
+				await conArchivo(`${suyo}/archivos?mensajeId=${nota}`, t.ana)
+			).json()
+		).id;
+		await json("POST", `${suyo}/tareas`, t.ana, { tareaId: a.tarea });
+
+		for (const ruta of [base, suyo, `${suyo}/archivos`]) {
+			const res = await api(ruta, { token: t.carla });
+			expect([
+				ruta,
+				res.status,
+				// El nombre de su proyecto («Portal secreto») sí le toca verlo.
+				/secreto (ajeno|interno|en mi|de )/.test(await res.text()),
+			]).toEqual([ruta, 200, false]);
+		}
+		expect((await json("GET", base, t.carla)).datos).toMatchObject([
+			{ id: propio },
+		]);
+		const peticiones: Peticion[] = [
+			["GET", ajeno],
+			["GET", `${ajeno}/archivos`],
+			["GET", `${ajeno}/archivos/${a.archivoTicket}`],
+			["GET", `${suyo}/archivos/${a.archivoTicket}`],
+			["GET", `${suyo}/archivos/${oculto}`],
+			["DELETE", `${suyo}/archivos/${oculto}`],
+			["GET", imagenAjena],
+			["GET", `/api/adjuntos/${oculto}`],
+			["GET", `/api/tareas/${a.tarea}/archivos/${oculto}`],
+			["GET", `/api/organizaciones/${zeta}/tickets/${a.ticket}`],
+			["POST", `${ajeno}/mensajes`, { contenido: "x" }],
+			["POST", `${ajeno}/cerrar`],
+			["POST", `${ajeno}/reabrir`],
+			["POST", `${suyo}/mensajes`, { contenido: "x", interno: true }],
+			["PUT", suyo, { estado: "resuelto" }],
+			["POST", `${suyo}/tareas`, { tareaId: a.tarea }],
+			["POST", `${suyo}/tareas/convertir`, {}],
+			["DELETE", `${suyo}/tareas/${a.tarea}`],
+			["POST", base, { titulo: "x", tipo: "duda", clienteId: id.ana }],
+		];
+		expect(await fallos(peticiones, [403, 404])).toEqual([]);
 	});
 
 	it("listados, búsqueda, métricas, papelera y tiempo real salen vacíos", async () => {
@@ -611,7 +700,7 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 		const ticket = await prisma.ticket.create({
 			data: {
 				organizacionId: a.org,
-				numero: 1,
+				numero: 901,
 				proyectoId: a.proyecto,
 				creadoPorId: id.carla,
 				titulo: "No carga",
@@ -619,11 +708,22 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 			},
 		});
 		const exportados = await json("GET", "/api/cuenta/exportacion", t.carla);
-		expect(exportados.tickets).toMatchObject([{ id: ticket.id }]);
+		expect(exportados.tickets).toContainEqual(
+			expect.objectContaining({ id: ticket.id }),
+		);
 
 		await json("DELETE", `${o}/clientes/${id.carla}`, t.ana);
 
 		expect(await json("GET", `${o}/clientes`, t.ana)).toEqual([]);
+		expect(
+			await fallos(
+				[
+					["GET", `${o}/tickets`],
+					["GET", `${o}/tickets/${ticket.id}`],
+				],
+				[404],
+			),
+		).toEqual([]);
 		expect(
 			await prisma.accesoClienteProyecto.count({
 				where: { usuarioId: id.carla },

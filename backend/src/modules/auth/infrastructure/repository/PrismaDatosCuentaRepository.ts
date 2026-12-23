@@ -31,13 +31,14 @@ export class PrismaDatosCuentaRepository implements DatosCuentaRepository {
 	}
 
 	async darDeBaja(usuarioId: number): Promise<string[]> {
-		// Los archivos de tareas y notas se quedan con ellas; los de las personales que se
+		// Los archivos de tareas, notas y tickets se quedan con ellos; los de las personales que se
 		// borran aquí quedan huérfanos y los limpia `adjunto`.
 		const imagenesPersonales = {
 			usuarioId,
 			organizacionId: null,
 			tareaId: null,
 			notaId: null,
+			ticketId: null,
 		};
 		const [usuario, adjuntos] = await Promise.all([
 			prisma.usuario.findUniqueOrThrow({

@@ -15,6 +15,12 @@ export interface AdjuntoRepository extends CompartirAdjuntos {
 	buscarArchivo: (id: number) => Promise<Archivo | null>;
 	/** Los más recientes primero. */
 	listarArchivos: (destino: DestinoArchivo) => Promise<Archivo[]>;
+	/** Con `soloPublicos` (cliente), sin los de notas internas. Recientes primero. */
+	listarDeTicket: (
+		ticketId: number,
+		soloPublicos: boolean,
+		id?: number,
+	) => Promise<Archivo[]>;
 	/**
 	 * Subidos antes de `antesDe` que no están adjuntos a una tarea o nota ni los enlaza
 	 * ninguna (tampoco las de la papelera, que aún se pueden restaurar). Como mucho `limite`.

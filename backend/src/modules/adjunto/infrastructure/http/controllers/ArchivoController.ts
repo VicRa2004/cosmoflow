@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { BaseController } from "@/core/shared/infrastructure/http/base.controller";
+import { descarga } from "@/core/shared/infrastructure/http/descarga";
 import { validate } from "@/core/shared/infrastructure/libs/validate";
 import type { AuthEnv } from "@/modules/auth";
 import type {
@@ -11,10 +12,6 @@ import type {
 import type { DestinoArchivo } from "../../../domain/DestinoArchivo";
 import { AdjuntoInvalidoError } from "../../../domain/error/AdjuntoInvalidoError";
 import { archivoIdSchema, destinoIdSchema } from "../schemas/adjuntoSchemas";
-
-/** `filename` ASCII de respaldo y `filename*` con el nombre real (RFC 6266). */
-const disposicion = (nombre: string) =>
-	`attachment; filename="${nombre.replace(/[^\x20-\x7e]|["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(nombre)}`;
 
 /** Archivos de `/api/tareas/{id}/archivos` o `/api/notas/{id}/archivos`. */
 export class ArchivoController extends BaseController {
@@ -67,18 +64,14 @@ export class ArchivoController extends BaseController {
 	descargar = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id, archivoId } = validate(archivoIdSchema, c.req.param());
-			const { datos, tipo, nombre } = await this.useCases.descargar.ejecutar(
-				c.get("usuario").id,
-				this.destino(id),
-				archivoId,
+			return descarga(
+				c,
+				await this.useCases.descargar.ejecutar(
+					c.get("usuario").id,
+					this.destino(id),
+					archivoId,
+				),
 			);
-			// Siempre descarga y nunca se interpreta: ni HTML ni scripts aunque alguien lo intente.
-			c.header("Content-Type", tipo);
-			c.header("Content-Disposition", disposicion(nombre));
-			c.header("X-Content-Type-Options", "nosniff");
-			c.header("Content-Security-Policy", "sandbox");
-			c.header("Cache-Control", "private, no-store");
-			return c.body(datos);
 		});
 
 	eliminar = (c: Context<AuthEnv>): Promise<Response> =>
