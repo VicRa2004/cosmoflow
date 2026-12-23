@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
+import { prisma } from "@/core/config/prisma";
 import { api, crearUsuario, login } from "@/test/e2e";
 
 // Los usuarios de tareas los vacía TareaRouter.e2e: aquí emails propios, sin vaciar.
@@ -13,8 +14,8 @@ describe("Vista de pendientes (e2e)", () => {
 		api("/api/tareas", { method: "POST", token, body }).then((r) => r.json());
 
 	beforeAll(async () => {
-		await crearUsuario("eva@pendientes.dev", "USUARIO");
-		await crearUsuario("otro@pendientes.dev", "USUARIO");
+		const { id: evaId } = await crearUsuario("eva@pendientes.dev", "USUARIO");
+		const { id: otroId } = await crearUsuario("otro@pendientes.dev", "USUARIO");
 		eva = await login("eva@pendientes.dev");
 		const otro = await login("otro@pendientes.dev");
 
@@ -35,12 +36,20 @@ describe("Vista de pendientes (e2e)", () => {
 			})
 		).json();
 		orgId = org.id;
+		// Un equipo exige al menos 2 miembros de la organización.
+		await prisma.miembroOrganizacion.create({
+			data: { organizacionId: orgId, usuarioId: otroId },
+		});
 
 		const equipo = await (
 			await api(`/api/organizaciones/${orgId}/equipos`, {
 				method: "POST",
 				token: eva,
-				body: { nombre: "Equipo Alpha", color: "#10b981" },
+				body: {
+					nombre: "Equipo Alpha",
+					color: "#10b981",
+					miembroIds: [evaId, otroId],
+				},
 			})
 		).json();
 		equipoId = equipo.id;
@@ -53,6 +62,11 @@ describe("Vista de pendientes (e2e)", () => {
 			})
 		).json();
 		proyectoId = proyecto.id;
+		// Sin estos ids las tareas de abajo se crearían como personales, sin error.
+		expect([equipoId, proyectoId]).toEqual([
+			expect.any(Number),
+			expect.any(Number),
+		]);
 
 		await crear(eva, { titulo: "Sin fecha", tagIds: [tagId] });
 		await crear(eva, { titulo: "Día 20", fechaVencimiento: "2026-11-20" });
