@@ -3,6 +3,7 @@ import type { OrganizacionRepository } from "../../domain/repository/Organizacio
 import type { InvitacionDto } from "../dtos/InvitacionDto";
 import { InvitacionMapper } from "../mappers/InvitacionMapper";
 import type { EmisorInvitaciones } from "../services/EmisorInvitaciones";
+import type { TipoMiembro } from "../../domain/Miembro";
 import { buscarInvitacionPendiente } from "./buscarInvitacionPendiente";
 
 /** Token y caducidad nuevos: el enlace anterior deja de valer. */
@@ -17,6 +18,7 @@ export class ReenviarInvitacionUseCase {
 		usuarioId: number,
 		organizacionId: number,
 		id: number,
+		tipo: TipoMiembro = "interno",
 	): Promise<InvitacionDto> {
 		const { organizacion, invitacion } = await buscarInvitacionPendiente(
 			{
@@ -26,6 +28,7 @@ export class ReenviarInvitacionUseCase {
 			usuarioId,
 			organizacionId,
 			id,
+			tipo,
 		);
 		const { token, tokenHash, expiraEn } = this.emisor.nuevoToken();
 		invitacion.renovar(tokenHash, expiraEn);

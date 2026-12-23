@@ -1,8 +1,12 @@
 import type { Invitacion } from "../Invitacion";
+import type { TipoMiembro } from "../Miembro";
 
 export interface InvitacionRepository {
-	/** Pendientes (caducadas incluidas) de la organización, las más nuevas primero. */
-	buscarPendientes: (organizacionId: number) => Promise<Invitacion[]>;
+	/** Pendientes (caducadas incluidas) de ese tipo, las más nuevas primero. */
+	buscarPendientes: (
+		organizacionId: number,
+		tipo: TipoMiembro,
+	) => Promise<Invitacion[]>;
 	buscarPorId: (
 		organizacionId: number,
 		id: number,

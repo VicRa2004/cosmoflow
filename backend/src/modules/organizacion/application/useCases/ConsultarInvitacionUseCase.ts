@@ -13,6 +13,7 @@ export class ConsultarInvitacionUseCase {
 		);
 		return {
 			nombreOrganizacion,
+			tipo: invitacion.getTipo(),
 			email: invitacion.getEmail(),
 			isVigente: invitacion.isVigente(),
 		};

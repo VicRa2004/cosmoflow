@@ -1,11 +1,15 @@
 import { Entity } from "@/core/shared/domain/Entity";
 import { EntityId } from "@/core/shared/domain/EntityId";
+import type { TipoMiembro } from "./Miembro";
 
 export type EstadoInvitacion =
 	"pendiente" | "aceptada" | "rechazada" | "cancelada";
 
 interface DatosInvitacion {
 	organizacionId: number;
+	tipo: TipoMiembro;
+	/** Solo en las de cliente. */
+	proyectoIds: number[];
 	/** En minúsculas. */
 	email: string;
 	tokenHash: string;
@@ -28,8 +32,12 @@ export class Invitacion extends Entity {
 		email: string;
 		tokenHash: string;
 		expiraEn: Date;
+		tipo?: TipoMiembro;
+		proyectoIds?: number[];
 	}): Invitacion {
 		return new Invitacion(new EntityId(), {
+			tipo: "interno",
+			proyectoIds: [],
 			...datos,
 			email: datos.email.toLowerCase(),
 			estado: "pendiente",
@@ -43,6 +51,14 @@ export class Invitacion extends Entity {
 
 	getOrganizacionId() {
 		return this.datos.organizacionId;
+	}
+
+	getTipo() {
+		return this.datos.tipo;
+	}
+
+	getProyectoIds() {
+		return this.datos.proyectoIds;
 	}
 
 	getEmail() {

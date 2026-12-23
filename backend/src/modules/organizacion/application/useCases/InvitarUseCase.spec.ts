@@ -27,6 +27,8 @@ const preparar = ({ miembro = false, pendiente = false } = {}) => {
 		crear: mock(async (i: Invitacion) =>
 			Invitacion.reconstituir(3, {
 				organizacionId: i.getOrganizacionId(),
+				tipo: i.getTipo(),
+				proyectoIds: i.getProyectoIds(),
 				email: i.getEmail(),
 				tokenHash: i.getTokenHash(),
 				estado: i.getEstado(),

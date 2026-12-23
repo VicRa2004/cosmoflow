@@ -1,10 +1,13 @@
 import { prisma } from "@/core/config/prisma";
 import { type EstadoInvitacion, Invitacion } from "../../domain/Invitacion";
+import type { TipoMiembro } from "../../domain/Miembro";
 import type { InvitacionRepository } from "../../domain/repository/InvitacionRepository";
 
 interface PrismaInvitacionRecord {
 	id: number;
 	organizacionId: number;
+	tipo: TipoMiembro;
+	proyectoIds: number[];
 	email: string;
 	tokenHash: string;
 	estado: EstadoInvitacion;
@@ -17,9 +20,12 @@ export class PrismaInvitacionRepository implements InvitacionRepository {
 		return Invitacion.reconstituir(id, datos);
 	}
 
-	async buscarPendientes(organizacionId: number): Promise<Invitacion[]> {
+	async buscarPendientes(
+		organizacionId: number,
+		tipo: TipoMiembro,
+	): Promise<Invitacion[]> {
 		const registros = await prisma.invitacion.findMany({
-			where: { organizacionId, estado: "pendiente" },
+			where: { organizacionId, tipo, estado: "pendiente" },
 			orderBy: { createdAt: "desc" },
 		});
 		return registros.map((registro) => this.toDomain(registro));
@@ -66,6 +72,8 @@ export class PrismaInvitacionRepository implements InvitacionRepository {
 		const registro = await prisma.invitacion.create({
 			data: {
 				organizacionId: data.getOrganizacionId(),
+				tipo: data.getTipo(),
+				proyectoIds: data.getProyectoIds(),
 				email: data.getEmail(),
 				tokenHash: data.getTokenHash(),
 				expiraEn: data.getExpiraEn(),
