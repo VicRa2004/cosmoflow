@@ -158,11 +158,9 @@ apiClient.interceptors.response.use(
 			originalRequest._retry = true;
 			const { isAuthenticated, logout } = useAuthStore.getState();
 
-			// Sin sesión (p.ej. credenciales inválidas en el login) no hay qué renovar.
-			if (!isAuthenticated) {
-				logout();
-				return Promise.reject(error);
-			}
+			// Sin sesión no hay qué renovar ni qué cerrar: `logout` vacía la caché y las
+			// consultas aún montadas se repetirían en bucle.
+			if (!isAuthenticated) return Promise.reject(error);
 
 			try {
 				const tokenFallido = extraerTokenFallido(originalRequest.headers);

@@ -25,11 +25,17 @@ vi.mock("../api/notasApi", () => ({ notasApi: mocksNotasApi }));
 vi.mock("../hooks/useCarpetas", () => ({
 	useCarpetasQuery: () => ({ data: [] }),
 }));
+const bloqueo = vi.hoisted(() => ({
+	actual: undefined as undefined | (() => Promise<boolean>),
+}));
 vi.mock("@tanstack/react-router", () => ({
 	useRouter: () => ({ history: { back: vi.fn() } }),
 	useNavigate: () => vi.fn(),
 	useCanGoBack: () => false,
-	useBlocker: () => ({ status: "idle", reset: vi.fn(), proceed: vi.fn() }),
+	useBlocker: (opciones: { shouldBlockFn: () => Promise<boolean> }) => {
+		bloqueo.actual = opciones.shouldBlockFn;
+		return { status: "idle", reset: vi.fn(), proceed: vi.fn() };
+	},
 }));
 vi.mock("@/core/auth/usePermisos", () => ({
 	usePermisos: () => ({ puede: () => true }),
@@ -267,5 +273,23 @@ describe("NotaEditorPage con una nota cifrada", () => {
 		expect(cache).not.toContain("MUY-SECRETO");
 		expect(JSON.stringify({ ...localStorage })).not.toContain("MUY-SECRETO");
 		expect(window.location.href).not.toContain("MUY-SECRETO");
+	});
+
+	it("cerrada la sesión, unos cambios sin guardar no impiden ir al login", async () => {
+		vi.clearAllMocks();
+		useAuthStore.setState({ isAuthenticated: true });
+		mocksNotasApi.enlacesEntrantes.mockResolvedValue([]);
+		mocksNotasApi.obtenerUno.mockResolvedValue({ ...notaBase });
+		mocksNotasApi.actualizar.mockRejectedValue(new Error("401"));
+		render(<NotaEditorPage id={1} />, {
+			wrapper: crearWrapperQuery(crearQueryClientTest()),
+		});
+		fireEvent.change(await screen.findByLabelText("Contenido"), {
+			target: { value: "a medias" },
+		});
+		expect(await bloqueo.actual?.()).toBe(true);
+
+		useAuthStore.setState({ isAuthenticated: false });
+		expect(await bloqueo.actual?.()).toBe(false);
 	});
 });

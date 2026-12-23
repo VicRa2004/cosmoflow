@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useAuthStore } from "@/core/auth/store";
 import { useAtajoGuardar } from "@/core/components/form/useAtajoGuardar";
 import type { ActualizarNotaInput, NotaDto } from "../api/notasApi";
 import { useActualizarNotaMutation } from "../hooks/useNotasMutation";
@@ -125,6 +126,8 @@ export function useAutoguardadoNota({
 
 	const salida = useBlocker({
 		shouldBlockFn: async () => {
+			// Con la sesión cerrada ya no se puede guardar: hay que dejar ir al login.
+			if (!useAuthStore.getState().isAuthenticated) return false;
 			if (!inicial) return sinGuardar();
 			try {
 				await guardarAhora();
