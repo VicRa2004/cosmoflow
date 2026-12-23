@@ -5,7 +5,7 @@
 //! refresh token en el cuerpo; se guarda en el llavero del sistema y el access token
 //! vive solo en memoria.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -21,6 +21,8 @@ use crate::offline::{self, Tipo};
 const URL_POR_DEFECTO: &str = "https://cosmoflow.saasil.mx/api";
 // Tope defensivo holgado; los archivos de tareas usan ADJUNTO_MAX_MB configurable en backend.
 const TOPE_ARCHIVO_BYTES: u64 = 100 * 1024 * 1024;
+/// Los artefactos de release llegan a 150 MB: con subida lenta, cinco minutos no bastan.
+const TIMEOUT_ARCHIVO_GRANDE: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Debug, Clone)]
 pub struct ErrorApi {
@@ -160,6 +162,97 @@ impl Api {
             }
             r => r,
         }
+    }
+
+    /// `GET` que ni se guarda ni se sirve desde la copia sin conexión.
+    pub fn get_sin_cache<T: DeserializeOwned>(&self, ruta: &str) -> Resultado<T> {
+        decodificar(self.pedir("GET", ruta, None)?)
+    }
+
+    /// Como `subir_archivo`, para archivos grandes: lee del disco según envía, suma en
+    /// `enviados` lo ya leído y espera más.
+    pub fn subir_grande<T: DeserializeOwned>(
+        &self,
+        ruta: &str,
+        archivo: &std::path::Path,
+        enviados: &Arc<AtomicU64>,
+    ) -> Resultado<T> {
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match self.enviar_grande(ruta, archivo, enviados.clone()) {
+            Err(e) if e.estado == Some(401) => {
+                if *self.access_token.lock().unwrap() == token_usado {
+                    self.renovar()?;
+                }
+                decodificar(self.enviar_grande(ruta, archivo, enviados.clone())?)
+            }
+            r => decodificar(r?),
+        }
+    }
+
+    fn enviar_grande(
+        &self,
+        ruta: &str,
+        archivo: &std::path::Path,
+        enviados: Arc<AtomicU64>,
+    ) -> Resultado<Value> {
+        let url = format!("{}{}", self.base, ruta);
+        let token = self.access_token.lock().unwrap().clone();
+        let fichero = std::fs::File::open(archivo).map_err(error_local)?;
+        let nombre = archivo
+            .file_name()
+            .map(|n| n.to_string_lossy().replace(['"', '\r', '\n'], "_"))
+            .unwrap_or_default();
+        enviados.store(0, Ordering::Relaxed);
+        let lector = Contador(fichero, enviados);
+        let formulario = Form::new().part("archivo", Part::owned_reader(lector).file_name(&nombre));
+        let mut solicitud = self
+            .agente_archivos
+            .post(&url)
+            .config()
+            .timeout_global(Some(TIMEOUT_ARCHIVO_GRANDE))
+            .build()
+            .header("X-Client-Platform", "mobile")
+            .header("Accept", "application/json");
+        if let Some(token) = token {
+            solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+        }
+        respuesta_json(solicitud.send(formulario).map_err(error_transporte)?)
+    }
+
+    /// Descarga directa a disco, sin tope de tamaño. Escribe en un temporal junto al destino y
+    /// lo renombra al terminar: nunca queda un archivo a medias con el nombre final.
+    pub fn descargar_a_disco(&self, ruta: &str, destino: &std::path::Path) -> Resultado<()> {
+        let token_usado = self.access_token.lock().unwrap().clone();
+        match self.enviar_a_disco(ruta, destino) {
+            Err(e) if e.estado == Some(401) => {
+                if *self.access_token.lock().unwrap() == token_usado {
+                    self.renovar()?;
+                }
+                self.enviar_a_disco(ruta, destino)
+            }
+            r => r,
+        }
+    }
+
+    fn enviar_a_disco(&self, ruta: &str, destino: &std::path::Path) -> Resultado<()> {
+        let url = format!("{}{}", self.base, ruta);
+        let token = self.access_token.lock().unwrap().clone();
+        let mut solicitud = self
+            .agente_archivos
+            .get(&url)
+            .config()
+            .timeout_global(Some(TIMEOUT_ARCHIVO_GRANDE))
+            .build()
+            .header("X-Client-Platform", "mobile")
+            .header("Accept", "application/octet-stream");
+        if let Some(token) = token {
+            solicitud = solicitud.header("Authorization", format!("Bearer {token}"));
+        }
+        let mut respuesta = solicitud.call().map_err(error_transporte)?;
+        if respuesta.status().as_u16() >= 400 {
+            return Err(error_respuesta(respuesta));
+        }
+        escribir_atomico(&mut respuesta.body_mut().as_reader(), destino).map_err(error_local)
     }
 
     pub fn put_vacio(&self, ruta: &str) -> Resultado<()> {
@@ -594,6 +687,38 @@ impl Api {
     }
 }
 
+/// Cuenta lo leído, para pintar el progreso de una subida.
+struct Contador(std::fs::File, Arc<AtomicU64>);
+
+impl std::io::Read for Contador {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.read(buf)?;
+        self.1.fetch_add(n as u64, Ordering::Relaxed);
+        Ok(n)
+    }
+}
+
+fn escribir_atomico(
+    origen: &mut dyn std::io::Read,
+    destino: &std::path::Path,
+) -> std::io::Result<()> {
+    let temporal = destino.with_file_name(format!(".{}.parte", offline::nueva_clave()));
+    let resultado = std::fs::File::create_new(&temporal)
+        .and_then(|mut salida| std::io::copy(origen, &mut salida))
+        .and_then(|_| std::fs::rename(&temporal, destino));
+    if resultado.is_err() {
+        let _ = std::fs::remove_file(&temporal);
+    }
+    resultado
+}
+
+fn error_local(error: std::io::Error) -> ErrorApi {
+    ErrorApi {
+        estado: None,
+        mensaje: format!("No se pudo usar el archivo: {error}"),
+    }
+}
+
 fn error_transporte(error: ureq::Error) -> ErrorApi {
     ErrorApi {
         estado: None,
@@ -668,6 +793,25 @@ mod tests {
     #[test]
     fn el_tope_de_descarga_admite_archivos_de_tarea_configurables() {
         assert_eq!(super::TOPE_ARCHIVO_BYTES, 100 * 1024 * 1024);
+    }
+
+    #[test]
+    fn una_descarga_cortada_no_deja_archivo() {
+        struct Cortada;
+        impl std::io::Read for Cortada {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::ConnectionReset.into())
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("cosmoflow-{}", crate::offline::nueva_clave()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let destino = dir.join("app.apk");
+        assert!(super::escribir_atomico(&mut Cortada, &destino).is_err());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        super::escribir_atomico(&mut &b"ok"[..], &destino).unwrap();
+        assert_eq!(std::fs::read(&destino).unwrap(), b"ok");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

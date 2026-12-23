@@ -8,6 +8,7 @@ mod formularios;
 mod miembros;
 mod notas;
 mod proyectos;
+mod releases;
 mod resumen;
 mod roles;
 
@@ -137,6 +138,10 @@ pub struct OrganizacionesView {
     notas_proyecto: Option<i64>,
     /// Bóveda de cada proyecto visitado: se conservan para no perder lo que se esté editando.
     notas: HashMap<i64, Entity<NotasView>>,
+    /// Releases de cada proyecto visitado (una subida sigue aunque se salga).
+    releases: HashMap<i64, Entity<releases::ReleasesView>>,
+    /// El proyecto abierto muestra sus releases.
+    viendo_releases: bool,
 
     pub(crate) filtro_tag_equipo: Option<i64>,
     pub(crate) equipo_activo: Option<i64>,
@@ -186,6 +191,8 @@ impl OrganizacionesView {
             metricas: None,
             notas_proyecto: None,
             notas: HashMap::new(),
+            releases: HashMap::new(),
+            viendo_releases: false,
             filtro_tag_equipo: None,
             equipo_activo: None,
             tareas_equipo: vec![],
@@ -211,6 +218,11 @@ impl OrganizacionesView {
     /// Igual que los botones «← Proyectos» / «← Equipos». Devuelve si había algo que cerrar.
     pub fn cerrar_detalle(&mut self, cx: &mut Context<Self>) -> bool {
         let habia = self.tiene_detalle();
+        if self.viendo_releases && self.proyecto_activo.is_some() {
+            self.viendo_releases = false;
+            cx.notify();
+            return true;
+        }
         self.proyecto_activo = None;
         self.equipo_activo = None;
         cx.notify();
@@ -349,6 +361,7 @@ impl OrganizacionesView {
         self.error_detalle = None;
         self.pestana = PestanaOrg::Resumen;
         self.proyecto_activo = None;
+        self.viendo_releases = false;
         self.vistas = None;
         self.metricas = None;
         self.notas_proyecto = None;
@@ -465,6 +478,12 @@ impl OrganizacionesView {
                         }
                         if let Some((vistas, _)) = &this.vistas {
                             vistas.update(cx, |v, cx| v.cargar(window, cx));
+                        }
+                        if this.viendo_releases
+                            && let Some(releases) =
+                                this.proyecto_activo.and_then(|id| this.releases.get(&id))
+                        {
+                            releases.update(cx, |v, cx| v.cargar(window, cx));
                         }
                         if this.pestana == PestanaOrg::Notas {
                             this.recargar_notas(window, cx);
@@ -584,6 +603,7 @@ impl OrganizacionesView {
         self.pestana = PestanaOrg::Proyectos;
         self.equipo_activo = None;
         self.proyecto_activo = Some(pid);
+        self.viendo_releases = false;
         cx.notify();
     }
 
@@ -1188,6 +1208,9 @@ impl OrganizacionesView {
         if let Some(pid) = self.proyecto_activo
             && let Some(proyecto) = self.proyectos.iter().find(|p| p.id == pid).cloned()
         {
+            if self.viendo_releases {
+                return proyectos::render_releases(self, org.id, &proyecto, window, cx);
+            }
             return proyectos::render_detalle_proyecto(self, &org, &proyecto, window, cx);
         }
 

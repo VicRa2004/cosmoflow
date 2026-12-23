@@ -47,6 +47,7 @@ desktop/
     ├── preferencias.rs # ajustes locales del equipo (tamaño de letra, tema, ancho de paneles, organización activa y vista de cada proyecto) en <config del SO>/cosmoflow/preferencias.json
     ├── sistema/        # integración con el SO: avisos nativos con botones (Completar, Posponer un día), enlaces `cosmoflow://` e insignia
     │   └── linux.rs    # D-Bus: instancia única, `.desktop` propio, búsqueda de GNOME, insignia del dock
+    ├── organizaciones/ # pestañas de la organización y página de proyecto; `releases.rs` son sus «Builds» (artefactos directos a disco, sin copia sin conexión)
     ├── notas/          # lista o cuadrícula de carpetas con arrastre (`explorador.rs`), `historial.rs` (versiones), `importar.rs` (vault de Obsidian) y `wikilinks.rs` (`[[Título]]`; las notas que enlazan salen en el detalle). La misma `NotasView` sirve para lo personal y para un proyecto (`Ambito`)
     └── <capacidad>.rs  # una vista por capacidad (inicio = Pendientes, tareas, notas/, calendario, recordatorios, organizaciones/, notificaciones, tags, plantillas, papelera, perfil)
 ```
