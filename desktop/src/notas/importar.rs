@@ -171,11 +171,16 @@ impl ImportarView {
                 Ok(Err(error)) => return avisar_selector(error.to_string(), cx),
                 Err(error) => return avisar_selector(error.to_string(), cx),
             };
-            this.update(cx, |this, cx| {
-                this.leyendo = true;
+            // Con el selector abierto pudo empezar una importación: su lista no puede cambiar.
+            let libre = this.update(cx, |this, cx| {
+                let libre = !this.leyendo && this.progreso.is_none();
+                this.leyendo |= libre;
                 cx.notify();
-            })
-            .ok();
+                libre
+            });
+            if !matches!(libre, Ok(true)) {
+                return;
+            }
             let lectura = cx
                 .background_spawn(async move { leer_obsidian(&elegidos) })
                 .await;
@@ -201,7 +206,7 @@ impl ImportarView {
     /// Envía los lotes en orden: cada uno reutiliza las carpetas que creó el anterior. Sigue
     /// aunque se cierre el diálogo.
     fn importar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.progreso.is_some() || self.lectura.notas.is_empty() {
+        if self.leyendo || self.progreso.is_some() || self.lectura.notas.is_empty() {
             return;
         }
         let notas = self.lectura.notas.clone();
