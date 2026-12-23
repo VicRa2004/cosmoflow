@@ -239,8 +239,6 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 		const permitidas: Record<string, string> = {
 			"get /api/organizaciones/{id}/roles/catalogo":
 				"constante igual para todas las organizaciones",
-			"get /api/usuarios/{id}":
-				"directorio global: `usuarios:leer` lo tiene el rol USUARIO, igual para alguien de fuera",
 		};
 		const idDe = (ruta: string, nombre: string): number => {
 			const porNombre: Record<string, number | undefined> = {
@@ -304,6 +302,7 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 		const color = "#6366f1";
 		const p = `${o}/proyectos/${a.proyecto}`;
 		const peticiones: Peticion[] = [
+			["GET", "/api/usuarios"],
 			["GET", o],
 			["PUT", o, { nombre: "Tomada" }],
 			["GET", `${o}/miembros`],
@@ -573,6 +572,29 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 			body: { nombre: "no", permisos: ["tickets:crear"] },
 		});
 		expect(conDeCliente.status).toBe(400);
+	});
+
+	it("al aceptar se ignora un proyecto borrado después de invitar", async () => {
+		await crearUsuario("dora@clientes.dev", "USUARIO");
+		t.dora = await login("dora@clientes.dev");
+		const borrado = await crear(`${o}/proyectos`, {
+			nombre: "Se borrará",
+			equipoIds: [a.equipo],
+		});
+		expect(
+			(await invitarCliente("dora@clientes.dev", [borrado, a.proyecto])).status,
+		).toBe(201);
+		await json("DELETE", `${o}/proyectos/${borrado}`, t.ana);
+
+		expect((await aceptar("dora")).status).toBe(200);
+		const clientes = await json("GET", `${o}/clientes`, t.ana);
+		const dora = clientes.find(
+			(c: { email: string }) => c.email === "dora@clientes.dev",
+		);
+		expect(dora.proyectos).toEqual([
+			{ id: a.proyecto, nombre: "Portal secreto" },
+		]);
+		await json("DELETE", `${o}/clientes/${dora.usuarioId}`, t.ana);
 	});
 
 	it("en otra organización donde es interna sigue igual", async () => {
