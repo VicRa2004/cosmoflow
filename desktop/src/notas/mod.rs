@@ -7,6 +7,7 @@ mod carpetas;
 mod datos;
 mod explorador;
 mod historial;
+mod importar;
 mod wikilinks;
 
 use gpui_kit::assets::IconName;
@@ -1494,6 +1495,16 @@ impl Render for NotasView {
                     )
                     .when(self.permisos.puede("crear"), |fila| {
                         fila.child(
+                            Button::new("importar-obsidian")
+                                .icon(IconName::Upload)
+                                .small()
+                                .outline()
+                                .tooltip("Importar de Obsidian")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.abrir_importar(window, cx);
+                                })),
+                        )
+                        .child(
                             Button::new("nueva-nota")
                                 .icon(IconName::Plus)
                                 .small()
