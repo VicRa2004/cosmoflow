@@ -42,13 +42,55 @@ class _NotificacionesPageState extends State<NotificacionesPage> {
   bool _marcandoTodas = false;
   String? _error;
 
+  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
+  int _turno = 0;
+
   @override
   void initState() {
     super.initState();
+    NotificacionesApi.cambiosExternos.addListener(_recargarEnSilencio);
     if (widget.cargarAlIniciar) _cargar();
   }
 
+  @override
+  void dispose() {
+    NotificacionesApi.cambiosExternos.removeListener(_recargarEnSilencio);
+    super.dispose();
+  }
+
+  /// Vuelve a pedir las páginas ya cargadas, para no perder el scroll.
+  Future<void> _recargarEnSilencio() async {
+    if (_cargando || _cargandoMas) return;
+    final turno = _turno;
+    final soloNoLeidas = _soloNoLeidas;
+    try {
+      var bandeja = await widget.notificacionesApi.obtenerBandeja(
+        soloNoLeidas: soloNoLeidas,
+      );
+      final datos = <NotificacionAppDto>[...bandeja.datos];
+      while (bandeja.pagina < _pagina &&
+          bandeja.pagina < bandeja.totalPaginas) {
+        bandeja = await widget.notificacionesApi.obtenerBandeja(
+          pagina: bandeja.pagina + 1,
+          soloNoLeidas: soloNoLeidas,
+        );
+        datos.addAll(bandeja.datos);
+      }
+      if (!mounted || turno != _turno) return;
+      setState(() {
+        _datos = datos;
+        _pagina = bandeja.pagina;
+        _totalPaginas = bandeja.totalPaginas;
+        _noLeidas = bandeja.noLeidas;
+        _error = null;
+      });
+    } catch (_) {
+      // Se queda lo que ya se veía.
+    }
+  }
+
   Future<void> _cargar({int pagina = 1, bool anexar = false}) async {
+    final turno = ++_turno;
     setState(() {
       if (anexar) {
         _cargandoMas = true;
@@ -63,7 +105,7 @@ class _NotificacionesPageState extends State<NotificacionesPage> {
         limite: 20,
         soloNoLeidas: _soloNoLeidas,
       );
-      if (!mounted) return;
+      if (!mounted || turno != _turno) return;
       setState(() {
         _datos = anexar
             ? <NotificacionAppDto>[..._datos, ...bandeja.datos]
@@ -89,6 +131,7 @@ class _NotificacionesPageState extends State<NotificacionesPage> {
   Future<void> _abrir(NotificacionAppDto notificacion) async {
     if (!notificacion.leida) {
       HapticFeedback.selectionClick();
+      _turno++;
       setState(() {
         _noLeidas = _noLeidas > 0 ? _noLeidas - 1 : 0;
         if (_soloNoLeidas) {
@@ -123,6 +166,7 @@ class _NotificacionesPageState extends State<NotificacionesPage> {
         error: 'No se pudieron marcar como leídas.',
       );
       if (ok && mounted) {
+        _turno++;
         setState(() {
           _noLeidas = 0;
           _datos = _soloNoLeidas

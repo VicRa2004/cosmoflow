@@ -9,6 +9,8 @@ import '../../../core/widgets/avisos.dart';
 import '../../../core/widgets/contenido_markdown.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
+import '../../../core/offline/operacion_pendiente.dart';
+import '../../../core/tiempo_real/eventos_en_vivo.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/models/organizacion_models.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
@@ -98,7 +100,24 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
   @override
   void initState() {
     super.initState();
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.addListener(_alCambiarEnVivo);
     _cargar();
+  }
+
+  void _alCambiarEnVivo() {
+    final uid = widget.acciones.sesionStore.usuario?.id ?? 0;
+    final cola = widget.acciones.tareasApi.cola;
+    final sinSubir =
+        cola?.esPendiente(uid, TipoEntidadOffline.tarea, widget.id) ?? false;
+    if (!sinSubir && !_guardandoSubtareas) _cargar();
+  }
+
+  @override
+  void dispose() {
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.removeListener(
+      _alCambiarEnVivo,
+    );
+    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -543,6 +562,9 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
           ),
           const SizedBox(height: 14),
           TarjetaSeccion(
+            // Conserva el comentario a medio escribir si una recarga añade
+            // secciones por encima.
+            key: const ValueKey<String>('comentarios'),
             mostrarDivisores: false,
             paddingInterno: const EdgeInsets.symmetric(vertical: 8),
             children: <Widget>[

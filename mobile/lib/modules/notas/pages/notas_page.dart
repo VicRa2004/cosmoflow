@@ -16,6 +16,7 @@ import '../../../core/widgets/confirmar.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/filtro_desplegable.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
+import '../../../core/tiempo_real/eventos_en_vivo.dart';
 import '../../tags/api/tags_api.dart';
 import '../../tags/models/tag_model.dart';
 import '../api/notas_api.dart';
@@ -76,6 +77,9 @@ class _NotasPageState extends State<NotasPage> {
   bool _arrastrando = false;
   bool _estabaSincronizando = false;
 
+  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
+  int _turno = 0;
+
   bool get _enModoFiltro => _busqueda.text.trim().isNotEmpty || _tagId != null;
 
   List<NotaDto> get _notasFiltradas {
@@ -95,6 +99,7 @@ class _NotasPageState extends State<NotasPage> {
     super.initState();
     _estabaSincronizando = widget.sincronizador?.sincronizando ?? false;
     widget.sincronizador?.addListener(_alCambiarSincronizador);
+    EventosEnVivo.cambios[RecursoEnVivo.notas]!.addListener(_alCambiarEnVivo);
     unawaited(_cargarVista());
     if (widget.cargarAlIniciar) {
       unawaited(_cargarOrden());
@@ -110,9 +115,20 @@ class _NotasPageState extends State<NotasPage> {
     _estabaSincronizando = ahora;
   }
 
+  void _alCambiarEnVivo() {
+    if (_arrastrando) return;
+    // Con cambios sin subir, lo del servidor los taparía: recarga la sincronización.
+    final uid = widget.sesionStore.usuario?.id ?? 0;
+    final sinSubir = widget.notasApi.cola?.tienePendientes(uid) ?? false;
+    if (!sinSubir) _cargar(silenciosa: true);
+  }
+
   @override
   void dispose() {
     widget.sincronizador?.removeListener(_alCambiarSincronizador);
+    EventosEnVivo.cambios[RecursoEnVivo.notas]!.removeListener(
+      _alCambiarEnVivo,
+    );
     _busqueda.dispose();
     _focoBusqueda.dispose();
     super.dispose();
@@ -148,19 +164,23 @@ class _NotasPageState extends State<NotasPage> {
     unawaited(widget.notasApi.guardarOrdenNotas(nuevo));
   }
 
-  Future<void> _cargar() async {
-    setState(() {
-      _isCargando = _notas.isEmpty && _carpetas.isEmpty;
-      _mensajeError = null;
-    });
+  Future<void> _cargar({bool silenciosa = false}) async {
+    final turno = silenciosa ? _turno : ++_turno;
+    if (!silenciosa) {
+      setState(() {
+        _isCargando = _notas.isEmpty && _carpetas.isEmpty;
+        _mensajeError = null;
+      });
+    }
     try {
       final r = await Future.wait<dynamic>(<Future<dynamic>>[
         widget.notasApi.obtenerTodos(proyectoId: widget.proyectoId),
         widget.tagsApi.obtenerTodos(organizacionId: widget.organizacionId),
         widget.notasApi.obtenerCarpetas(proyectoId: widget.proyectoId),
       ]);
-      if (mounted) {
+      if (mounted && turno == _turno) {
         setState(() {
+          _mensajeError = null;
           _notas = (r[0] as PaginaNotas).datos;
           _tags = (r[1] as PaginaTags).datos;
           _carpetas = r[2] as List<CarpetaDto>;
@@ -170,11 +190,11 @@ class _NotasPageState extends State<NotasPage> {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silenciosa) {
         setState(() => _mensajeError = 'No se pudieron cargar las notas.');
       }
     } finally {
-      if (mounted) setState(() => _isCargando = false);
+      if (mounted && !silenciosa) setState(() => _isCargando = false);
     }
   }
 

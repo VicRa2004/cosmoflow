@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/tema_app.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
+import '../../../core/tiempo_real/eventos_en_vivo.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
 import '../acciones_tarea.dart';
@@ -41,38 +42,65 @@ class _CalendarioPageState extends State<CalendarioPage> {
   bool _isCargando = false;
   String? _mensajeError;
 
+  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
+  int _turno = 0;
+
   @override
   void initState() {
     super.initState();
     final hoy = DateTime.now();
     _mes = DateTime(hoy.year, hoy.month);
     _seleccionado = diaLocal(hoy);
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.addListener(_alCambiarEnVivo);
     _cargar();
   }
 
-  Future<void> _cargar() async {
+  void _alCambiarEnVivo() {
+    // Con cambios sin subir, lo del servidor los taparía: recarga la sincronización.
+    final uid = widget.acciones.sesionStore.usuario?.id ?? 0;
+    final sinSubir = widget.tareasApi.cola?.tienePendientes(uid) ?? false;
+    if (!sinSubir) _cargar(silenciosa: true);
+  }
+
+  @override
+  void dispose() {
+    EventosEnVivo.cambios[RecursoEnVivo.tareas]!.removeListener(
+      _alCambiarEnVivo,
+    );
+    super.dispose();
+  }
+
+  Future<void> _cargar({bool silenciosa = false}) async {
+    final turno = silenciosa ? _turno : ++_turno;
     final dias = diasDelMes(_mes.year, _mes.month);
-    setState(() {
-      _isCargando = true;
-      _mensajeError = null;
-    });
+    if (!silenciosa) {
+      setState(() {
+        _isCargando = true;
+        _mensajeError = null;
+      });
+    }
     try {
       final tareas = await widget.tareasApi.calendario(
         diaLocal(dias.first),
         diaLocal(dias.last),
       );
-      if (mounted) setState(() => _porDia = agruparPorDia(tareas));
+      if (mounted && turno == _turno) {
+        setState(() {
+          _porDia = agruparPorDia(tareas);
+          _mensajeError = null;
+        });
+      }
       final cache = _contextoCache;
       if (cache != null) {
         final mapa = await cache.resolverParaTareas(tareas);
         if (mounted) setState(() => _ubicaciones = mapa);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && !silenciosa) {
         setState(() => _mensajeError = 'No se pudo cargar el calendario.');
       }
     } finally {
-      if (mounted) setState(() => _isCargando = false);
+      if (mounted && !silenciosa) setState(() => _isCargando = false);
     }
   }
 
