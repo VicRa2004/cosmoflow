@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
+import { prisma } from "@/core/config/prisma";
 import { api, crearUsuario, login, vaciarUsuarios } from "@/test/e2e";
 
 describe("Preferencias de interfaz (e2e)", () => {
@@ -34,7 +35,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 				markdownFuente: "serif",
 				pendientesOrganizaciones: 30,
 				ordenNotas: "modificada",
-				proyectosFijados: { "1": [3, 5] },
+				decoracionNavidena: false,
 			},
 		});
 		expect(put.status).toBe(200);
@@ -44,7 +45,7 @@ describe("Preferencias de interfaz (e2e)", () => {
 			markdownTamano: "normal",
 			pendientesOrganizaciones: 30,
 			ordenNotas: "modificada",
-			proyectosFijados: { "1": [3, 5] },
+			decoracionNavidena: false,
 		});
 		expect(await (await api(ruta, { token: t.beto })).json()).toMatchObject({
 			markdownFuente: "inter",
@@ -61,5 +62,59 @@ describe("Preferencias de interfaz (e2e)", () => {
 				(await api(ruta, { method: "PUT", token: t.ana, body })).status,
 			).toBe(400);
 		}
+	});
+
+	it("un fijado borrado o sin acceso no ocupa cupo y vuelve al restaurar", async () => {
+		const org = await (
+			await api("/api/organizaciones", {
+				method: "POST",
+				token: t.ana,
+				body: { nombre: "Org", color: "#6366f1" },
+			})
+		).json();
+		const ids: number[] = [];
+		for (let i = 0; i < 6; i++) {
+			const { id } = await prisma.proyecto.create({
+				data: { organizacionId: org.id, nombre: `P${i}` },
+			});
+			ids.push(id);
+		}
+		const [borrado, ...resto] = ids as [number, ...number[]];
+		const fijar = async (token: string | undefined, fijados: number[]) =>
+			(
+				await (
+					await api(ruta, {
+						method: "PUT",
+						token,
+						body: { proyectosFijados: { [org.id]: fijados } },
+					})
+				).json()
+			).proyectosFijados[org.id];
+		const fijados = async () =>
+			(await (await api(ruta, { token: t.ana })).json()).proyectosFijados[
+				org.id
+			];
+
+		await fijar(t.ana, ids.slice(0, 5));
+		await api(`/api/organizaciones/${org.id}/proyectos/${borrado}`, {
+			method: "DELETE",
+			token: t.ana,
+		});
+		expect(await fijados()).toEqual(ids.slice(1, 5));
+		expect(await fijar(t.ana, resto)).toEqual(resto);
+
+		// Restaurar (aún sin endpoint): los 5 actuales ganan y él espera sitio.
+		await prisma.proyecto.update({
+			where: { id: borrado },
+			data: { deletedAt: null },
+		});
+		expect(await fijados()).toEqual(resto);
+		expect(await fijar(t.ana, resto.slice(1))).toEqual([
+			...resto.slice(1),
+			borrado,
+		]);
+
+		// Quien no es de la organización no puede fijar sus proyectos.
+		expect(await fijar(t.beto, ids.slice(0, 2))).toEqual([]);
 	});
 });

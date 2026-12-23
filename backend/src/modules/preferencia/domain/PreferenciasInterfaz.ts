@@ -28,6 +28,53 @@ export interface PreferenciasInterfaz {
 /** Proyectos fijados como máximo por organización. */
 export const MAX_PROYECTOS_FIJADOS = 5;
 
+/**
+ * Los fijados que el usuario ve: por organización, solo proyectos que aún puede ver y
+ * como máximo `MAX_PROYECTOS_FIJADOS`. `visibles`: id de proyecto → su organización.
+ */
+export function fijadosMostrados(
+	fijados: PreferenciasInterfaz["proyectosFijados"],
+	visibles: ReadonlyMap<number, number>,
+): PreferenciasInterfaz["proyectosFijados"] {
+	return Object.fromEntries(
+		Object.entries(fijados).map(([organizacionId, ids]) => [
+			organizacionId,
+			ids
+				.filter((id) => visibles.get(id) === Number(organizacionId))
+				.slice(0, MAX_PROYECTOS_FIJADOS),
+		]),
+	);
+}
+
+/**
+ * Lo que se guarda al reemplazar los fijados. El cliente solo conoce los mostrados, así
+ * que los ocultos (papelera, sin acceso, por encima del máximo) se conservan detrás de
+ * los enviados: no ocupan cupo y vuelven si hay sitio.
+ */
+export function combinarFijados(
+	guardados: PreferenciasInterfaz["proyectosFijados"],
+	enviados: PreferenciasInterfaz["proyectosFijados"],
+	visibles: ReadonlyMap<number, number>,
+): PreferenciasInterfaz["proyectosFijados"] {
+	const mostrados = fijadosMostrados(guardados, visibles);
+	const organizaciones = new Set([
+		...Object.keys(guardados),
+		...Object.keys(enviados),
+	]);
+	return Object.fromEntries(
+		[...organizaciones].map((organizacionId) => {
+			const nuevos = (enviados[organizacionId] ?? []).filter(
+				(id) => visibles.get(id) === Number(organizacionId),
+			);
+			const ocultos = (guardados[organizacionId] ?? []).filter(
+				(id) =>
+					!nuevos.includes(id) && !mostrados[organizacionId]?.includes(id),
+			);
+			return [organizacionId, [...new Set([...nuevos, ...ocultos])]];
+		}),
+	);
+}
+
 export const PREFERENCIAS_PREDETERMINADAS: PreferenciasInterfaz = {
 	tamanoInterfaz: "normal",
 	markdownFuente: "inter",

@@ -27,6 +27,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - Parches de vulnerabilidades de producción en dependencias del monorepo.
 
 ### Corregido
+- Los proyectos fijados que se borran (o a los que se pierde el acceso) ya no ocupan uno de los 5 lugares. Se conservan y vuelven si el proyecto se restaura y hay sitio.
 - Tiempo real: al recargar la página, la conexión nueva podía dejar de recibir avisos a los pocos segundos.
 - Web: al eliminar una tarea desde su página, a veces salía «Algo salió mal» en vez de volver a la lista.
 
