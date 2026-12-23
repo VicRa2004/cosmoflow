@@ -5,6 +5,7 @@ import '../../../core/theme/tema_app.dart';
 import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../../core/tiempo_real/eventos_en_vivo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
 import '../acciones_tarea.dart';
@@ -42,8 +43,8 @@ class _CalendarioPageState extends State<CalendarioPage> {
   bool _isCargando = false;
   String? _mensajeError;
 
-  /// Cada carga visible descarta las respuestas anteriores que sigan en vuelo.
-  int _turno = 0;
+  final _turnos = Turnos();
+  final _turnosSecundarios = Turnos();
 
   @override
   void initState() {
@@ -71,7 +72,8 @@ class _CalendarioPageState extends State<CalendarioPage> {
   }
 
   Future<void> _cargar({bool silenciosa = false}) async {
-    final turno = silenciosa ? _turno : ++_turno;
+    final turno = _turnos.pedir(silenciosa: silenciosa);
+    final turnoSecundario = _turnosSecundarios.pedir(silenciosa: true);
     final dias = diasDelMes(_mes.year, _mes.month);
     if (!silenciosa) {
       setState(() {
@@ -84,7 +86,7 @@ class _CalendarioPageState extends State<CalendarioPage> {
         diaLocal(dias.first),
         diaLocal(dias.last),
       );
-      if (mounted && turno == _turno) {
+      if (mounted && _turnos.aceptar(turno)) {
         setState(() {
           _porDia = agruparPorDia(tareas);
           _mensajeError = null;
@@ -93,10 +95,12 @@ class _CalendarioPageState extends State<CalendarioPage> {
       final cache = _contextoCache;
       if (cache != null) {
         final mapa = await cache.resolverParaTareas(tareas);
-        if (mounted) setState(() => _ubicaciones = mapa);
+        if (mounted && _turnosSecundarios.aceptar(turnoSecundario)) {
+          setState(() => _ubicaciones = mapa);
+        }
       }
     } catch (_) {
-      if (mounted && !silenciosa) {
+      if (mounted && !silenciosa && _turnos.aceptar(turno)) {
         setState(() => _mensajeError = 'No se pudo cargar el calendario.');
       }
     } finally {

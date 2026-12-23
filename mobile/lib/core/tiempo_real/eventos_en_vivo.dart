@@ -20,6 +20,10 @@ class EventosEnVivo with WidgetsBindingObserver {
   static const Duration esperaInicial = Duration(seconds: 5);
   static const Duration esperaMaxima = Duration(seconds: 60);
 
+  /// Tiempo conectada sin cortes para que la espera vuelva a la inicial: un
+  /// proxy que corta poco después de conectar no debe recargar cada 5 s.
+  static const Duration conexionEstable = Duration(seconds: 60);
+
   /// El servidor late cada 25 s: más silencio que esto es una conexión muerta.
   static const Duration silencioMaximo = Duration(seconds: 60);
 
@@ -44,6 +48,7 @@ class EventosEnVivo with WidgetsBindingObserver {
   StreamSubscription<Uint8List>? _stream;
   Timer? _silencio;
   Timer? _reintento;
+  Timer? _estable;
   Duration _espera = esperaInicial;
 
   void iniciar() {
@@ -108,7 +113,7 @@ class EventosEnVivo with WidgetsBindingObserver {
           _vigilar(peticion);
           if (!vivo) {
             vivo = true;
-            _espera = esperaInicial;
+            _estable = Timer(conexionEstable, () => _espera = esperaInicial);
             // Pudo cambiar cualquier cosa mientras no había conexión.
             RecursoEnVivo.values.forEach(_avisar);
           }
@@ -145,6 +150,7 @@ class EventosEnVivo with WidgetsBindingObserver {
 
   void _cortar() {
     _silencio?.cancel();
+    _estable?.cancel();
     _stream?.cancel();
     _stream = null;
     final peticion = _peticion;

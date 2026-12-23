@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/colores_noche_indigo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../api/notificaciones_api.dart';
 
 /// Campana en la AppBar con contador de notificaciones sin leer.
@@ -23,6 +24,7 @@ class BotonNotificaciones extends StatefulWidget {
 
 class _BotonNotificacionesState extends State<BotonNotificaciones> {
   int _noLeidas = 0;
+  final _turnos = Turnos();
 
   @override
   void initState() {
@@ -42,9 +44,12 @@ class _BotonNotificacionesState extends State<BotonNotificaciones> {
   }
 
   Future<void> _refrescarContador() async {
+    final turno = _turnos.pedir(silenciosa: true);
     try {
       final bandeja = await widget.notificacionesApi.obtenerBandeja(limite: 1);
-      if (mounted) setState(() => _noLeidas = bandeja.noLeidas);
+      if (mounted && _turnos.aceptar(turno)) {
+        setState(() => _noLeidas = bandeja.noLeidas);
+      }
     } catch (_) {
       // Sin conexión: se mantiene el último valor conocido.
     }

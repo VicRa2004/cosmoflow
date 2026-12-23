@@ -13,6 +13,7 @@ import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../../core/offline/operacion_pendiente.dart';
 import '../../../core/tiempo_real/eventos_en_vivo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../api/notas_api.dart';
 import '../models/nota_model.dart';
 import '../widgets/enlaces_entrantes_section.dart';
@@ -45,6 +46,8 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
   late NotaDto? _nota = widget.args.nota;
   List<EnlaceEntranteDto> _enlacesEntrantes = const <EnlaceEntranteDto>[];
   String? _mensajeError;
+  final _turnos = Turnos();
+  final _turnosEnlaces = Turnos();
 
   bool get _tieneRed => widget.notasApi.conectividad?.tieneRed ?? true;
 
@@ -60,7 +63,7 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
     final cola = widget.notasApi.cola;
     final sinSubir =
         cola?.esPendiente(uid, TipoEntidadOffline.nota, widget.id) ?? false;
-    if (!sinSubir) _cargar();
+    if (!sinSubir) _cargar(silenciosa: true);
   }
 
   @override
@@ -71,24 +74,37 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
     super.dispose();
   }
 
-  Future<void> _cargar() async {
+  Future<void> _cargar({bool silenciosa = false}) async {
+    final turno = _turnos.pedir(silenciosa: silenciosa);
     try {
       final nota = await widget.notasApi.obtenerUno(widget.id);
-      if (mounted) setState(() => _nota = nota);
-      if (!nota.esLocal && _tieneRed) {
-        _cargarEnlacesEntrantes(nota.id);
+      if (!mounted) return;
+      if (_turnos.aceptar(turno)) {
+        setState(() {
+          _nota = nota;
+          _mensajeError = null;
+        });
+      }
+      // Los enlaces se piden aunque la nota llegue vieja.
+      final actual = _nota ?? nota;
+      if (!actual.esLocal && _tieneRed) {
+        _cargarEnlacesEntrantes(actual.id);
       }
     } catch (_) {
-      if (mounted && _nota == null) {
+      // Un fallo en vivo no cuenta: la carga anterior aún puede llegar.
+      if (mounted && !silenciosa && _nota == null && _turnos.aceptar(turno)) {
         setState(() => _mensajeError = 'No se pudo cargar la nota.');
       }
     }
   }
 
   Future<void> _cargarEnlacesEntrantes(int notaId) async {
+    final turno = _turnosEnlaces.pedir(silenciosa: true);
     try {
       final enlaces = await widget.notasApi.obtenerEnlacesEntrantes(notaId);
-      if (mounted) setState(() => _enlacesEntrantes = enlaces);
+      if (mounted && _turnosEnlaces.aceptar(turno)) {
+        setState(() => _enlacesEntrantes = enlaces);
+      }
     } catch (_) {}
   }
 
@@ -103,6 +119,7 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
       ),
     );
     if (restaurada != null && mounted) {
+      _turnos.descartar();
       setState(() => _nota = restaurada);
       if (!restaurada.esLocal && _tieneRed) {
         _cargarEnlacesEntrantes(restaurada.id);
@@ -138,7 +155,10 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
       context,
       () async {
         final actualizada = await widget.notasApi.alternarFijada(nota);
-        if (mounted) setState(() => _nota = actualizada);
+        if (mounted) {
+          _turnos.descartar();
+          setState(() => _nota = actualizada);
+        }
       },
       error: 'No se pudo actualizar la nota.',
       exito: nota.isFijada ? 'Nota desfijada.' : 'Nota fijada.',
@@ -162,7 +182,10 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
           nota.id,
           destino.carpetaId,
         );
-        if (mounted) setState(() => _nota = actualizada);
+        if (mounted) {
+          _turnos.descartar();
+          setState(() => _nota = actualizada);
+        }
       },
       error: 'No se pudo mover la nota.',
       exito: 'Nota movida.',

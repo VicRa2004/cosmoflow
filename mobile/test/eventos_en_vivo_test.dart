@@ -206,8 +206,16 @@ void main() {
       }
       servidor.estado = 200;
       await hastaReintentar();
+      // Un corte poco después de conectar no reinicia la espera.
       servidor.enviar(': latido\n\n');
-      await asentar(t);
+      await segundos(t, 1);
+      await servidor.conexiones.last.close();
+      expect(await hastaReintentar(), inInclusiveRange(60, 73));
+      // Tras 60 s conectada sin cortes, sí.
+      for (var i = 0; i < 3; i++) {
+        servidor.enviar(': latido\n\n');
+        await segundos(t, 25);
+      }
       await servidor.conexiones.last.close();
       expect(await hastaReintentar(), inInclusiveRange(5, 7));
       eventos.dispose();

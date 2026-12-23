@@ -11,6 +11,7 @@ import '../../../core/widgets/estados.dart';
 import '../../../core/widgets/tarjeta_seccion.dart';
 import '../../../core/offline/operacion_pendiente.dart';
 import '../../../core/tiempo_real/eventos_en_vivo.dart';
+import '../../../core/tiempo_real/turnos.dart';
 import '../../organizaciones/api/organizaciones_api.dart';
 import '../../organizaciones/models/organizacion_models.dart';
 import '../../organizaciones/services/contexto_organizacion_cache.dart';
@@ -86,6 +87,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
   TareaDto? _tareaPrincipal;
   bool _guardandoSubtareas = false;
   String? _mensajeError;
+  final _turnos = Turnos();
 
   AccionesTarea get _accionesConContexto => AccionesTarea(
     sesionStore: widget.acciones.sesionStore,
@@ -109,7 +111,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
     final cola = widget.acciones.tareasApi.cola;
     final sinSubir =
         cola?.esPendiente(uid, TipoEntidadOffline.tarea, widget.id) ?? false;
-    if (!sinSubir && !_guardandoSubtareas) _cargar();
+    if (!sinSubir && !_guardandoSubtareas) _cargar(silenciosa: true);
   }
 
   @override
@@ -120,7 +122,8 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
     super.dispose();
   }
 
-  Future<void> _cargar() async {
+  Future<void> _cargar({bool silenciosa = false}) async {
+    final turno = _turnos.pedir(silenciosa: silenciosa);
     try {
       final tarea = await widget.acciones.tareasApi.obtenerUno(widget.id);
       TareaDto? principal;
@@ -131,20 +134,28 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
           );
         } catch (_) {}
       }
-      if (mounted) {
+      if (!mounted) return;
+      if (_turnos.aceptar(turno)) {
         setState(() {
           _tarea = tarea;
           _tareaPrincipal = principal;
+          _mensajeError = null;
         });
+      } else if (_tareaPrincipal == null &&
+          principal?.id == _tarea?.dependeDeId) {
+        setState(() => _tareaPrincipal = principal);
       }
-      if (tarea.organizacionId != null) {
-        _cargarContextoOrganizacion(tarea);
+      // Lo secundario se pide aunque la respuesta llegue vieja: con lo que se ve.
+      final actual = _tarea ?? tarea;
+      if (actual.organizacionId != null) {
+        _cargarContextoOrganizacion(actual);
       }
-      if (tarea.tagIds.isNotEmpty && _tags.isEmpty) {
-        _cargarTags(tarea.organizacionId);
+      if (actual.tagIds.isNotEmpty && _tags.isEmpty) {
+        _cargarTags(actual.organizacionId);
       }
     } catch (_) {
-      if (mounted && _tarea == null) {
+      // Un fallo en vivo no cuenta: la carga anterior aún puede llegar.
+      if (mounted && !silenciosa && _tarea == null && _turnos.aceptar(turno)) {
         setState(() => _mensajeError = 'No se pudo cargar la tarea.');
       }
     }
@@ -207,6 +218,7 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
         ),
     ];
     final anterior = _tarea;
+    _turnos.descartar();
     setState(() {
       _guardandoSubtareas = true;
       _tarea = TareaDto(
@@ -240,7 +252,10 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
             'subtareas': nuevas.map((s) => s.toJson()).toList(growable: false),
           },
         );
-        if (mounted) setState(() => _tarea = actualizada);
+        if (mounted) {
+          _turnos.descartar();
+          setState(() => _tarea = actualizada);
+        }
       }, error: 'No se pudo actualizar la subtarea.');
       if (!ok && mounted) setState(() => _tarea = anterior);
     } finally {
@@ -306,7 +321,10 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
       tarea.id,
       <String, dynamic>{'contenido': nuevoContenido},
     );
-    if (mounted) setState(() => _tarea = actualizada);
+    if (mounted) {
+      _turnos.descartar();
+      setState(() => _tarea = actualizada);
+    }
   }
 
   Future<void> _alEliminarAdjunto(
@@ -321,7 +339,10 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
       tarea.id,
       <String, dynamic>{'contenido': nuevoContenido},
     );
-    if (mounted) setState(() => _tarea = actualizada);
+    if (mounted) {
+      _turnos.descartar();
+      setState(() => _tarea = actualizada);
+    }
   }
 
   @override
