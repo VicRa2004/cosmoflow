@@ -20,5 +20,6 @@ export interface NotaVersionRepository {
 		version: Omit<VersionNota, "id">,
 		tope: number,
 	) => Promise<void>;
+	/** Borra todo el texto en claro anterior que el servidor guarde de esa nota. */
 	eliminarTodas: (notaId: number) => Promise<void>;
 }

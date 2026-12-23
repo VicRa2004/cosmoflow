@@ -96,4 +96,46 @@ describe("Adjuntos (e2e)", () => {
 		expect(huerfanas).not.toContain(enNota);
 		expect(huerfanas).not.toContain(enTareaBorrada);
 	});
+
+	it("huérfanas: las de quien tiene una nota cifrada no se borran (no se sabe si las usa)", async () => {
+		const id = Number(
+			(await (await subir(ana, PNG)).json()).url.split("/").pop(),
+		);
+		const nota = await (
+			await api("/api/notas", {
+				method: "POST",
+				token: ana,
+				body: { titulo: "Privada", contenido: `![](/api/adjuntos/${id})` },
+			})
+		).json();
+		await prisma.adjunto.update({
+			where: { id },
+			data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+		});
+		const sobre = {
+			v: 1,
+			alg: "A256GCM",
+			kdf: {
+				alg: "argon2id",
+				m: 65536,
+				t: 3,
+				p: 1,
+				salt: btoa("s".repeat(16)),
+			},
+			nonce: btoa("n".repeat(12)),
+			datos: btoa("d".repeat(32)),
+		};
+		const cifrada = await api(`/api/notas/${nota.id}`, {
+			method: "PUT",
+			token: ana,
+			body: { sobre },
+		});
+		expect(cifrada.status).toBe(200);
+
+		const huerfanas = await new PrismaAdjuntoRepository().buscarHuerfanos(
+			new Date(Date.now() - 60 * 60 * 1000),
+			1000,
+		);
+		expect(huerfanas.map((a) => a.id)).not.toContain(id);
+	});
 });

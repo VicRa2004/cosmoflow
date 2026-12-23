@@ -83,7 +83,9 @@ function Formulario({
 							label="Contraseña"
 							type="password"
 							autoComplete="new-password"
-							autoFocus
+							// `showModal()` enfoca el control con el atributo `autofocus`, que el
+							// `autoFocus` de React no escribe; sin él, enfoca «Cerrar».
+							ref={(input) => input?.setAttribute("autofocus", "")}
 						/>
 					)}
 				</form.AppField>

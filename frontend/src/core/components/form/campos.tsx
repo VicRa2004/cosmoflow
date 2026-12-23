@@ -1,5 +1,10 @@
 import { Pipette } from "lucide-react";
-import { type FormHTMLAttributes, type ReactNode, useId } from "react";
+import {
+	type FormHTMLAttributes,
+	type ReactNode,
+	type Ref,
+	useId,
+} from "react";
 import { Button, type ButtonProps } from "@/core/components/ui/Button";
 import { Checkbox, type CheckboxProps } from "@/core/components/ui/Checkbox";
 import { cn } from "@/core/utils/cn";
@@ -23,7 +28,9 @@ function useError(): string | undefined {
 	return undefined;
 }
 
-export function CampoTexto(props: Omit<InputProps, Cableado>) {
+export function CampoTexto(
+	props: Omit<InputProps, Cableado> & { ref?: Ref<HTMLInputElement> },
+) {
 	const campo = useFieldContext<string>();
 	const id = useId();
 	return (

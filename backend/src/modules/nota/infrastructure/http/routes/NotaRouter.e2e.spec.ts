@@ -266,10 +266,17 @@ describe("Notas personales (e2e)", () => {
 			nonce: Buffer.alloc(12, 2).toString("base64"),
 			datos: Buffer.alloc(40, 3).toString("base64"),
 		};
-		const nota = await post(ana, "/api/notas", {
-			titulo: "Diario",
-			contenido: "secretísimo",
-		});
+		// Como la crean el móvil y el escritorio: la respuesta se guarda para los reintentos.
+		const crear = async () =>
+			(
+				await api("/api/notas", {
+					method: "POST",
+					token: ana,
+					headers: { "Idempotency-Key": "diario-1" },
+					body: { titulo: "Diario", contenido: "secretísimo" },
+				})
+			).json();
+		const nota = await crear();
 		const ruta = `/api/notas/${nota.id}`;
 		const put = (body: unknown) =>
 			api(ruta, { method: "PUT", token: ana, body });
@@ -290,6 +297,10 @@ describe("Notas personales (e2e)", () => {
 		});
 		expect(await leer(`${ruta}/versiones`)).toEqual([]);
 		expect((await put({ contenido: "pisada" })).status).toBe(409);
+		// Un cliente antiguo ve la nota vacía: reenviarla vacía no toca el sobre.
+		expect((await put({ titulo: "Diario", contenido: "" })).status).toBe(200);
+		expect(await leer(ruta)).toMatchObject({ isCifrada: true, sobre });
+		expect(await crear()).toMatchObject({ id: nota.id, contenido: "" });
 		expect((await put({ titulo: "Diario 2", isFijada: true })).status).toBe(
 			200,
 		);
