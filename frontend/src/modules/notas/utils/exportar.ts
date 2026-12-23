@@ -28,7 +28,11 @@ export function descargarNotaMd(nota: Pick<NotaDto, "titulo" | "contenido">) {
  * ámbito), listos para Obsidian. Un nombre repetido recibe « (2)», « (3)»…
  */
 export function archivosZip(
-	notas: Pick<NotaDto, "titulo" | "contenido" | "carpetaId">[],
+	notas: (Pick<NotaDto, "titulo" | "contenido" | "carpetaId"> & {
+		isCifrada?: boolean;
+		/** Solo en la exportación de la cuenta. */
+		sobre?: unknown;
+	})[],
 	carpetas: Pick<CarpetaDto, "id" | "nombre" | "padreId">[],
 	raizId: number | null,
 ): Record<string, Uint8Array> {
@@ -42,9 +46,18 @@ export function archivosZip(
 			.slice(prefijo)
 			.map(nombreArchivo);
 		const base = [...carpeta, nombreArchivo(nota.titulo)].join("/");
-		let ruta = `${base}.md`;
-		for (let n = 2; ruta in archivos; n++) ruta = `${base} (${n}).md`;
-		archivos[ruta] = strToU8(nota.contenido);
+		const extension = nota.sobre ? "cifrada.json" : "md";
+		let ruta = `${base}.${extension}`;
+		for (let n = 2; ruta in archivos; n++) {
+			ruta = `${base} (${n}).${extension}`;
+		}
+		archivos[ruta] = strToU8(
+			nota.sobre
+				? JSON.stringify(nota.sobre, null, 2)
+				: nota.isCifrada
+					? "Nota cifrada: ábrela en la web para leerla."
+					: nota.contenido,
+		);
 	}
 	return archivos;
 }

@@ -62,6 +62,7 @@ function insertarWikilink(
 export function useWikilinks(
 	raiz: RefObject<HTMLElement | null>,
 	{ organizacionId, proyectoId }: AmbitoWikilinks = {},
+	activo = true,
 ) {
 	const router = useRouter();
 	const [texto, setTexto] = useState<string | null>(null);
@@ -82,7 +83,7 @@ export function useWikilinks(
 			const enlace = enlaceDe(evento);
 			if (!enlace) return;
 			evento.preventDefault();
-			if (!evento.ctrlKey && !evento.metaKey) return;
+			if (!activo || (!evento.ctrlKey && !evento.metaKey)) return;
 			const { href } = router.buildLocation({
 				to: "/notas/enlace",
 				search: {
@@ -103,10 +104,10 @@ export function useWikilinks(
 			elemento.removeEventListener("click", onClick);
 			elemento.removeEventListener("mousemove", onMover, true);
 		};
-	}, [raiz, router, organizacionId, proyectoId]);
+	}, [raiz, router, organizacionId, proyectoId, activo]);
 
 	return useMenuEditor(raiz, {
-		activo: true,
+		activo,
 		patron: CONSULTA,
 		etiqueta: "Enlazar nota",
 		insertar: insertarWikilink,

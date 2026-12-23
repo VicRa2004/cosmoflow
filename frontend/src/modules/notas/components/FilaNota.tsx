@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Copy, FileText, MoreHorizontal, Pin } from "lucide-react";
+import { Copy, FileText, Lock, MoreHorizontal, Pin } from "lucide-react";
 import type { MouseEvent } from "react";
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
 import { cn } from "@/core/utils/cn";
@@ -55,6 +55,12 @@ export function FilaNota({
 					<Pin
 						aria-label="Fijada"
 						className="h-3.5 w-3.5 shrink-0 text-indigo-400"
+					/>
+				)}
+				{nota.isCifrada && (
+					<Lock
+						aria-label="Cifrada"
+						className="h-3.5 w-3.5 shrink-0 text-tinta-tenue"
 					/>
 				)}
 				<span className="truncate font-normal text-tinta">{nota.titulo}</span>

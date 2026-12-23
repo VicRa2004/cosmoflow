@@ -31,6 +31,9 @@ vi.mock("@tanstack/react-router", () => ({
 	useCanGoBack: () => false,
 	useBlocker: () => ({ status: "idle", reset: vi.fn(), proceed: vi.fn() }),
 }));
+vi.mock("@/core/auth/usePermisos", () => ({
+	usePermisos: () => ({ puede: () => true }),
+}));
 vi.mock("@/modules/tags/components/SelectorTags", () => ({
 	SelectorTags: () => null,
 }));
@@ -56,13 +59,16 @@ vi.mock("@/modules/adjuntos/components/EditorMarkdown", async () => {
 	};
 });
 
+import { useAuthStore } from "@/core/auth/store";
 import { invalidarRecurso } from "@/core/hooks/useEventosEnVivo";
+import { abrir, cifrar, derivarLlave, nuevoKdf } from "../utils/cifrado";
 import { NotaEditorPage } from "./NotaEditorPage";
 
 const notaBase: NotaDto = {
 	id: 1,
 	titulo: "Título inicial",
 	contenido: "Contenido inicial",
+	isCifrada: false,
 	color: null,
 	isFijada: false,
 	tagIds: [],
@@ -185,5 +191,81 @@ describe("NotaEditorPage ante invalidaciones SSE", () => {
 		expect(mocksNotasApi.obtenerUno).toHaveBeenCalledTimes(1);
 		expect(puts).toEqual([]);
 		expect(bd.contenido).toBe("A: X1 + X2 (lo último)");
+	});
+});
+
+describe("NotaEditorPage con una nota cifrada", () => {
+	const CLAVE = "contraseña-larga";
+
+	afterEach(() => {
+		cleanup();
+	});
+
+	it("la abre con la contraseña y nunca envía ni almacena el texto en claro", async () => {
+		vi.clearAllMocks();
+		useAuthStore.setState({ isAuthenticated: true });
+		mocksNotasApi.enlacesEntrantes.mockResolvedValue([]);
+		const llave = await derivarLlave(CLAVE, {
+			...nuevoKdf(),
+			m: 8192,
+			t: 1,
+		});
+		let bd: NotaDto = {
+			...notaBase,
+			contenido: "",
+			isCifrada: true,
+			sobre: await cifrar("texto MUY-SECRETO", llave),
+		};
+		mocksNotasApi.obtenerUno.mockImplementation(async () => ({ ...bd }));
+		mocksNotasApi.actualizar.mockImplementation(
+			async (_id: number, datos: Partial<NotaDto>) => {
+				bd = { ...bd, ...datos, contenido: "" };
+				return bd;
+			},
+		);
+		const queryClient = crearQueryClientTest();
+		render(<NotaEditorPage id={1} />, {
+			wrapper: crearWrapperQuery(queryClient),
+		});
+
+		const clave = await screen.findByLabelText("Contraseña de la nota");
+		expect(screen.queryByLabelText("Contenido")).toBeNull();
+		fireEvent.change(clave, { target: { value: "otra-contraseña" } });
+		fireEvent.click(screen.getByRole("button", { name: "Desbloquear" }));
+		await screen.findByText(
+			"La contraseña no es correcta o la nota está dañada",
+		);
+
+		fireEvent.change(clave, { target: { value: CLAVE } });
+		fireEvent.click(screen.getByRole("button", { name: "Desbloquear" }));
+		const editor = (await screen.findByLabelText(
+			"Contenido",
+		)) as HTMLTextAreaElement;
+		expect(editor.value).toBe("texto MUY-SECRETO");
+
+		fireEvent.change(editor, { target: { value: "cambio MUY-SECRETO" } });
+		// «Bloquear» guarda lo pendiente antes de olvidar la clave.
+		fireEvent.click(screen.getByRole("button", { name: "Bloquear" }));
+		await screen.findByLabelText("Contraseña de la nota");
+		expect(screen.queryByLabelText("Contenido")).toBeNull();
+
+		expect(mocksNotasApi.actualizar).toHaveBeenCalledTimes(1);
+		expect((await abrir(bd.sobre, CLAVE)).texto).toBe("cambio MUY-SECRETO");
+		const enviado = JSON.stringify(mocksNotasApi.actualizar.mock.calls);
+		expect(enviado).not.toContain("MUY-SECRETO");
+		expect(enviado).not.toContain('"contenido"');
+		const cache = JSON.stringify([
+			queryClient
+				.getQueryCache()
+				.getAll()
+				.map((q) => q.state.data),
+			queryClient
+				.getMutationCache()
+				.getAll()
+				.map((m) => m.state.variables),
+		]);
+		expect(cache).not.toContain("MUY-SECRETO");
+		expect(JSON.stringify({ ...localStorage })).not.toContain("MUY-SECRETO");
+		expect(window.location.href).not.toContain("MUY-SECRETO");
 	});
 });

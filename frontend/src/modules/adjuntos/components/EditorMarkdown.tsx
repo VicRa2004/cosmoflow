@@ -60,6 +60,8 @@ interface EditorMarkdownProps {
 	mencionables?: Mencionable[];
 	/** Dónde buscar las notas de los `[[wikilinks]]`; sin él, en las personales. */
 	wikilinks?: AmbitoWikilinks;
+	/** Ni `[[` busca notas ni los enlaces se abren: lo escrito no sale del navegador. */
+	sinBuscarNotas?: boolean;
 	/** Permite a la cabecera o al título interactuar con el editor (foco, búsqueda, índice). */
 	accionesRef?: RefObject<AccionesEditorMarkdown | null>;
 }
@@ -77,6 +79,7 @@ export function EditorMarkdown({
 	ambito,
 	mencionables,
 	wikilinks,
+	sinBuscarNotas,
 	accionesRef,
 }: EditorMarkdownProps) {
 	const campo = useFieldContext<string>();
@@ -100,7 +103,7 @@ export function EditorMarkdown({
 		opciones: (texto) => filtrarMencionables(mencionables ?? [], texto),
 		insertar: insertarMencion,
 	});
-	const enlacesNotas = useWikilinks(raiz, wikilinks);
+	const enlacesNotas = useWikilinks(raiz, wikilinks, !sinBuscarNotas);
 	const volcarRef = useRef<(() => void) | null>(null);
 	// Layout: corre antes que los efectos de limpieza del formulario, que guardan al salir.
 	useLayoutEffect(() => () => volcarRef.current?.(), []);

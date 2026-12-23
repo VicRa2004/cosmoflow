@@ -4,6 +4,7 @@ import { ArchivosAdjuntos } from "@/modules/adjuntos/components/ArchivosAdjuntos
 import { PaginaLectura } from "@/modules/adjuntos/components/PaginaLectura";
 import { TagsBadges } from "@/modules/tags/components/TagsBadges";
 import { AccionesNota } from "../components/AccionesNota";
+import { NotaCifrada } from "../components/NotaCifrada";
 import { EnlacesEntrantes } from "../components/EnlacesEntrantes";
 import { useEnlacesEntrantesQuery, useNotaQuery } from "../hooks/useNotasQuery";
 
@@ -34,6 +35,9 @@ export function NotaLecturaPage({ id }: { id: number }) {
 				<Spinner />
 			</div>
 		);
+	}
+	if (nota.isCifrada) {
+		return <NotaCifrada key={nota.id} nota={nota} onVolver={volver} />;
 	}
 	return (
 		<PaginaLectura
