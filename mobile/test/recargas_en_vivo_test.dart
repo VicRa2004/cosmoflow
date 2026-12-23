@@ -5,7 +5,14 @@ import 'package:cosmoflow_mobile/core/auth/usuario_sesion.dart';
 import 'package:cosmoflow_mobile/core/theme/tema_app.dart';
 import 'package:cosmoflow_mobile/core/tiempo_real/eventos_en_vivo.dart';
 import 'package:cosmoflow_mobile/core/tiempo_real/turnos.dart';
+import 'package:cosmoflow_mobile/modules/notas/api/notas_api.dart';
+import 'package:cosmoflow_mobile/modules/notas/models/nota_model.dart';
+import 'package:cosmoflow_mobile/modules/notas/pages/nota_detalle_page.dart';
+import 'package:cosmoflow_mobile/modules/notas/pages/nota_editor_page.dart';
+import 'package:cosmoflow_mobile/modules/tareas/acciones_tarea.dart';
+import 'package:cosmoflow_mobile/modules/tareas/pages/tarea_detalle_page.dart';
 import 'package:cosmoflow_mobile/modules/tareas/api/tareas_api.dart';
+import 'package:cosmoflow_mobile/modules/tareas/models/tarea_model.dart';
 import 'package:cosmoflow_mobile/modules/tareas/pages/tareas_page.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -166,6 +173,120 @@ void main() {
       );
       await responder(t, 2, 'Informe 2');
       expect(find.text('a medias'), findsOneWidget);
+    });
+  });
+
+  group('detalles: un cambio con la primera carga en vuelo', () {
+    late List<_Peticion> peticiones;
+    late SesionStore sesion;
+    late ApiClient api;
+
+    setUp(() {
+      peticiones = <_Peticion>[];
+      final dio = Dio(BaseOptions(baseUrl: 'http://api'))
+        ..interceptors.add(
+          InterceptorsWrapper(onRequest: (o, h) => peticiones.add((o, h))),
+        );
+      sesion = SesionStore(almacenamientoSeguro: MemoriaAlmacenamientoSeguro())
+        ..establecerSesion(
+          accessToken: 'jwt',
+          usuario: const UsuarioSesion(
+            id: 1,
+            nombre: 'Ana',
+            email: 'ana@cosmoflow.com',
+            emailVerificado: true,
+          ),
+        );
+      api = ApiClient(sesionStore: sesion, dio: dio);
+    });
+
+    Future<void> asentar(WidgetTester t) async {
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> responder(
+      WidgetTester t,
+      String metodo,
+      String ruta,
+      Map<String, dynamic> datos,
+    ) async {
+      final (o, h) = peticiones.firstWhere(
+        (p) => p.$1.method == metodo && p.$1.path == ruta,
+      );
+      h.resolve(Response<Map<String, dynamic>>(requestOptions: o, data: datos));
+      await asentar(t);
+    }
+
+    Iterable<String> rutas() => peticiones.map((p) => p.$1.path);
+
+    Map<String, dynamic> tarea(bool hecha) => <String, dynamic>{
+      'id': 1,
+      'titulo': 'Informe',
+      'estado': 'pendiente',
+      'prioridad': 'media',
+      'organizacionId': 10,
+      'tagIds': [3],
+      'subtareas': [
+        {'id': 1, 'titulo': 'Borrador', 'completada': hecha},
+      ],
+    };
+
+    testWidgets('tarea: se piden contexto y etiquetas sin pisar el cambio', (
+      t,
+    ) async {
+      final tareasApi = TareasApi(apiClient: api);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: TemaApp.claro,
+          home: TareaDetallePage(
+            id: 1,
+            tarea: TareaDto.fromJson(tarea(false)),
+            acciones: AccionesTarea(sesionStore: sesion, tareasApi: tareasApi),
+            cargarComentarios: false,
+          ),
+        ),
+      );
+      await asentar(t);
+      await t.tap(find.text('Borrador'));
+      await asentar(t);
+      await responder(t, 'PUT', '/tareas/1', tarea(true));
+      await responder(t, 'GET', '/tareas/1', tarea(false));
+
+      expect(rutas(), contains('/organizaciones/10'));
+      expect(rutas(), contains('/organizaciones/10/tags'));
+      expect(find.text('1/1 (100%)'), findsOneWidget);
+    });
+
+    testWidgets('nota: se piden los enlaces entrantes sin pisar el cambio', (
+      t,
+    ) async {
+      Map<String, dynamic> nota(bool fijada) => <String, dynamic>{
+        'id': 1,
+        'titulo': 'Acta',
+        'contenido': '',
+        'isFijada': fijada,
+      };
+      await t.pumpWidget(
+        MaterialApp(
+          theme: TemaApp.claro,
+          home: NotaDetallePage(
+            id: 1,
+            sesionStore: sesion,
+            notasApi: NotasApi(apiClient: api),
+            args: NotaEditorArgs(nota: NotaDto.fromJson(nota(false))),
+          ),
+        ),
+      );
+      await asentar(t);
+      await t.tap(find.byTooltip('Fijar'));
+      await asentar(t);
+      await responder(t, 'PUT', '/notas/1', nota(true));
+      await responder(t, 'GET', '/notas/1', nota(false));
+
+      expect(rutas().where((r) => r.contains('enlaces')), isNotEmpty);
+      expect(find.byTooltip('Desfijar'), findsOneWidget);
     });
   });
 }

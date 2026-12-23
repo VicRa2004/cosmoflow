@@ -75,6 +75,7 @@ class _DashboardPageState extends State<DashboardPage> {
   bool _estabaSincronizando = false;
 
   final _turnos = Turnos();
+  final _turnosSecundarios = Turnos();
 
   @override
   void initState() {
@@ -212,6 +213,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _cargar({bool silenciosa = false}) async {
     final turno = _turnos.pedir(silenciosa: silenciosa);
+    final turnoSecundario = _turnosSecundarios.pedir(silenciosa: true);
     final primeraCarga =
         _porHacer.isEmpty &&
         _porRevisar.isEmpty &&
@@ -299,7 +301,7 @@ class _DashboardPageState extends State<DashboardPage> {
         final mapaResponsables = await cache.resolverResponsablesParaTareas(
           enRevision,
         );
-        if (mounted && _turnos.aceptar(turno)) {
+        if (mounted && _turnosSecundarios.aceptar(turnoSecundario)) {
           setState(() {
             _ubicaciones = mapa;
             _responsables = mapaResponsables;

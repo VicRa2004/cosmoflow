@@ -78,16 +78,21 @@ class _NotaDetallePageState extends State<NotaDetallePage> {
     final turno = _turnos.pedir(silenciosa: silenciosa);
     try {
       final nota = await widget.notasApi.obtenerUno(widget.id);
-      if (!mounted || !_turnos.aceptar(turno)) return;
-      setState(() {
-        _nota = nota;
-        _mensajeError = null;
-      });
-      if (!nota.esLocal && _tieneRed) {
-        _cargarEnlacesEntrantes(nota.id);
+      if (!mounted) return;
+      if (_turnos.aceptar(turno)) {
+        setState(() {
+          _nota = nota;
+          _mensajeError = null;
+        });
+      }
+      // Los enlaces se piden aunque la nota llegue vieja.
+      final actual = _nota ?? nota;
+      if (!actual.esLocal && _tieneRed) {
+        _cargarEnlacesEntrantes(actual.id);
       }
     } catch (_) {
-      if (mounted && _nota == null && _turnos.aceptar(turno)) {
+      // Un fallo en vivo no cuenta: la carga anterior aún puede llegar.
+      if (mounted && !silenciosa && _nota == null && _turnos.aceptar(turno)) {
         setState(() => _mensajeError = 'No se pudo cargar la nota.');
       }
     }

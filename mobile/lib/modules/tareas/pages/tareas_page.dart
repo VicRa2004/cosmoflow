@@ -105,6 +105,7 @@ class _TareasPageState extends State<TareasPage> {
   bool _estabaSincronizando = false;
 
   final _turnos = Turnos();
+  final _turnosSecundarios = Turnos();
 
   bool get _enTablero => _vista == VistaTareas.tablero;
   bool get _enLista => _vista == VistaTareas.lista;
@@ -183,6 +184,7 @@ class _TareasPageState extends State<TareasPage> {
   /// que llega la respuesta.
   Future<void> _cargar({bool silenciosa = false}) async {
     final turno = _turnos.pedir(silenciosa: silenciosa);
+    final turnoSecundario = _turnosSecundarios.pedir(silenciosa: true);
     if (!silenciosa) {
       setState(() {
         _isCargando = true;
@@ -212,7 +214,7 @@ class _TareasPageState extends State<TareasPage> {
       final cache = _contextoCache;
       if (cache != null && widget.organizacionId == null) {
         final mapa = await cache.resolverParaTareas(pagina.datos);
-        if (mounted && _turnos.aceptar(turno)) {
+        if (mounted && _turnosSecundarios.aceptar(turnoSecundario)) {
           setState(() => _ubicaciones = mapa);
         }
       }

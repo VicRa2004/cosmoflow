@@ -134,20 +134,28 @@ class _TareaDetallePageState extends State<TareaDetallePage> {
           );
         } catch (_) {}
       }
-      if (!mounted || !_turnos.aceptar(turno)) return;
-      setState(() {
-        _tarea = tarea;
-        _tareaPrincipal = principal;
-        _mensajeError = null;
-      });
-      if (tarea.organizacionId != null) {
-        _cargarContextoOrganizacion(tarea);
+      if (!mounted) return;
+      if (_turnos.aceptar(turno)) {
+        setState(() {
+          _tarea = tarea;
+          _tareaPrincipal = principal;
+          _mensajeError = null;
+        });
+      } else if (_tareaPrincipal == null &&
+          principal?.id == _tarea?.dependeDeId) {
+        setState(() => _tareaPrincipal = principal);
       }
-      if (tarea.tagIds.isNotEmpty && _tags.isEmpty) {
-        _cargarTags(tarea.organizacionId);
+      // Lo secundario se pide aunque la respuesta llegue vieja: con lo que se ve.
+      final actual = _tarea ?? tarea;
+      if (actual.organizacionId != null) {
+        _cargarContextoOrganizacion(actual);
+      }
+      if (actual.tagIds.isNotEmpty && _tags.isEmpty) {
+        _cargarTags(actual.organizacionId);
       }
     } catch (_) {
-      if (mounted && _tarea == null && _turnos.aceptar(turno)) {
+      // Un fallo en vivo no cuenta: la carga anterior aún puede llegar.
+      if (mounted && !silenciosa && _tarea == null && _turnos.aceptar(turno)) {
         setState(() => _mensajeError = 'No se pudo cargar la tarea.');
       }
     }

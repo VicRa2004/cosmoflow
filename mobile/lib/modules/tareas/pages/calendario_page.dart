@@ -44,6 +44,7 @@ class _CalendarioPageState extends State<CalendarioPage> {
   String? _mensajeError;
 
   final _turnos = Turnos();
+  final _turnosSecundarios = Turnos();
 
   @override
   void initState() {
@@ -72,6 +73,7 @@ class _CalendarioPageState extends State<CalendarioPage> {
 
   Future<void> _cargar({bool silenciosa = false}) async {
     final turno = _turnos.pedir(silenciosa: silenciosa);
+    final turnoSecundario = _turnosSecundarios.pedir(silenciosa: true);
     final dias = diasDelMes(_mes.year, _mes.month);
     if (!silenciosa) {
       setState(() {
@@ -93,7 +95,7 @@ class _CalendarioPageState extends State<CalendarioPage> {
       final cache = _contextoCache;
       if (cache != null) {
         final mapa = await cache.resolverParaTareas(tareas);
-        if (mounted && _turnos.aceptar(turno)) {
+        if (mounted && _turnosSecundarios.aceptar(turnoSecundario)) {
           setState(() => _ubicaciones = mapa);
         }
       }
