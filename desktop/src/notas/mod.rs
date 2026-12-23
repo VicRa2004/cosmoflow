@@ -27,6 +27,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::adjuntos::{Adjuntos, Destino};
 use crate::modelos::{Carpeta, Nota, NotaIndice, Pagina, Referencia, Tag};
 
 pub use datos::Ambito;
@@ -95,6 +96,8 @@ pub struct NotasView {
     /// Notas que enlazan a `enlaces_de` con `[[…]]`.
     enlaces: Vec<Referencia>,
     enlaces_de: Option<i64>,
+    /// Archivos de la nota en lectura.
+    adjuntos: Option<Entity<Adjuntos>>,
     cargando: bool,
     error: Option<SharedString>,
     /// Descarta respuestas de una carga anterior si llegó una nueva petición entretanto.
@@ -189,6 +192,7 @@ impl NotasView {
             abriendo: None,
             enlaces: vec![],
             enlaces_de: None,
+            adjuntos: None,
             cargando: false,
             error: None,
             revision: 0,
@@ -206,6 +210,9 @@ impl NotasView {
     }
 
     pub fn cargar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(adjuntos) = &self.adjuntos {
+            adjuntos.update(cx, |v, cx| v.cargar(cx));
+        }
         self.cargar_interno(true, window, cx);
     }
 
@@ -1053,7 +1060,12 @@ impl NotasView {
             })
     }
 
-    fn detalle_lectura(&self, n: &Nota, cx: &mut Context<Self>) -> impl IntoElement {
+    fn detalle_lectura(
+        &self,
+        n: &Nota,
+        adjuntos: Entity<Adjuntos>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let id = n.id;
         let is_fijada = n.is_fijada;
         let fecha = formatear_fecha(&n.updated_at).to_string();
@@ -1224,6 +1236,8 @@ impl NotasView {
                 })
                 .into_any_element()
             })
+            // Sin esto el contenedor con scroll encoge la sección en notas largas.
+            .child(div().flex_shrink_0().child(adjuntos))
             .when(!self.enlaces.is_empty(), |d| {
                 d.child(self.enlaces_entrantes(cx))
             })
@@ -1372,6 +1386,13 @@ impl Render for NotasView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let seleccionada = self.seleccion.and_then(|id| self.buscar_nota(id)).cloned();
         let explorando = self.explorando();
+        let adjuntos = seleccionada
+            .as_ref()
+            .filter(|_| self.modo == ModoEditor::Lectura)
+            .map(|n| {
+                let editable = self.permisos.puede("actualizar");
+                Adjuntos::para(&mut self.adjuntos, Destino::Nota(n.id), editable, cx)
+            });
         let filas: Vec<_> = self
             .notas
             .iter()
@@ -1544,8 +1565,8 @@ impl Render for NotasView {
                     .child(resizable_panel().child(div().size_full().map(|d| {
                         if self.modo != ModoEditor::Lectura {
                             d.child(self.detalle_edicion(cx))
-                        } else if let Some(n) = seleccionada {
-                            d.child(self.detalle_lectura(&n, cx))
+                        } else if let Some((n, adjuntos)) = seleccionada.zip(adjuntos) {
+                            d.child(self.detalle_lectura(&n, adjuntos, cx))
                         } else if self.abriendo.is_some() {
                             d.flex()
                                 .items_center()
