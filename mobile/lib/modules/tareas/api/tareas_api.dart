@@ -298,7 +298,6 @@ class TareasApi {
     int? organizacionId,
     int? equipoId,
     int? proyectoId,
-    OrdenTareas? orden,
   }) async {
     final datos = <String, dynamic>{
       'titulo': titulo.trim(),
@@ -513,7 +512,6 @@ class TareasApi {
     int? organizacionId,
     int? equipoId,
     int? proyectoId,
-    OrdenTareas? orden,
   }) async {
     final query = <String, dynamic>{
       if (proyectoId != null)
