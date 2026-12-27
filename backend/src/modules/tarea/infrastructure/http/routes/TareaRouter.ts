@@ -1,6 +1,8 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import {
 	errorResponse,
+	idempotencyKeyHeaderSchema,
+	ifMatchHeaderSchema,
 	jsonResponse,
 	protectedErrorResponses,
 } from "@/core/shared/infrastructure/http/openapi";
@@ -56,6 +58,7 @@ export class TareaRouter {
 			security,
 			summary: "Crear tarea personal, o en un equipo o proyecto (RN-22)",
 			request: {
+				headers: idempotencyKeyHeaderSchema,
 				body: {
 					required: true,
 					content: { "application/json": { schema: crearTareaSchema } },
@@ -71,6 +74,7 @@ export class TareaRouter {
 					"En un equipo con líder, sin ser líder ni delegado (RN-22)",
 				),
 				404: errorResponse("Equipo o proyecto no encontrado"),
+				409: errorResponse("La petición idempotente original sigue en curso"),
 			},
 		});
 		this.router.post(
@@ -260,6 +264,7 @@ export class TareaRouter {
 			security,
 			summary: "Aplicar una acción en lote sobre varias tareas",
 			request: {
+				headers: idempotencyKeyHeaderSchema,
 				body: {
 					required: true,
 					content: { "application/json": { schema: accionLoteTareasSchema } },
@@ -272,11 +277,13 @@ export class TareaRouter {
 				),
 				...protectedErrorResponses(`${recurso}:actualizar`),
 				404: errorResponse("Alguna tarea no fue encontrada"),
+				409: errorResponse("La petición idempotente original sigue en curso"),
 			},
 		});
 		this.router.post(
 			"/lote",
 			guard.handle(recurso, "actualizar"),
+			idempotencia,
 			controller.accionLote,
 		);
 
@@ -335,6 +342,7 @@ export class TareaRouter {
 			summary: "Actualizar tarea",
 			request: {
 				params: tareaIdSchema,
+				headers: ifMatchHeaderSchema,
 				body: {
 					required: true,
 					content: { "application/json": { schema: actualizarTareaSchema } },
@@ -350,6 +358,9 @@ export class TareaRouter {
 					"Cambiar responsables en un equipo con líder sin ser líder ni delegado (RN-22)",
 				),
 				404: errorResponse("Tarea no encontrada"),
+				409: errorResponse(
+					"Conflicto de versión optimista (CONFLICTO_VERSION) con el estado vigente en detalles.actual",
+				),
 			},
 		});
 		this.router.put(

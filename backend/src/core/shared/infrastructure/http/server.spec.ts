@@ -44,6 +44,7 @@ describe("server", () => {
 		expect(res.status).toBe(500);
 		expect(body).toEqual({
 			error: "Error interno del servidor",
+			codigo: "ERROR_INTERNO",
 			requestId: res.headers.get("X-Request-Id"),
 		});
 		expect(body.requestId).toBeString();

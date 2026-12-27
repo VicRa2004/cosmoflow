@@ -45,7 +45,10 @@ export const crearNotaSchema = z.object({
 	proyectoId: z.number().int().positive().optional(),
 });
 
-export const actualizarNotaSchema = z.object(campos).partial();
+export const actualizarNotaSchema = z.object(campos).partial().extend({
+	/** Concurrencia optimista: si se indica (o mediante `If-Match`) y no coincide, responde 409. */
+	versionEsperada: z.number().int().positive().optional(),
+});
 
 export const notaIdSchema = z.object({
 	id: z
@@ -139,6 +142,7 @@ export const notaDtoSchema = z
 		carpetaId: z.number().int().nullable(),
 		updatedAt: z.iso.datetime().openapi({ example: "2026-10-28T10:00:00Z" }),
 		createdAt: z.iso.datetime().openapi({ example: "2026-10-27T10:00:00Z" }),
+		version: z.number().int().positive().openapi({ example: 1 }),
 	})
 	.openapi("NotaDto");
 

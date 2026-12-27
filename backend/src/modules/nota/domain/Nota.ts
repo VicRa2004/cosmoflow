@@ -34,6 +34,7 @@ export class Nota extends Entity {
 	/** Última edición; `null` en una nota sin guardar. */
 	private readonly updatedAt: Date | null;
 	private readonly createdAt: Date | null;
+	private readonly version: number;
 
 	private constructor(
 		id: EntityId,
@@ -42,6 +43,7 @@ export class Nota extends Entity {
 		updatedAt: Date | null,
 		proyecto: ProyectoNota | null,
 		createdAt: Date | null,
+		version = 1,
 	) {
 		super(id);
 		this.usuarioId = usuarioId;
@@ -49,6 +51,7 @@ export class Nota extends Entity {
 		this.datos = { ...datos, tagIds: [...new Set(datos.tagIds)] };
 		this.updatedAt = updatedAt;
 		this.createdAt = createdAt;
+		this.version = version;
 	}
 
 	/** Sin `proyecto`, personal. */
@@ -97,6 +100,7 @@ export class Nota extends Entity {
 		updatedAt: Date,
 		proyecto: ProyectoNota | null = null,
 		createdAt: Date = updatedAt,
+		version = 1,
 	): Nota {
 		return new Nota(
 			new EntityId(id),
@@ -109,6 +113,7 @@ export class Nota extends Entity {
 			updatedAt,
 			proyecto,
 			createdAt,
+			version,
 		);
 	}
 
@@ -131,6 +136,10 @@ export class Nota extends Entity {
 
 	getCreatedAt() {
 		return this.createdAt;
+	}
+
+	getVersion(): number {
+		return this.version;
 	}
 
 	/**

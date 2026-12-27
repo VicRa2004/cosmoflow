@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type {
 	PerfilGoogle,
 	ProveedorGoogle,
@@ -58,7 +59,9 @@ export class GoogleOAuthService implements ProveedorGoogle {
 			}),
 		});
 		if (!respuesta.ok) {
-			throw new BaseError("Google rechazó el inicio de sesión", 401);
+			throw new BaseError("Google rechazó el inicio de sesión", 401, {
+				codigo: CODIGOS_ERROR.CREDENCIALES_INVALIDAS,
+			});
 		}
 		const { id_token } = (await respuesta.json()) as { id_token?: string };
 		return this.leerPerfil(id_token);
@@ -74,10 +77,14 @@ export class GoogleOAuthService implements ProveedorGoogle {
 				JSON.parse(Buffer.from(payload, "base64url").toString()),
 			);
 		} catch {
-			throw new BaseError("Respuesta de Google inválida", 401);
+			throw new BaseError("Respuesta de Google inválida", 401, {
+				codigo: CODIGOS_ERROR.CREDENCIALES_INVALIDAS,
+			});
 		}
 		if (claims.aud !== this.clientId || claims.exp * 1000 < Date.now()) {
-			throw new BaseError("Respuesta de Google inválida", 401);
+			throw new BaseError("Respuesta de Google inválida", 401, {
+				codigo: CODIGOS_ERROR.CREDENCIALES_INVALIDAS,
+			});
 		}
 		return {
 			googleId: claims.sub,

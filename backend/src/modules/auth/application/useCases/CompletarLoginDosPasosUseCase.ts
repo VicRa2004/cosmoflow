@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import {
 	type UsuarioDto,
 	UsuarioMapper,
@@ -36,24 +37,30 @@ export class CompletarLoginDosPasosUseCase {
 			throw new BaseError(
 				"El inicio de sesión caducó. Vuelve a introducir tu contraseña.",
 				401,
+				{ codigo: CODIGOS_ERROR.TOKEN_INVALIDO },
 			);
 		}
 
 		const usuario = await this.usuarioRepository.buscarPorId(usuarioId);
 		if (!usuario?.getIsActivo()) {
-			throw new BaseError("Credenciales inválidas", 401);
+			throw new BaseError("Credenciales inválidas", 401, {
+				codigo: CODIGOS_ERROR.CREDENCIALES_INVALIDAS,
+			});
 		}
 
 		if (await this.cuentaRepo.bloqueadoHasta(usuarioId)) {
 			throw new BaseError(
 				"Cuenta bloqueada temporalmente por demasiados intentos fallidos. Inténtalo más tarde.",
 				429,
+				{ codigo: CODIGOS_ERROR.CUENTA_BLOQUEADA },
 			);
 		}
 
 		if (!(await this.verificador.verificar(usuarioId, dto.codigo))) {
 			await this.cuentaRepo.registrarFallo(usuarioId, POLITICA_BLOQUEO);
-			throw new BaseError("Código incorrecto", 401);
+			throw new BaseError("Código incorrecto", 401, {
+				codigo: CODIGOS_ERROR.DOS_PASOS_INVALIDO,
+			});
 		}
 
 		await this.cuentaRepo.reiniciarFallos(usuarioId);

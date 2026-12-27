@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import {
 	type PasswordHasher,
@@ -29,7 +30,13 @@ export class DesactivarDosPasosUseCase {
 		const usuario = await this.usuarioRepository.buscarPorId(usuarioId);
 		if (!usuario) throw new UsuarioNoEncontradoError();
 		if (!(await this.dosPasosRepo.obtener(usuarioId))?.isActivo) {
-			throw new BaseError("La verificación en dos pasos no está activada", 400);
+			throw new BaseError(
+				"La verificación en dos pasos no está activada",
+				400,
+				{
+					codigo: CODIGOS_ERROR.DOS_PASOS_INVALIDO,
+				},
+			);
 		}
 
 		const isValido = dto.password
@@ -42,6 +49,11 @@ export class DesactivarDosPasosUseCase {
 			throw new BaseError(
 				dto.password ? "La contraseña no es correcta" : "Código incorrecto",
 				400,
+				{
+					codigo: dto.password
+						? CODIGOS_ERROR.CREDENCIALES_INVALIDAS
+						: CODIGOS_ERROR.DOS_PASOS_INVALIDO,
+				},
 			);
 		}
 

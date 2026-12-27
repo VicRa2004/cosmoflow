@@ -392,6 +392,8 @@ model Tarea {
   recurrencia      RecurrenciaTarea? @map("tar_recurrencia")
   /// Tareas de equipo: valida la tarea en revisión; sin él, quien la asignó
   revisorId        Int?              @map("tar_fkrevisor")
+  /// Concurrencia optimista: se incrementa en cada actualización
+  version          Int               @default(1) @map("tar_version")
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime?         @updatedAt @map("updated_at")
   /// Borrado lógico (RN-91)
@@ -549,6 +551,8 @@ model Nota {
   /// Color de acento opcional (#rrggbb) para destacarla
   color     String?   @map("not_color") @db.VarChar(7)
   fijada    Boolean   @default(false) @map("not_fijada")
+  /// Concurrencia optimista: se incrementa en cada actualización
+  version   Int       @default(1) @map("not_version")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at")
   /// Borrado lógico (RN-91)

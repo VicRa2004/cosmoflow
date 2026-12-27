@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import { DosPasosActivadoEvent } from "../../domain/event/DosPasosEvent";
 import type { DosPasosRepository } from "../../domain/repository/DosPasosRepository";
@@ -21,10 +22,18 @@ export class ActivarDosPasosUseCase {
 	async ejecutar(usuarioId: number, codigo: string): Promise<string[]> {
 		const dosPasos = await this.dosPasosRepo.obtener(usuarioId);
 		if (!dosPasos) {
-			throw new BaseError("Primero genera el código QR", 400);
+			throw new BaseError("Primero genera el código QR", 400, {
+				codigo: CODIGOS_ERROR.DOS_PASOS_INVALIDO,
+			});
 		}
 		if (dosPasos.isActivo) {
-			throw new BaseError("La verificación en dos pasos ya está activada", 400);
+			throw new BaseError(
+				"La verificación en dos pasos ya está activada",
+				400,
+				{
+					codigo: CODIGOS_ERROR.DOS_PASOS_INVALIDO,
+				},
+			);
 		}
 
 		const paso = verificarTotp(dosPasos.secreto, codigo.trim(), Date.now());
@@ -32,6 +41,7 @@ export class ActivarDosPasosUseCase {
 			throw new BaseError(
 				"Código incorrecto. Comprueba la hora del dispositivo.",
 				400,
+				{ codigo: CODIGOS_ERROR.DOS_PASOS_INVALIDO },
 			);
 		}
 

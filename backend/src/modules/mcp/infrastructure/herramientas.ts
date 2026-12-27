@@ -249,6 +249,11 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 			inputSchema: {
 				id,
 				titulo: z.string().min(1).max(255).optional(),
+				versionEsperada: id
+					.optional()
+					.describe(
+						"Versión vigente de la tarea (campo `version`): si alguien la editó antes, responde 409 CONFLICTO_VERSION con el estado actual",
+					),
 				...camposTarea,
 			},
 			annotations: { idempotentHint: true },
@@ -437,6 +442,11 @@ export function registrarHerramientas(servidor: McpServer, api: Api): void {
 			inputSchema: {
 				id,
 				titulo: z.string().min(1).max(255).optional(),
+				versionEsperada: id
+					.optional()
+					.describe(
+						"Versión vigente de la nota (campo `version`): si alguien la editó antes, responde 409 CONFLICTO_VERSION con el estado actual",
+					),
 				...camposNota,
 			},
 			annotations: { idempotentHint: true },

@@ -123,11 +123,23 @@ function datosDe(
 	};
 }
 
+function sanearDetalles(detalles: unknown): unknown {
+	const registro = comoRegistro(detalles);
+	if (!registro || !("actual" in registro)) return detalles;
+	return { ...registro, actual: sinSobre(registro.actual) };
+}
+
 function mensajeDeError(status: number, texto: string): string {
 	try {
-		const { error, details } = JSON.parse(texto);
+		const { error, codigo, detalles, details } = JSON.parse(texto);
+		const extra = detalles ?? details;
 		if (error) {
-			return details ? `${error}: ${JSON.stringify(details)}` : String(error);
+			const prefijo =
+				typeof codigo === "string" && codigo ? `[${codigo}] ` : "";
+			const saneado = sanearDetalles(extra);
+			return saneado !== undefined
+				? `${prefijo}${error}: ${JSON.stringify(saneado)}`
+				: `${prefijo}${String(error)}`;
 		}
 	} catch {
 		// Sin JSON: basta con el código.

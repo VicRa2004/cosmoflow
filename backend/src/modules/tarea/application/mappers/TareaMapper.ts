@@ -19,6 +19,7 @@ export const TareaMapper = {
 			dependeDeId: datos.dependeDeIds[0] ?? null,
 			dependencias: tarea.getDependencias().map((d) => ({ ...d })),
 			bloqueada: tarea.isBloqueada(),
+			version: tarea.getVersion(),
 		};
 	},
 };

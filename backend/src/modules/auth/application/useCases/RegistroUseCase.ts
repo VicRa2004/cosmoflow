@@ -1,5 +1,6 @@
 import type { RegistroDto } from "../dtos/RegistroDto";
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { UsuarioRepository } from "@/core/usuario";
 import type { PasswordHasher } from "@/core/usuario";
 import { Usuario } from "@/core/usuario";
@@ -25,7 +26,9 @@ export class RegistroUseCase {
 			dto.email,
 		);
 		if (usuarioExistente) {
-			throw new BaseError("Ya existe un usuario con ese email", 400);
+			throw new BaseError("Ya existe un usuario con ese email", 400, {
+				codigo: CODIGOS_ERROR.EMAIL_DUPLICADO,
+			});
 		}
 
 		const passwordHash = await this.passwordHasher.hash(dto.password);

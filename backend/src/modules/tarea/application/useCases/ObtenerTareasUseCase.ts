@@ -1,6 +1,9 @@
 import type { Paginacion } from "@/core/shared/domain/Paginacion";
 import { ContextoNoEncontradoError } from "../../domain/error/ContextoNoEncontradoError";
-import type { TareaRepository } from "../../domain/repository/TareaRepository";
+import type {
+	AmbitoTareas,
+	TareaRepository,
+} from "../../domain/repository/TareaRepository";
 import type { ObtenerTareasDto } from "../dtos/ObtenerTareasDto";
 import type { TareaDto } from "../dtos/TareaDto";
 import { TareaMapper } from "../mappers/TareaMapper";
@@ -33,15 +36,15 @@ export class ObtenerTareasUseCase {
 		if (destino && !(await this.contextos.de(usuarioId, destino))) {
 			throw new ContextoNoEncontradoError();
 		}
+		const vista: AmbitoTareas | null = asignadas
+			? { responsableId: usuarioId, ...(destino && { en: destino }) }
+			: asignadasPorMi
+				? { asignadorId: usuarioId, ...(destino && { en: destino }) }
+				: porRevisar
+					? { revisorId: usuarioId, ...(destino && { en: destino }) }
+					: null;
 		const resultado = await this.tareaRepository.buscar(
-			destino ??
-				(asignadas
-					? { responsableId: usuarioId }
-					: asignadasPorMi
-						? { asignadorId: usuarioId }
-						: porRevisar
-							? { revisorId: usuarioId }
-							: { usuarioId }),
+			vista ?? destino ?? { usuarioId },
 			filtros,
 		);
 		return { ...resultado, datos: resultado.datos.map(TareaMapper.toDto) };

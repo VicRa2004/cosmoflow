@@ -1,5 +1,7 @@
 import type { Context, Next } from "hono";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import { contexto } from "@/core/shared/infrastructure/contexto";
+import { responderError } from "@/core/shared/infrastructure/http/respuestaError";
 import { type Alcance, permiteAlcance } from "../../../domain/alcances";
 import { PREFIJO_TOKEN_PERSONAL } from "../../../domain/repository/TokenPersonalRepository";
 import type {
@@ -45,19 +47,19 @@ export class AuthMiddleware {
 		const headerAuth = c.req.header("Authorization");
 
 		if (!headerAuth?.startsWith("Bearer ")) {
-			return c.json(
-				{
-					success: false,
-					error: "No se proporcionó un token de autenticación",
-				},
-				401,
-			);
+			return responderError(c, 401, {
+				error: "No se proporcionó un token de autenticación",
+				codigo: CODIGOS_ERROR.NO_AUTENTICADO,
+			});
 		}
 
 		const token = headerAuth.split(" ")[1];
 
 		if (!token) {
-			return c.json({ success: false, error: "Token inválido" }, 401);
+			return responderError(c, 401, {
+				error: "Token inválido",
+				codigo: CODIGOS_ERROR.TOKEN_INVALIDO,
+			});
 		}
 
 		// next() queda fuera del try: un error del controlador no es un token inválido.
@@ -65,21 +67,18 @@ export class AuthMiddleware {
 		// usando c.set() para que otros middlewares/controladores puedan leerlo con c.get()
 		const resuelto = await this.resolverUsuario(token);
 		if (!resuelto) {
-			return c.json(
-				{ success: false, error: "Token inválido o expirado" },
-				401,
-			);
+			return responderError(c, 401, {
+				error: "Token inválido o expirado",
+				codigo: CODIGOS_ERROR.TOKEN_INVALIDO,
+			});
 		}
 		const { alcances, ...usuario } = resuelto;
 		if (alcances && !permiteAlcance(alcances, c.req.method, c.req.path)) {
-			return c.json(
-				{
-					success: false,
-					error:
-						"Este token o conexión no tiene permiso para esta acción; cámbialo en Perfil → Tokens personales",
-				},
-				403,
-			);
+			return responderError(c, 403, {
+				error:
+					"Este token o conexión no tiene permiso para esta acción; cámbialo en Perfil → Tokens personales",
+				codigo: CODIGOS_ERROR.SIN_ALCANCE,
+			});
 		}
 		c.set("usuario", usuario);
 		contexto.completar({ usuarioId: usuario.id });
@@ -94,7 +93,10 @@ export class AuthMiddleware {
 	): Promise<Response | undefined> => {
 		const token = c.req.header("Authorization")?.split(" ")[1];
 		if (token?.startsWith(PREFIJO_TOKEN_PERSONAL)) {
-			return c.json({ success: false, error: "Requiere iniciar sesión" }, 403);
+			return responderError(c, 403, {
+				error: "Requiere iniciar sesión",
+				codigo: CODIGOS_ERROR.REQUIERE_SESION,
+			});
 		}
 		await next();
 	};

@@ -3966,7 +3966,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path: {
                     id: string;
                 };
@@ -4024,6 +4027,15 @@ export interface paths {
                 };
                 /** @description Tarea o comentario padre no encontrado */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description La petición idempotente original sigue en curso */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4189,10 +4201,20 @@ export interface paths {
                     pagina?: string;
                     limite?: string;
                     busqueda?: string;
-                    estado?: "pendiente" | "en_progreso" | "en_revision" | "completada" | "cancelada";
+                    /** @description Uno o varios estados separados por coma (pendiente, en_progreso, en_revision, completada, cancelada) */
+                    estado?: string;
+                    /** @description Una o varias prioridades separadas por coma (baja, media, alta) */
+                    prioridad?: string;
                     fijada?: "true";
+                    /** @description Uno o varios IDs de tags separados por coma (operan como intersección AND) */
                     tagId?: string;
                     responsableId?: string;
+                    bloqueada?: "true" | "false";
+                    sinAsignar?: "true";
+                    venceDesde?: string;
+                    venceHasta?: string;
+                    actualizadaDesde?: string;
+                    incluirContenido?: "true" | "false";
                     organizacionId?: string;
                     equipoId?: string;
                     proyectoId?: string;
@@ -4258,7 +4280,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -4342,6 +4367,15 @@ export interface paths {
                 };
                 /** @description Equipo o proyecto no encontrado */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description La petición idempotente original sigue en curso */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4588,6 +4622,7 @@ export interface paths {
                     prioridad?: "baja" | "media" | "alta";
                     estado?: "pendiente" | "en_progreso";
                     tagId?: string;
+                    incluirContenido?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -4892,7 +4927,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -4962,6 +5000,15 @@ export interface paths {
                 };
                 /** @description Alguna tarea no fue encontrada */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description La petición idempotente original sigue en curso */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5116,7 +5163,10 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description ETag de la versión esperada para concurrencia optimista (p. ej. "v3"). Si no coincide responde 409 CONFLICTO_VERSION con el estado actual. */
+                    "If-Match"?: string;
+                };
                 path: {
                     id: string;
                 };
@@ -5157,6 +5207,7 @@ export interface paths {
                             titulo: string;
                             completada?: boolean;
                         }[];
+                        versionEsperada?: number;
                     };
                 };
             };
@@ -5199,6 +5250,15 @@ export interface paths {
                 };
                 /** @description Tarea no encontrada */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflicto de versión optimista (CONFLICTO_VERSION) con el estado vigente en detalles.actual */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6210,7 +6270,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -6268,6 +6331,15 @@ export interface paths {
                 };
                 /** @description Proyecto no encontrado */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description La petición idempotente original sigue en curso */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6718,7 +6790,10 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description ETag de la versión esperada para concurrencia optimista (p. ej. "v3"). Si no coincide responde 409 CONFLICTO_VERSION con el estado actual. */
+                    "If-Match"?: string;
+                };
                 path: {
                     id: string;
                 };
@@ -6735,6 +6810,7 @@ export interface paths {
                         isFijada?: boolean;
                         tagIds?: number[];
                         carpetaId?: number | null;
+                        versionEsperada?: number;
                     };
                 };
             };
@@ -6784,7 +6860,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Contenido en claro sobre una nota cifrada */
+                /** @description Conflicto de versión (CONFLICTO_VERSION) o contenido en claro sobre una nota cifrada */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -11015,7 +11091,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path: {
                     organizacionId: string;
                 };
@@ -11091,6 +11170,15 @@ export interface paths {
                 };
                 /** @description Organización o proyecto no encontrado */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description La petición idempotente original sigue en curso */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11366,7 +11454,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path: {
                     organizacionId: string;
                     proyectoId: string;
@@ -11431,7 +11522,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Ya existe esa versión en el proyecto */
+                /** @description Ya existe esa versión en el proyecto o la petición idempotente sigue en curso */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -13761,7 +13852,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path: {
                     organizacionId: string;
                 };
@@ -14021,7 +14115,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días) */
+                    "Idempotency-Key"?: string;
+                };
                 path: {
                     organizacionId: string;
                     id: string;
@@ -14919,9 +15016,17 @@ export interface components {
         ErrorResponse: {
             /** @example Mensaje descriptivo del error */
             error: string;
-            /** @description Detalle de validación (sólo en errores 400 de Zod) */
-            details?: unknown;
-            /** @description Id de la petición (sólo en errores 5xx), para reportarlo */
+            /**
+             * @description Código de error estable para clientes programáticos
+             * @example VALIDACION_FALLIDA
+             * @enum {string}
+             */
+            codigo: "VALIDACION_FALLIDA" | "NO_AUTENTICADO" | "TOKEN_INVALIDO" | "REQUIERE_SESION" | "SIN_ALCANCE" | "SIN_PERMISO" | "SIN_PERMISO_RECURSO" | "NO_ENCONTRADO" | "CONFLICTO" | "CONFLICTO_VERSION" | "PETICION_EN_CURSO" | "LIMITE_EXCEDIDO" | "ARCHIVO_DEMASIADO_GRANDE" | "ERROR_INTERNO" | "CREDENCIALES_INVALIDAS" | "CUENTA_BLOQUEADA" | "USUARIO_INACTIVO" | "EMAIL_DUPLICADO" | "DOS_PASOS_INVALIDO" | "TAREA_BLOQUEADA" | "DEPENDENCIA_CICLICA" | "TAREA_INVALIDA" | "TAREA_YA_TOMADA" | "TAGS_AJENOS" | "NOTA_CIFRADA" | "NOTA_INVALIDA" | "CARPETA_INVALIDA" | "PROYECTO_INVALIDO" | "PROYECTO_SIN_INTEGRANTES" | "TICKET_INVALIDO" | "TICKET_CONFLICTO" | "RELEASE_DUPLICADO" | "ARTEFACTO_INVALIDO";
+            /** @description Información estructurada adicional (errores de validación Zod, dependencias bloqueantes o estado actual en 409 CONFLICTO_VERSION) */
+            detalles?: {
+                [key: string]: unknown;
+            };
+            /** @description Id de la petición para trazabilidad y soporte */
             requestId?: string;
         };
         PerfilPropioDto: {
@@ -15242,6 +15347,8 @@ export interface components {
                 completada: boolean;
             }[];
             bloqueada: boolean;
+            /** @example 1 */
+            version: number;
         };
         EstadisticasTareasDto: {
             /** @example 3 */
@@ -15387,6 +15494,8 @@ export interface components {
              * @example 2026-10-27T10:00:00Z
              */
             createdAt: string;
+            /** @example 1 */
+            version: number;
         };
         SobreCifrado: {
             /** @enum {number} */

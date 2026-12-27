@@ -26,4 +26,6 @@ export interface TareaDto
 	dependencias: DependenciaTarea[];
 	/** Alguna dependencia sin completar ni cancelar: no se puede empezar ni completar. */
 	bloqueada: boolean;
+	/** Versión optimista: se incrementa en cada actualización. */
+	version: number;
 }

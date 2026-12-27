@@ -108,6 +108,7 @@ export class Tarea extends Entity {
 	private mencionIds: number[];
 	/** Sus dependencias vivas (fuera de la papelera), con su estado (dato de lectura). */
 	private readonly dependencias: DependenciaTarea[];
+	private readonly version: number;
 
 	private constructor(
 		id: EntityId,
@@ -118,6 +119,7 @@ export class Tarea extends Entity {
 		mencionIds: number[],
 		dependencias: DependenciaTarea[] = [],
 		asignadoPor: Record<number, number> = {},
+		version = 1,
 	) {
 		super(id);
 		this.asignadoPor = asignadoPor;
@@ -127,6 +129,7 @@ export class Tarea extends Entity {
 		this.ubicacion = ubicacion;
 		this.responsableIds = responsableIds;
 		this.mencionIds = mencionIds;
+		this.version = version;
 	}
 
 	/** Sin `en`, personal; con él, compartida en esa organización, equipo o proyecto. */
@@ -188,6 +191,7 @@ export class Tarea extends Entity {
 		mencionIds: number[] = [],
 		dependencias: DependenciaTarea[] = [],
 		asignadoPor: Record<number, number> = {},
+		version = 1,
 	): Tarea {
 		return new Tarea(
 			new EntityId(id),
@@ -198,7 +202,12 @@ export class Tarea extends Entity {
 			mencionIds,
 			dependencias,
 			asignadoPor,
+			version,
 		);
+	}
+
+	getVersion(): number {
+		return this.version;
 	}
 
 	getDependencias(): readonly DependenciaTarea[] {

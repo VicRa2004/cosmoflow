@@ -63,4 +63,40 @@ describe("ObtenerTareasUseCase", () => {
 			{ pagina: 1, limite: 10 },
 		);
 	});
+
+	it("permite combinar `asignadas` y `porRevisar` con `organizacionId`, `equipoId` y `proyectoId`", async () => {
+		const repo = {
+			buscar: mock(async () => ({
+				datos: [],
+				pagina: 1,
+				totalElementos: 0,
+				totalPaginas: 0,
+			})),
+		};
+		const contextos = { de: mock(async () => ({ organizacionId: 1 })) };
+		const useCase = new ObtenerTareasUseCase(repo as never, contextos as never);
+
+		await useCase.ejecutar(7, {
+			pagina: 1,
+			limite: 10,
+			asignadas: true,
+			proyectoId: 9,
+		});
+		expect(contextos.de).toHaveBeenCalledWith(7, { proyectoId: 9 });
+		expect(repo.buscar).toHaveBeenCalledWith(
+			{ responsableId: 7, en: { proyectoId: 9 } },
+			{ pagina: 1, limite: 10 },
+		);
+
+		await useCase.ejecutar(7, {
+			pagina: 1,
+			limite: 10,
+			porRevisar: true,
+			organizacionId: 1,
+		});
+		expect(repo.buscar).toHaveBeenCalledWith(
+			{ revisorId: 7, en: { organizacionId: 1 } },
+			{ pagina: 1, limite: 10 },
+		);
+	});
 });

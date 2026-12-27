@@ -1,5 +1,6 @@
 import type { LoginDto } from "../dtos/LoginDto";
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { UsuarioRepository } from "@/core/usuario";
 import type { PasswordHasher } from "@/core/usuario";
 import { EmisorSesion } from "../services/EmisorSesion";
@@ -46,6 +47,7 @@ export class LoginUseCase {
 			throw new BaseError(
 				"Cuenta bloqueada temporalmente por demasiados intentos fallidos. Inténtalo más tarde o restablece tu contraseña.",
 				429,
+				{ codigo: CODIGOS_ERROR.CUENTA_BLOQUEADA },
 			);
 		}
 
@@ -58,11 +60,15 @@ export class LoginUseCase {
 			if (usuario) {
 				await this.cuentaRepo.registrarFallo(usuario.getId(), POLITICA_BLOQUEO);
 			}
-			throw new BaseError("Credenciales inválidas", 401);
+			throw new BaseError("Credenciales inválidas", 401, {
+				codigo: CODIGOS_ERROR.CREDENCIALES_INVALIDAS,
+			});
 		}
 
 		if (!usuario.getIsActivo()) {
-			throw new BaseError("El usuario está inactivo", 403);
+			throw new BaseError("El usuario está inactivo", 403, {
+				codigo: CODIGOS_ERROR.USUARIO_INACTIVO,
+			});
 		}
 
 		// Los fallos no se reinician hasta acertar el código: si no, acertar la

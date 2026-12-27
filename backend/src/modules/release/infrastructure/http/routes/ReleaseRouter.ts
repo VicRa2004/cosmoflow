@@ -1,7 +1,9 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
+import { idempotencia } from "@/core/shared/infrastructure/http/idempotencia";
 import {
 	errorResponse,
+	idempotencyKeyHeaderSchema,
 	jsonResponse,
 	protectedErrorResponses,
 } from "@/core/shared/infrastructure/http/openapi";
@@ -72,6 +74,7 @@ export class ReleaseRouter {
 			summary: "Crear un release para el proyecto",
 			request: {
 				params: proyectoScopeParamSchema,
+				headers: idempotencyKeyHeaderSchema,
 				body: json(crearReleaseSchema),
 			},
 			responses: {
@@ -79,10 +82,12 @@ export class ReleaseRouter {
 				400: errorResponse("Datos de versión inválidos"),
 				...protectedErrorResponses(`${recurso}:actualizar`),
 				404: errorResponse("Proyecto no encontrado"),
-				409: errorResponse("Ya existe esa versión en el proyecto"),
+				409: errorResponse(
+					"Ya existe esa versión en el proyecto o la petición idempotente sigue en curso",
+				),
 			},
 		});
-		this.router.post("/", actualizar, releaseController.crear);
+		this.router.post("/", actualizar, idempotencia, releaseController.crear);
 
 		docs.registerPath({
 			method: "get",

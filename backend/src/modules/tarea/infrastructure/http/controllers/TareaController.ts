@@ -24,6 +24,10 @@ import {
 	tareaIdSchema,
 } from "../schemas/tareaSchemas";
 import { BaseController } from "@/core/shared/infrastructure/http/base.controller";
+import {
+	etagDeVersion,
+	resolverVersionEsperada,
+} from "@/core/shared/infrastructure/http/concurrencia";
 import { validate } from "@/core/shared/infrastructure/libs/validate";
 import type { AuthEnv } from "@/modules/auth";
 
@@ -52,10 +56,12 @@ export class TareaController extends BaseController {
 	crear = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const dto = validate(crearTareaSchema, await c.req.json());
-			return this.created(
-				c,
-				await this.useCases.crear.ejecutar(c.get("usuario").id, dto),
+			const tarea = await this.useCases.crear.ejecutar(
+				c.get("usuario").id,
+				dto,
 			);
+			c.header("ETag", etagDeVersion(tarea.version));
+			return this.created(c, tarea);
 		});
 
 	obtenerTodos = (c: Context<AuthEnv>): Promise<Response> =>
@@ -104,20 +110,26 @@ export class TareaController extends BaseController {
 	obtenerUno = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id } = validate(tareaIdSchema, c.req.param());
-			return this.ok(
-				c,
-				await this.useCases.obtenerUno.ejecutar(c.get("usuario").id, id),
+			const tarea = await this.useCases.obtenerUno.ejecutar(
+				c.get("usuario").id,
+				id,
 			);
+			c.header("ETag", etagDeVersion(tarea.version));
+			return this.ok(c, tarea);
 		});
 
 	actualizar = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id } = validate(tareaIdSchema, c.req.param());
 			const dto = validate(actualizarTareaSchema, await c.req.json());
-			return this.ok(
-				c,
-				await this.useCases.actualizar.ejecutar(c.get("usuario").id, id, dto),
+			const versionEsperada = resolverVersionEsperada(c, dto.versionEsperada);
+			const tarea = await this.useCases.actualizar.ejecutar(
+				c.get("usuario").id,
+				id,
+				{ ...dto, versionEsperada },
 			);
+			c.header("ETag", etagDeVersion(tarea.version));
+			return this.ok(c, tarea);
 		});
 
 	eliminar = (c: Context<AuthEnv>): Promise<Response> =>
@@ -131,19 +143,24 @@ export class TareaController extends BaseController {
 		this.executeSafely(c, async () => {
 			const { id } = validate(tareaIdSchema, c.req.param());
 			const destino = validate(moverTareaSchema, await c.req.json());
-			return this.ok(
-				c,
-				await this.useCases.mover.ejecutar(c.get("usuario").id, id, destino),
+			const tarea = await this.useCases.mover.ejecutar(
+				c.get("usuario").id,
+				id,
+				destino,
 			);
+			c.header("ETag", etagDeVersion(tarea.version));
+			return this.ok(c, tarea);
 		});
 
 	duplicar = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id } = validate(tareaIdSchema, c.req.param());
-			return this.created(
-				c,
-				await this.useCases.duplicar.ejecutar(c.get("usuario").id, id),
+			const tarea = await this.useCases.duplicar.ejecutar(
+				c.get("usuario").id,
+				id,
 			);
+			c.header("ETag", etagDeVersion(tarea.version));
+			return this.created(c, tarea);
 		});
 
 	accionLote = (c: Context<AuthEnv>): Promise<Response> =>

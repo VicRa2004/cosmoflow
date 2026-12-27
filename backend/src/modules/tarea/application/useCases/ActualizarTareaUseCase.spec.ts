@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
+import { ConflictoVersionError } from "@/core/shared/domain/error/ConflictoVersionError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import { SinPermisoTareasError } from "../../domain/error/SinPermisoTareasError";
 import { TagsAjenosError } from "../../domain/error/TagsAjenosError";
 import { TareaNoEncontradaError } from "../../domain/error/TareaNoEncontradaError";
@@ -211,5 +213,41 @@ describe("ActualizarTareaUseCase", () => {
 		await useCase.ejecutar(USUARIO, 1, { titulo: "Backup editado" });
 
 		expect(repo.crear).not.toHaveBeenCalled();
+	});
+
+	it("lanza ConflictoVersionError (409) con el estado vigente si versionEsperada no coincide", async () => {
+		const tareaV3 = Tarea.reconstituir(
+			1,
+			USUARIO,
+			Tarea.crear(USUARIO, { titulo: "Vigente" }).getDatos(),
+			undefined,
+			[],
+			[],
+			[],
+			{},
+			3,
+		);
+		const { repo, useCase } = preparar(tareaV3);
+
+		let capturado: unknown;
+		try {
+			await useCase.ejecutar(USUARIO, 1, {
+				titulo: "Obsoleto",
+				versionEsperada: 2,
+			});
+		} catch (e) {
+			capturado = e;
+		}
+
+		expect(capturado).toBeInstanceOf(ConflictoVersionError);
+		const err = capturado as ConflictoVersionError;
+		expect(err.code).toBe(409);
+		expect(err.codigo).toBe(CODIGOS_ERROR.CONFLICTO_VERSION);
+		expect(err.detalles).toMatchObject({
+			versionEsperada: 2,
+			versionActual: 3,
+			actual: { id: 1, titulo: "Vigente", version: 3 },
+		});
+		expect(repo.actualizar).not.toHaveBeenCalled();
 	});
 });

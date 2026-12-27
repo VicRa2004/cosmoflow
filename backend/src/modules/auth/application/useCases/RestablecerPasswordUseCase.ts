@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { PasswordHasher, UsuarioRepository } from "@/core/usuario";
 import type { CuentaRepository } from "../../domain/repository/CuentaRepository";
 import type { RefreshTokenRepository } from "../../domain/repository/RefreshTokenRepository";
@@ -28,7 +29,9 @@ export class RestablecerPasswordUseCase {
 			: null;
 
 		if (!usuario?.getIsActivo()) {
-			throw new BaseError("El enlace no es válido o ha caducado", 400);
+			throw new BaseError("El enlace no es válido o ha caducado", 400, {
+				codigo: CODIGOS_ERROR.TOKEN_INVALIDO,
+			});
 		}
 
 		usuario.actualizar({

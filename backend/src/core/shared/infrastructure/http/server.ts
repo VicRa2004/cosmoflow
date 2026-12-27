@@ -14,10 +14,12 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import { contexto } from "@/core/shared/infrastructure/contexto";
 import { container } from "@/core/shared/infrastructure/di/container";
 import { log } from "@/core/shared/infrastructure/logger";
 import { rateLimit } from "@/core/shared/infrastructure/http/rateLimit";
+import { responderError } from "@/core/shared/infrastructure/http/respuestaError";
 import {
 	idDeTraza,
 	reportarError,
@@ -58,7 +60,14 @@ app.use(
 			env.CORS_ORIGIN.includes(origin)
 				? origin
 				: null,
-		exposeHeaders: ["WWW-Authenticate"],
+		exposeHeaders: [
+			"WWW-Authenticate",
+			"ETag",
+			"RateLimit-Limit",
+			"RateLimit-Remaining",
+			"RateLimit-Reset",
+			"Retry-After",
+		],
 	}),
 );
 app.use("*", requestId());
@@ -159,12 +168,10 @@ app.onError((err, c) => {
 		});
 
 	// En los 5xx no se expone el mensaje interno (ya queda en el log), sí el id para reportarlo.
-	return c.json(
-		status >= 500
-			? { error: "Error interno del servidor", requestId: id }
-			: { error: err.message },
-		status,
-	);
+	return responderError(c, status, {
+		error: status >= 500 ? "Error interno del servidor" : err.message,
+		codigo: status >= 500 ? CODIGOS_ERROR.ERROR_INTERNO : undefined,
+	});
 });
 
 // 6. Servir Frontend en Producción (SPA)

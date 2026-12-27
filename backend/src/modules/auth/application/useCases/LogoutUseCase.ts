@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { TokenService } from "../../domain/service/TokenService";
 import type { RefreshTokenRepository } from "../../domain/repository/RefreshTokenRepository";
 
@@ -19,7 +20,9 @@ export class LogoutUseCase {
 			await this.refreshTokenRepo.buscarValidoPorHash(tokenHash);
 
 		if (!tokenGuardado) {
-			throw new BaseError("Refresh token inválido", 400);
+			throw new BaseError("Refresh token inválido", 400, {
+				codigo: CODIGOS_ERROR.TOKEN_INVALIDO,
+			});
 		}
 
 		await this.refreshTokenRepo.revocarPorId(tokenGuardado.id);
