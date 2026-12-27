@@ -4,6 +4,7 @@
 - **Ola sugerida:** 1 (Quick wins)
 - **Impacto / Esfuerzo:** Alto / Bajo-Medio
 - **Dependencias:** Ninguna (sirve de base para [03 — Gobernanza y seguridad](03-gobernanza-y-seguridad-agentes.md), [06 — Integración Git](06-integracion-git-y-claves-proyecto.md) y [07 — CLI](07-cli-y-contexto-repositorio.md)).
+- **Tareas en Cosmoflow:** `#559`.
 
 ## Objetivo y por qué importa
 
@@ -75,12 +76,15 @@ Cuando **humanos** (web, móvil y escritorio, incluyendo colas sin conexión), *
 - Asegurar que `rateLimit.ts` (y su eventual migración a Redis según `../escalado.md`) emita cabeceras estándar (`RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` y `Retry-After` en respuestas `429`).
 - Evaluar límites diferenciados por sesión humana vs. token personal / endpoint `/mcp`.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Concurrencia optimista (`version` / `If-Match`):** empezar solo con **`Tarea` y `Nota`**. La validación será **opt-in** inicialmente (solo valida si llega `If-Match` o `versionEsperada`) para no atascar las colas sin conexión actuales de `mobile/` y `desktop/` (que hoy se detienen ante `409`); MCP y CLI la enviarán siempre.
+- **Formato de errores unificado:** al extender `BaseError` con `codigo` y `detalles`, unificar también las respuestas de `AuthMiddleware` (`{ success: false, error }`) y `BaseController` en un formato estable `{ error, codigo, detalles?, requestId }`.
+- **Filtros en `GET /api/tareas`:** `tagId` múltiple opera como **intersección (`AND`)** y se permite **combinar `asignadas`/`porRevisar` con `organizacionId`, `equipoId` y `proyectoId`**. `incluirContenido` se mantiene `true` por defecto en REST (compacto por defecto solo en MCP).
+
 ## Preguntas abiertas para indagar
 
-- ¿La comprobación de `version` debe ser opcional al principio (solo si el cliente manda `If-Match`/`versionEsperada`) para no romper `mobile/` ni `desktop/` actuales hasta actualizarlos?
 - ¿Qué estrategia de UX queremos en `desktop/` y `mobile/` cuando una sincronización offline choque con un `409 CONFLICTO_VERSION` (diff lado a lado, guardar copia o elegir versión)?
-- ¿Conviene añadir también `version` a `Ticket` y `Release` o empezar únicamente por `Tarea` y `Nota`?
-- Para el filtro `tagId` múltiple en `GET /api/tareas`, ¿preferimos intersección (`AND`: tiene todos los tags) o unión (`OR`)?
 - ¿Incluir `hashPayload` en `ClaveIdempotencia` requiere migración inmediata o se puede hacer junto con la ampliación de rutas?
 
 ## Tareas candidatas para Cosmoflow

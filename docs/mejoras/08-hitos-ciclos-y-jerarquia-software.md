@@ -4,6 +4,7 @@
 - **Ola sugerida:** 3 (Evolución de producto)
 - **Impacto / Esfuerzo:** Alto / Medio
 - **Dependencias:** [02 — Concurrencia, errores y API](02-concurrencia-errores-y-api.md) (filtros extensibles en tareas). Potencia directamente a [09 — Ciclo soporte-releases-triaje-chats](09-ciclo-soporte-releases-triaje-y-chats.md).
+- **Tareas en Cosmoflow:** `#562`.
 
 ## Objetivo y por qué importa
 
@@ -54,13 +55,15 @@ Definir primero si se implementan ambos o uno flexible; el modelo recomendado m�
   - `estimacion`: entero pequeño o enum talla (`XS | S | M | L | XL`, o puntos `1, 2, 3, 5, 8, 13`).
 - Actualizar `planear-semana` y las herramientas MCP (`crear_tarea`, `actualizar_tarea`, `listar_tareas`, `contexto_proyecto`) para usar `prioridad: urgente`, `tipo`, `estimacion`, `hitoId` y `tareaPadreId`.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Solo Hitos en esta fase:** implementar **`Hito`** (`abierto | completado | archivado` + `Tarea.hitoId`) y **posponer Ciclos/Sprints rígidos** hasta validar si el equipo los necesita.
+- **Jerarquía de 1 nivel:** `Tarea.tareaPadreId` acotada a 1 nivel (**Épica → Tarea → checklist `Subtarea`**).
+- **Atributos de ingeniería:** añadir `urgente` a `PrioridadTarea` (coordinando deserialización tolerante en `mobile/` y `desktop/`), `tipo` como **enum fijo** (`feature | bug | mejora | deuda | investigacion`) y `estimacion` en **tallas (`XS | S | M | L | XL`)**.
+
 ## Preguntas abiertas para indagar
 
-- ¿Realmente necesitamos **Hitos y Ciclos** como dos entidades distintas, o basta empezar con **Hitos** (que se mapean casi 1:1 con `Release`s) y añadir Ciclos solo si el equipo trabaja en sprints rígidos?
-- Para `estimacion`, ¿preferimos **puntos numéricos** (más cómodo para velocidad y *burndown*), **tallas `XS..XL`** (más ligero) o `horas`?
-- ¿Qué profundidad máxima debe tener `tareaPadreId` (solo 1 nivel: épica → tarea, o árbol arbitrario)?
-- ¿El cambio en `PrioridadTarea` (`urgente`) requiere coordinar una release alineada en backend, web, `mobile/` y `desktop/` por los enums tipados de Flutter/Rust?
-- ¿Conviene que `tipo` sea un enum fijo o se maneje con tags de sistema configurables por organización?
+- ¿Una épica con tareas hijas debe aparecer en la vista `Pendientes` igual que sus hijas o solo como referencia, y qué ocurre si se mueve una hija a otro contexto?
 
 ## Tareas candidatas para Cosmoflow
 

@@ -4,6 +4,7 @@
 - **Ola sugerida:** 1 (Quick wins)
 - **Impacto / Esfuerzo:** Muy alto / Bajo-Medio
 - **Dependencias:** Ninguna (conviene coordinar con [02 — Concurrencia, errores y API](02-concurrencia-errores-y-api.md) para los filtros/proyecciones ligeras de tareas y con [03 — Gobernanza y seguridad](03-gobernanza-y-seguridad-agentes.md) para los alcances nuevos).
+- **Tareas en Cosmoflow:** `#558` (coordinado con `#388`, `#487` y `#427`).
 
 ## Objetivo y por qué importa
 
@@ -72,12 +73,16 @@ Cerrar esta brecha reduce tokens, latencia, llamadas fallidas y errores silencio
 - Exportar las constantes de dominio necesarias (`ESTADOS_TAREA`, `PRIORIDADES_TAREA`, `ESTADOS_RECORDATORIO`, `TIPOS_REPETICION`, etc.) desde el `index.ts` público de cada módulo para respetar `dependency-cruiser` sin duplicar listas a mano.
 - Añadir pruebas e2e en `McpRouter.e2e.spec.ts` para cada nueva herramienta y actualizar `infrastructure/instrucciones.ts` y las skills en `infrastructure/skills/`.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Modo compacto (`incluirContenido`):** `incluirContenido=false` será el valor **por defecto solo en MCP** (`listar_tareas`, `listar_pendientes`). En REST se mantiene completo por defecto para no romper la precarga offline de `mobile/` y `desktop/`, soportando `?incluirContenido=false` explícito.
+- **Control de explosión de herramientas en MCP:** filtrar el registro de tools según los **alcances del token** (y nunca exponer tools internas a miembros `tipo = cliente`, ADR 0009) y **consolidar operaciones** (una sola tool `editar_contenido` con modo `anexar | reemplazar`, y cambios aditivos/sustractivos de tags/responsables integrados en `actualizar_tarea`).
+- **Alineación con el backlog existente:** coordinar la división de `herramientas.ts` con `#388`, los releases + subida de artefactos con `#487` y las tools de tickets con `#427`.
+
 ## Preguntas abiertas para indagar
 
-- ¿Conviene que `listar_tareas` devuelva `incluirContenido=false` **por defecto** (con un parámetro para activarlo) o mantener compatibilidad y hacer que los agentes pidan el modo compacto?
 - ¿Qué tamaño máximo de respuesta deben tener `contexto_proyecto` y `contexto_tarea` (ej. cuántas tareas activas, cuántos comentarios, cuántas notas en el índice)?
-- Para `reemplazar_fragmento`, ¿debe vivir solo en MCP (haciendo `GET` + reemplazo + `PUT` con concurrencia optimista del documento `02`) o también como endpoint/operación en la API REST?
-- ¿Todas las herramientas de `ticket` y `release` deben registrarse siempre en el servidor MCP o conviene filtrar/agrupar según los alcances del token para reducir el ruido en la ventana de contexto de herramientas del LLM?
+- Para `editar_contenido` (`reemplazar`), ¿debe vivir solo en MCP (haciendo `GET` + reemplazo + `PUT` con concurrencia optimista del documento `02`) o también como endpoint/operación en la API REST?
 - ¿Qué nuevas MCP Apps (`ui://cosmoflow/*`) aportarían más valor (p. ej. vista de tablero de proyecto o ficha de ticket)?
 
 ## Tareas candidatas para Cosmoflow

@@ -4,6 +4,7 @@
 - **Ola sugerida:** 3 (Evolución de producto)
 - **Impacto / Esfuerzo:** Alto / Medio
 - **Dependencias:** [01 — Paridad MCP y contexto](01-mcp-paridad-y-contexto.md), [04 — Webhooks salientes](04-webhooks-y-agentes-reactivos.md) y opcionalmente [08 — Hitos, ciclos y jerarquía](08-hitos-ciclos-y-jerarquia-software.md).
+- **Tareas en Cosmoflow:** `#568` (coordinado con `#383` para Chats ADR 0007).
 
 ## Objetivo y por qué importa
 
@@ -49,13 +50,16 @@ Cuando se implemente el módulo `chat` definido en `../decisions/0007-chats-de-o
 - **Herramientas MCP acotadas** (ya contempladas como fase posterior en el ADR): `listar_mensajes` (con paginación por cursor para no saturar contexto) y `enviar_mensaje` (con trazabilidad de actor/token del documento `03`).
 - **Menciones `@agente` o webhooks:** permitir que un webhook (`04`) reaccione a mensajes con mención a un bot o comando explícito para capturar decisiones técnicas del chat y convertirlas en tareas o notas.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Aviso a tickets al publicar un `Release`:** siempre con **confirmación humana** (borrador revisable / checkbox en el diálogo de publicación del release), nunca envío automático ciego a clientes.
+- **Triaje sin modificar `EstadoTarea`:** añadir un **flag booleano `enTriaje`** en `Tarea` (combinado en la vista de Triaje con tickets sin tarea y alertas de GlitchTip) para no romper Kanban, Pendientes, métricas ni los enums de `mobile/` y `desktop/`.
+- **Coordinación con Chats (`#383` · ADR 0007):** exportar el emisor SSE desde `tiempo-real`, aplicar filtro `tipo: "interno"` (ADR 0009) en todos los destinatarios de chat y respetar alcances por proyecto (`#563`) en las tools MCP de chat.
+
 ## Preguntas abiertas para indagar
 
-- Al publicar un `Release`, ¿el aviso en los `Ticket`s vinculados debe ser **automático** o **confirmado por el equipo** (borrador revisable / checkbox al publicar)?
-- Para la bandeja de Triaje, ¿conviene añadir un nuevo valor `triaje` a `EstadoTarea` o mantenerla como una vista filtrada (tickets sin tarea + flag `isTriaje` en `Tarea` + alertas)?
-- ¿Cómo agruparemos alertas repetidas de GlitchTip (solo por `issueId` / fingerprint) y cuándo reabrir una tarea si un error ya resuelto reaparece?
-- ¿Es preferible vincular `Release` directamente a `Tarea` (`ReleaseTarea`), o que el vínculo principal sea `Release` ↔ `Hito` (`08`)?
-- En los chats (`ADR 0007`), ¿un agente conectado por MCP debería poder leer solo los canales de los proyectos permitidos por su token (`03`)?
+- ¿Cómo autentica exactamente GlitchTip sus webhooks salientes en nuestro despliegue (secreto en URL/header) y cuándo reabrir una tarea si un error ya resuelto reaparece?
+- ¿Es preferible vincular `Release` directamente a `Tarea` (`ReleaseTarea`), o también enlazar `Release` ↔ `Hito` (`08`) para poblar las tareas automáticamente?
 
 ## Tareas candidatas para Cosmoflow
 

@@ -24,18 +24,18 @@ Cosmoflow (`v0.18.0`+) ya cuenta con una base sólida sobre la que se apoyan est
 
 ## Índice de propuestas
 
-| Archivo | Pilar | Ola | Resumen | Depende de |
-| --- | --- | --- | --- | --- |
-| [01-mcp-paridad-y-contexto.md](01-mcp-paridad-y-contexto.md) | AX (Agentes de IA) | 1 | Paridad MCP (notas de proyecto, búsqueda, tickets, releases, lote, métricas), bootstrap de contexto, parches incrementales y división de `herramientas.ts`. | — |
-| [02-concurrencia-errores-y-api.md](02-concurrencia-errores-y-api.md) | AX + DX | 1 | Concurrencia optimista (`version` / `If-Match`), códigos de error estables, filtros faltantes en tareas, idempotencia ampliada y cabeceras de rate limit. | — |
-| [03-gobernanza-y-seguridad-agentes.md](03-gobernanza-y-seguridad-agentes.md) | AX (Seguridad) | 1 y 2 | Trazabilidad humano vs. agente, alcances granulares, tokens acotados por organización/proyecto, revisión humana obligatoria y `claim`/`lease` atómico. | `02` (para conflictos `409` en `claim`) |
-| [04-webhooks-y-agentes-reactivos.md](04-webhooks-y-agentes-reactivos.md) | AX + DX | 2 | Webhooks salientes firmados (`HMAC-SHA256`) sobre `eventos-outbox` para disparar agentes, CI y automatizaciones externas. | `03` (trazabilidad / tokens) |
-| [05-busqueda-hibrida-y-memoria.md](05-busqueda-hibrida-y-memoria.md) | AX + DX | 2 | Full-Text Search con `tsvector` + `pg_trgm` (incluyendo comentarios, subtareas y tickets) y fase opcional con `pgvector` para búsqueda semántica. | `01` (herramienta MCP de búsqueda) |
-| [06-integracion-git-y-claves-proyecto.md](06-integracion-git-y-claves-proyecto.md) | DX + Gestión | 2 | Claves cortas de proyecto (`COSMO-142`), vínculo con repositorios GitHub/GitLab, webhook entrante para PRs/checks y transiciones automáticas. | `02` (códigos de error e idempotencia) |
-| [07-cli-y-contexto-repositorio.md](07-cli-y-contexto-repositorio.md) | DX + AX | 2 | CLI oficial (`cf`) con salida `--json`, archivo `.cosmoflow.json` en cada repo, `notes pull/push`, `release publish` y `context` para agentes. | `02`, `03`, `06` (recomendado para usar claves `COSMO-142`) |
-| [08-hitos-ciclos-y-jerarquia-software.md](08-hitos-ciclos-y-jerarquia-software.md) | Gestión de software | 3 | Hitos/Ciclos opcionales con burndown/velocidad, jerarquía de épicas (`tareaPadreId`), prioridad `urgente`, tipo de tarea y estimación ligera. | `02` |
-| [09-ciclo-soporte-releases-triaje-y-chats.md](09-ciclo-soporte-releases-triaje-y-chats.md) | Gestión de software | 3 | Vínculo `Ticket` → `Tarea` → `Release` con changelog automático, bandeja de triaje (incluyendo GlitchTip) y criterios AX/DX para [ADR 0007](../decisions/0007-chats-de-organizacion.md). | `01`, `04`, `08` (opcional) |
-| [10-ux-desarrolladores-web-y-desktop.md](10-ux-desarrolladores-web-y-desktop.md) | DX | 3 | Enlaces bidireccionales Tarea ↔ Nota, atajos de teclado estilo Linear en web y desktop, resaltado de sintaxis con botón copiar y diagramas Mermaid. | `06` (para `#COSMO-142`) |
+| Archivo | Pilar | Ola | Resumen | Depende de | Tareas en Cosmoflow |
+| --- | --- | --- | --- | --- | --- |
+| [01-mcp-paridad-y-contexto.md](01-mcp-paridad-y-contexto.md) | AX (Agentes de IA) | 1 | Paridad MCP (notas de proyecto, búsqueda, tickets, releases, lote, métricas), bootstrap de contexto, parches incrementales y división de `herramientas.ts`. | — | `#558` (coord. `#388`, `#487`, `#427`) |
+| [02-concurrencia-errores-y-api.md](02-concurrencia-errores-y-api.md) | AX + DX | 1 | Concurrencia optimista (`version` / `If-Match`), códigos de error estables, filtros faltantes en tareas, idempotencia ampliada y cabeceras de rate limit. | — | `#559` |
+| [03-gobernanza-y-seguridad-agentes.md](03-gobernanza-y-seguridad-agentes.md) | AX (Seguridad) | 1 y 2 | Trazabilidad humano vs. agente, alcances granulares, tokens acotados por organización/proyecto, revisión humana obligatoria y `claim`/`lease` atómico. | `02` (para conflictos `409` en `claim`) | `#560` (Ola 1), `#563` (Ola 2) |
+| [04-webhooks-y-agentes-reactivos.md](04-webhooks-y-agentes-reactivos.md) | AX + DX | 2 | Webhooks salientes firmados (`HMAC-SHA256`) sobre `eventos-outbox` para disparar agentes, CI y automatizaciones externas. | `03` (trazabilidad / tokens) | `#564` |
+| [05-busqueda-hibrida-y-memoria.md](05-busqueda-hibrida-y-memoria.md) | AX + DX | 2 | Full-Text Search con `tsvector` + `pg_trgm` (incluyendo comentarios, subtareas y tickets); fase `pgvector` pospuesta. | `01` (herramienta MCP de búsqueda) | `#565` (coord. `#355`, `#427`) |
+| [06-integracion-git-y-claves-proyecto.md](06-integracion-git-y-claves-proyecto.md) | DX + Gestión | 2 | Claves cortas de proyecto (`COSMO-142`), vínculo con repositorios GitHub, webhook entrante para PRs/checks y transiciones automáticas. | `02` (códigos de error e idempotencia) | `#561` |
+| [07-cli-y-contexto-repositorio.md](07-cli-y-contexto-repositorio.md) | DX + AX | 2 | CLI oficial (`cflow` en TypeScript/Bun) con salida `--json`, archivo `.cosmoflow.json` en cada repo, `notes pull/push`, `release publish` y `context` para agentes. | `02`, `03`, `06` (para usar claves `COSMO-142`) | `#567` |
+| [08-hitos-ciclos-y-jerarquia-software.md](08-hitos-ciclos-y-jerarquia-software.md) | Gestión de software | 3 | Hitos opcionales (sin Ciclos inicialmente), jerarquía de épicas de 1 nivel (`tareaPadreId`), prioridad `urgente`, tipo de tarea y tallas `XS..XL`. | `02` | `#562` |
+| [09-ciclo-soporte-releases-triaje-y-chats.md](09-ciclo-soporte-releases-triaje-y-chats.md) | Gestión de software | 3 | Vínculo `Ticket` → `Tarea` → `Release` con changelog automático, bandeja de triaje (`enTriaje`, incluyendo GlitchTip) y criterios AX/DX para [ADR 0007](../decisions/0007-chats-de-organizacion.md). | `01`, `04`, `08` | `#568` (coord. `#383`) |
+| [10-ux-desarrolladores-web-y-desktop.md](10-ux-desarrolladores-web-y-desktop.md) | DX | 3 | Enlaces bidireccionales Tarea ↔ Nota (`EnlaceEntidad`), atajos de teclado estilo Linear en web y desktop, Shiki/TanStack Highlight y diagramas Mermaid en web. | `06` (para `#COSMO-142`) | `#566` |
 
 ## Hoja de ruta consolidada
 

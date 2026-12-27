@@ -4,6 +4,7 @@
 - **Ola sugerida:** 2 (Diferenciadores clave)
 - **Impacto / Esfuerzo:** Alto / Medio (Fase 1) · Medio-Alto (Fase 2)
 - **Dependencias:** [01 — Paridad MCP y contexto](01-mcp-paridad-y-contexto.md) (herramienta `buscar_global` en MCP) y [03 — Gobernanza y seguridad](03-gobernanza-y-seguridad-agentes.md) (alcance `busqueda:leer`).
+- **Tareas en Cosmoflow:** `#565` (coordinado con `#355` y `#427`).
 
 ## Objetivo y por qué importa
 
@@ -49,13 +50,16 @@ Solo si la Fase 1 se queda corta para consultas conceptuales de agentes:
 - Herramienta MCP `buscar_contexto(consulta, proyectoId?)` combinando *Reciprocal Rank Fusion* (RRF) entre FTS (`tsvector`) y similitud vectorial.
 - Hacerla completamente opcional mediante variables de entorno (proveedor de embeddings configurable o desactivado por defecto) para no exigir claves externas ni romper el despliegue autocontenido ([ADR 0004](../decisions/0004-un-solo-contenedor-dokploy.md)).
 
+## Decisiones tomadas (2026-12-27)
+
+- **Alcance en Ola 2 — solo Fase 1:** implementar Full-Text Search nativo en PostgreSQL (`tsvector` combinando `spanish` + `simple` + `unaccent` y ranking con `pg_trgm`) y **posponer `pgvector`** hasta validar con uso real si hace falta búsqueda vectorial.
+- **Snippets bajo demanda:** devolver `ts_headline` únicamente cuando se solicite `?snippets=true` (usado en MCP `buscar_global` y vistas que lo necesiten, sin penalizar el tecleo en `Ctrl+K`).
+- **Cuidado con permisos en SQL crudo (`$queryRaw`):** replicar estrictamente `tareaVisiblePara`, visibilidad de notas de proyecto, exclusión de notas cifradas, `tipo: "interno"` (ADR 0009) y exclusión de notas internas de tickets, cubriéndolo en tests e2e.
+
 ## Preguntas abiertas para indagar
 
-- ¿En Fase 1 usamos una configuración `tsvector` combinada (columna `spanish` + columna `simple`) o un diccionario custom sin acentos (`unaccent`)?
-- ¿Cuánta carga adicional representa `ts_headline` en búsquedas interactivas (ej. mientras el usuario escribe en `Ctrl+K`) vs. pedir snippets solo con `?snippets=true` (usado por MCP y página completa de resultados)?
 - ¿Conviene crear una página dedicada `/buscar` en web (además de la paleta `Ctrl+K`) para explorar muchos resultados con filtros?
-- Para la Fase 2 (`pgvector`), ¿vale la pena depender de una API externa de embeddings (OpenAI, Gemini, etc.) o de un modelo local ligero, y está disponible la extensión `pgvector` en el Postgres de Dokploy?
-- ¿Qué estrategia de privacidad/retención aplica si un proyecto o tarea se mueve a la papelera (excluir de inmediato del índice y purgar embeddings al borrar)?
+- ¿Qué estrategia de privacidad/retención aplica si un proyecto o tarea se mueve a la papelera (excluir de inmediato del índice al filtrar `deleted_at IS NULL`)?
 
 ## Tareas candidatas para Cosmoflow
 

@@ -4,6 +4,7 @@
 - **Ola sugerida:** 1 (trazabilidad y alcances) y 2 (tokens por proyecto, revisión obligatoria y `claim`/`lease`)
 - **Impacto / Esfuerzo:** Muy alto / Medio
 - **Dependencias:** [02 — Concurrencia, errores y API](02-concurrencia-errores-y-api.md) (para `409 TAREA_YA_TOMADA` y `SIN_ALCANCE`).
+- **Tareas en Cosmoflow:** `#560` (Ola 1: trazabilidad y alcances) y `#563` (Ola 2: tokens acotados, revisión obligatoria y `claim`/`lease`).
 
 ## Objetivo y por qué importa
 
@@ -71,13 +72,17 @@ Dar acceso a agentes de IA (Claude Code, OpenCode, Antigravity, CI, workers aut�
   - Tarea programada en `TOKENS.Scheduler` para liberar reservas vencidas y opcionalmente dejar un evento en la actividad de la tarea.
   - Exponer `tomar_tarea` y `liberar_tarea` en el servidor MCP.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Propagación de origen hasta `EventoOutbox`:** persistir `tokenPersonalId` / `clienteNombre` también en `EventoOutbox` desde la migración de Ola 1 para que los webhooks de [04](04-webhooks-y-agentes-reactivos.md) puedan detectar bucles infinitos sin perder contexto al despachar.
+- **Tokens acotados a organización/proyecto:** cuando un token tiene `organizacionIds`/`proyectoIds`, **bloquear el acceso a datos personales** del dueño y aplicar el filtrado en la capa de visibilidad/repositorios (no solo en `AuthMiddleware`, ya que `/api/tareas/{id}`, `/api/notas/{id}`, `/api/tareas/pendientes` y `/api/busqueda` no llevan el proyecto en la URL).
+- **Caducidad por defecto:** **90 días** al crear tokens manuales (configurable en la UI).
+- **Política `exigirRevision`:** aplica tanto a ediciones individuales como a **`POST /api/tareas/lote`**, y además **prohíbe borrado definitivo** (solo enviar a papelera).
+- **Expiración de `claim` / `lease`:** TTL por defecto de **60 minutos** (renovable); al vencer, la tarea programada **solo libera el candado** y registra un evento en la actividad sin revertir el estado de la tarea.
+
 ## Preguntas abiertas para indagar
 
 - ¿Conviene modelar las identidades de agentes solo como `TokenPersonal` del usuario (lo más simple hoy) o también contemplar en el futuro cuentas "bot" de organización (que no dependan del empleado que las creó)?
-- Para el acotamiento por proyecto en `TokenPersonal`, ¿basta con validar en rutas que incluyen `proyectoId`/`organizacionId`, o qué pasa con listados transversales como `GET /api/tareas/pendientes` y `GET /api/busqueda` (deben filtrarse al subconjunto permitido)?
-- ¿Cuál debería ser la caducidad por defecto de un token manual nuevo (ej. 90 días vs. sin caducidad)?
-- En `claim` / `lease`, ¿el TTL por defecto debería ser corto (p. ej. 30–60 min) con renovación, o configurable por organización?
-- ¿Queremos que un token con `exigirRevision: true` también tenga prohibido borrar tareas o notas permanentemente (solo enviar a papelera)?
 
 ## Tareas candidatas para Cosmoflow
 

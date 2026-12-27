@@ -4,6 +4,7 @@
 - **Ola sugerida:** 2 (Diferenciadores clave)
 - **Impacto / Esfuerzo:** Muy alto / Medio
 - **Dependencias:** [03 — Gobernanza y seguridad](03-gobernanza-y-seguridad-agentes.md) (trazabilidad e identidad de tokens/agentes que respondan al webhook).
+- **Tareas en Cosmoflow:** `#564`.
 
 ## Objetivo y por qué importa
 
@@ -60,13 +61,16 @@ Filtros opcionales en la suscripción: `proyectoId`, `equipoId`, `tagIds` (p. ej
 
 - Pestaña **Webhooks** (o sección dentro de Integraciones de la organización): alta/edición, selección de eventos y filtros, revelación única del secreto al crear/rotar, botón de prueba y log de entregas recientes con código HTTP y botón de reenvío.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Ámbito:** solo por **organización / proyecto** (no webhooks personales).
+- **Payload mínimo y seguro:** enviar únicamente IDs, nombre del evento, campos clave y bloque `origen` (`{ tipo: "sesion" | "token", tokenPersonalId? }` propagado desde `EventoOutbox` en `#560`) para evitar bucles infinitos. **Nunca incluir cuerpos de notas ni notas internas de tickets.**
+- **Protección SSRF reforzada:** además de exigir `https://` en producción, validar la IP resuelta por DNS para prevenir *DNS rebinding* hacia redes privadas, loopback o metadata cloud.
+
 ## Preguntas abiertas para indagar
 
-- ¿Conviene enviar un payload mínimo (`{ evento, id, organizacionId, proyectoId, datosClave }`) y dejar que el receptor consulte la API con su token, o enviar el DTO completo de la entidad (cuidando de nunca filtrar notas internas de tickets ni notas cifradas)?
-- ¿Los webhooks deben poder crearse también a nivel personal o solo de organización/proyecto?
 - ¿Qué política de retención queremos para `EntregaWebhook` (ej. purgar a los 14 o 30 días)?
 - ¿Debe incluirse una plantilla lista para GitHub Actions (`workflow_dispatch` / `repository_dispatch`) en la documentación para que sea trivial conectar un agente?
-- ¿Cómo manejar bucles infinitos cuando un agente dispara una actualización que vuelve a emitir el evento al que está suscrito? (Probablemente incluir `origen: { tipo: "sesion" | "token", tokenPersonalId? }` en el payload y opción *"ignorar eventos generados por este token"*.)
 
 ## Tareas candidatas para Cosmoflow
 

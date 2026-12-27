@@ -4,6 +4,7 @@
 - **Ola sugerida:** 2 (Diferenciadores clave)
 - **Impacto / Esfuerzo:** Muy alto / Medio
 - **Dependencias:** [02 — Concurrencia, errores y API](02-concurrencia-errores-y-api.md) (códigos de error, filtros, idempotencia), [03 — Gobernanza y seguridad](03-gobernanza-y-seguridad-agentes.md) (tokens acotados y trazabilidad) y, idealmente, [06 — Integración Git y claves](06-integracion-git-y-claves-proyecto.md) (para usar `COSMO-142`).
+- **Tareas en Cosmoflow:** `#567`.
 
 ## Objetivo y por qué importa
 
@@ -79,13 +80,16 @@ Evaluar dos opciones antes de implementar:
 - **Tickets (opcional):**
   - `cf ticket list --estado abierto` / `cf ticket show #123`.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Stack elegido:** **TypeScript / Bun** (reutiliza directamente `schema.gen.ts` y esquemas Zod del monorepo; dependencias gestionadas con `pnpm` desde la raíz).
+- **Nombre del binario:** **`cflow`** (evita colisiones con `cf` de Cloud Foundry CLI).
+- **Sincronización de notas (`cflow notes pull/push`):** usar un **manifiesto separado (`.cosmoflow-sync.json`)** para no modificar el frontmatter de archivos del repo (`docs/decisions/*.md`, `README.md`), y **excluir explícitamente notas cifradas (`Nota.sobre != null`)** del sync.
+
 ## Preguntas abiertas para indagar
 
-- ¿Elegimos **Rust** (binario único y reutilización con `desktop/`) o **TypeScript/Bun** (reutilización de `schema.gen.ts`) para la CLI?
-- ¿Cómo se llamará el binario final (`cf` podría chocar en algunos equipos con Cloud Foundry CLI; alternativas: `cosmoflow`, `cflow`)?
-- En `cf notes pull/push`, ¿preferimos frontmatter YAML compatible con Obsidian o un archivo de manifiesto separado (ej. `.cosmoflow-sync.json`) para no ensuciar archivos del repo como `docs/decisions/*.md`?
-- ¿Debemos publicar la CLI dentro del mismo Release GitHub de Cosmoflow (en `.github/workflows/`), igual que `desktop/`?
-- ¿Cómo detectar automáticamente desde `cf task start` si el usuario quiere crear un *git worktree* (`--worktree`) para agentes trabajando en paralelo?
+- ¿Debemos publicar la CLI dentro del mismo Release GitHub de Cosmoflow (en `.github/workflows/`), igual que `desktop/`, o también como paquete instalable vía `pnpm`/`npm`?
+- ¿Cómo detectar automáticamente desde `cflow task start` si el usuario quiere crear un *git worktree* (`--worktree`) para agentes trabajando en paralelo?
 
 ## Tareas candidatas para Cosmoflow
 

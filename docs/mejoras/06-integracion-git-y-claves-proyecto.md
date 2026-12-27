@@ -4,6 +4,7 @@
 - **Ola sugerida:** 2 (Diferenciadores clave)
 - **Impacto / Esfuerzo:** Muy alto / Medio-Alto
 - **Dependencias:** [02 — Concurrencia, errores y API](02-concurrencia-errores-y-api.md) (códigos de error e idempotencia). Se potencia enormemente junto con [07 — CLI y contexto de repo](07-cli-y-contexto-repositorio.md).
+- **Tareas en Cosmoflow:** `#561`.
 
 ## Objetivo y por qué importa
 
@@ -59,13 +60,17 @@ Es probablemente el mayor multiplicador de DX para cualquier equipo que use Cosm
 - Acción rápida **"Copiar nombre de rama"** (p. ej. `feat/COSMO-142-slug-del-titulo`, con selector de prefijo `feat/`, `fix/`, `chore/`) en web, `desktop/` y helper en MCP (`obtener_tarea` / `contexto_tarea` puede devolver `ramaSugerida`).
 - También permitir que los agentes/CI consulten los vínculos Git de una tarea vía MCP.
 
+## Decisiones tomadas (2026-12-27)
+
+- **Clave de proyecto opcional:** `Proyecto.clave` será opcional (única por `organizacionId` entre proyectos vivos) y las tareas obtienen `numero` atómicamente solo en proyectos con clave.
+- **Resolución con contexto de organización:** resolver `CLAVE-NUMERO` exigiendo `organizacionId` (`/api/organizaciones/{orgId}/tareas/{codigo}` o parámetro `?organizacionId=`) para evitar colisiones entre organizaciones que elijan la misma clave.
+- **Proveedor inicial:** empezar solo con webhook entrante de **GitHub** (`X-Hub-Signature-256` + `X-GitHub-Delivery`), dejando la abstracción lista para GitLab después.
+- **Merge respetando el dominio:** al fusionarse un PR con `Fixes`/`Closes`, **respetar dependencias (`bloqueada`) y `revisorId`** (nunca hacer bypass silencioso; si exige revisión o está bloqueada, pasar a `en_revision` o registrar el motivo en la actividad/comentario).
+
 ## Preguntas abiertas para indagar
 
-- ¿Queremos que la `clave` de proyecto sea obligatoria al crear proyectos nuevos o opcional (y solo se genera `COSMO-142` si el proyecto define una `clave`)?
 - Si una tarea **se mueve** de un proyecto A a un proyecto B (cuando se permita mover entre proyectos) o de personal a proyecto, ¿asigna nuevo `numero` y conserva alias del código anterior para no romper links de PRs viejos?
-- ¿Empezamos únicamente con webhook de **GitHub** (que es donde vive este monorepo) y dejamos la interfaz desacoplada para añadir GitLab después?
-- ¿Qué nivel de integración necesitamos inicialmente: solo webhook entrante (sin OAuth App de GitHub) o también GitHub App para leer detalles extra / comentar en el PR desde Cosmoflow?
-- ¿Al hacer merge de un PR con `Fixes COSMO-142`, debe pasar siempre a `completada` o respetar el flujo de revisión humana (si el PR ya fue aprobado en GitHub vs. si no)?
+- ¿Qué nivel de integración necesitamos a futuro: solo webhook entrante (sin OAuth App de GitHub) o también GitHub App para leer detalles extra / comentar en el PR desde Cosmoflow?
 
 ## Tareas candidatas para Cosmoflow
 
