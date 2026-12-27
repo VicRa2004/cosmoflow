@@ -13,16 +13,26 @@ export const ALCANCES = [
 	"notificaciones:escribir",
 	"organizaciones:leer",
 	"organizaciones:escribir",
+	"releases:leer",
+	"releases:escribir",
+	"tickets:leer",
+	"tickets:escribir",
+	"busqueda:leer",
+	"metricas:leer",
 ] as const;
 
 export type Alcance = (typeof ALCANCES)[number];
 
-/** El orden importa: las subrutas de organización van antes que la genérica. */
+/** El orden importa: las subrutas específicas van antes que las genéricas (`organizaciones`, `tareas`). */
 const AREAS: [RegExp, string][] = [
-	[/^\/api\/organizaciones\/\d+\/(plantillas|tags)(\/|$)/, "tareas"],
-	// Convertir, vincular y desvincular escriben en tareas.
+	[/^\/api\/organizaciones\/\d+\/proyectos\/\d+\/releases(\/|$)/, "releases"],
+	// Convertir, vincular y desvincular escriben en tareas (antes del comodín de tickets).
 	[/^\/api\/organizaciones\/\d+\/tickets\/\d+\/tareas(\/|$)/, "tareas"],
+	[/^\/api\/organizaciones\/\d+\/tickets(\/|$)/, "tickets"],
+	[/^\/api\/organizaciones\/\d+\/(plantillas|tags)(\/|$)/, "tareas"],
 	[/^\/api\/organizaciones\/\d+\/notificaciones(\/|$)/, "notificaciones"],
+	[/^\/api\/tareas\/(metricas|estadisticas)(\/|$)/, "metricas"],
+	[/^\/api\/busqueda(\/|$)/, "busqueda"],
 	[/^\/api\/(tareas|plantillas|tags|calendario)(\/|$)/, "tareas"],
 	[/^\/api\/(notas|carpetas)(\/|$)/, "notas"],
 	[/^\/api\/recordatorios(\/|$)/, "recordatorios"],

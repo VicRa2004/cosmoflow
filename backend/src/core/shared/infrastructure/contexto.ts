@@ -5,6 +5,10 @@ export interface ContextoPeticion {
 	requestId?: string;
 	/** Lo añade `authMiddleware` al verificar el token. */
 	usuarioId?: number;
+	/** ID del `TokenPersonal` usado en la petición; ausente en sesiones humanas (JWT). */
+	tokenPersonalId?: number;
+	/** Nombre del token personal o del cliente MCP (`clientInfo.name`). */
+	clienteNombre?: string;
 	/** De la cabecera W3C `traceparent`: une un error con la traza del cliente (p. ej. un MCP). */
 	traceId?: string;
 }

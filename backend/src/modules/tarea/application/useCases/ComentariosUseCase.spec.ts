@@ -38,6 +38,8 @@ const comentarioBase = (
 	autorAvatar: "avatar-ana.png",
 	padreId: null,
 	contenido: "Comentario raíz",
+	tokenPersonalId: null,
+	clienteNombre: null,
 	createdAt: new Date("2026-11-22T12:00:00.000Z"),
 	editadoEn: null,
 	...override,
@@ -58,6 +60,8 @@ const preparar = (existentes: ComentarioTarea[] = []) => {
 				autorId: number;
 				contenido: string;
 				padreId?: number | null;
+				tokenPersonalId?: number | null;
+				clienteNombre?: string | null;
 			}) =>
 				comentarioBase({
 					id: 200,
@@ -66,6 +70,8 @@ const preparar = (existentes: ComentarioTarea[] = []) => {
 					autorAvatar: null,
 					contenido: datos.contenido,
 					padreId: datos.padreId ?? null,
+					tokenPersonalId: datos.tokenPersonalId ?? null,
+					clienteNombre: datos.clienteNombre ?? null,
 				}),
 		),
 		actualizar: mock(async (id: number, contenido: string) => {
@@ -155,6 +161,27 @@ describe("CrearComentarioUseCase (hilos de 1 nivel)", () => {
 				data: expect.objectContaining({ respondeAAutorId: BETO }),
 			}),
 		);
+	});
+
+	it("propaga el origen cuando el comentario viene de un token personal o agente", async () => {
+		const { crear, comentarios } = preparar([]);
+
+		const dto = await crear.ejecutar(BETO, TAREA_ID, {
+			contenido: "Avance automatizado",
+			tokenPersonalId: 9,
+			clienteNombre: "Claude Code",
+		});
+
+		expect(comentarios.crear).toHaveBeenCalledWith({
+			tareaId: TAREA_ID,
+			autorId: BETO,
+			contenido: "Avance automatizado",
+			padreId: null,
+			tokenPersonalId: 9,
+			clienteNombre: "Claude Code",
+		});
+		expect(dto.tokenPersonalId).toBe(9);
+		expect(dto.clienteNombre).toBe("Claude Code");
 	});
 
 	it("rechaza responder a un comentario inexistente en la tarea", async () => {

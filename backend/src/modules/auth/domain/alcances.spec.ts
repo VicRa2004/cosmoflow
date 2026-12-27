@@ -10,12 +10,69 @@ describe("permiteAlcance", () => {
 		expect(permiteAlcance(lectura, "GET", "/api/notas")).toBe(false);
 	});
 
-	it("vincular tickets con tareas pide el alcance de tareas", () => {
+	it("vincular tickets con tareas pide el alcance de tareas (no tickets ni organizaciones)", () => {
 		const ruta = "/api/organizaciones/1/tickets/2/tareas/convertir";
 		expect(permiteAlcance(["organizaciones:escribir"], "POST", ruta)).toBe(
 			false,
 		);
+		expect(permiteAlcance(["tickets:escribir"], "POST", ruta)).toBe(false);
 		expect(permiteAlcance(["tareas:escribir"], "POST", ruta)).toBe(true);
+	});
+
+	it("releases tiene su propio alcance separado de organizaciones", () => {
+		const ruta = "/api/organizaciones/1/proyectos/2/releases";
+		const artefacto = `${ruta}/5/artefactos`;
+		expect(permiteAlcance(["organizaciones:escribir"], "GET", ruta)).toBe(
+			false,
+		);
+		expect(permiteAlcance(["organizaciones:escribir"], "POST", artefacto)).toBe(
+			false,
+		);
+		expect(permiteAlcance(["releases:leer"], "GET", ruta)).toBe(true);
+		expect(permiteAlcance(["releases:leer"], "POST", ruta)).toBe(false);
+		expect(permiteAlcance(["releases:escribir"], "GET", ruta)).toBe(true);
+		expect(permiteAlcance(["releases:escribir"], "POST", artefacto)).toBe(true);
+		expect(
+			permiteAlcance(["releases:escribir"], "DELETE", `${artefacto}/9`),
+		).toBe(true);
+	});
+
+	it("tickets tiene su propio alcance separado de organizaciones", () => {
+		const ruta = "/api/organizaciones/1/tickets";
+		const mensajes = `${ruta}/4/mensajes`;
+		expect(permiteAlcance(["organizaciones:escribir"], "GET", ruta)).toBe(
+			false,
+		);
+		expect(permiteAlcance(["tickets:leer"], "GET", ruta)).toBe(true);
+		expect(permiteAlcance(["tickets:leer"], "POST", mensajes)).toBe(false);
+		expect(permiteAlcance(["tickets:escribir"], "GET", `${ruta}/4`)).toBe(true);
+		expect(permiteAlcance(["tickets:escribir"], "POST", mensajes)).toBe(true);
+	});
+
+	it("búsqueda global y métricas son alcances de solo lectura independientes", () => {
+		expect(permiteAlcance(["tareas:leer"], "GET", "/api/busqueda")).toBe(false);
+		expect(permiteAlcance(["busqueda:leer"], "GET", "/api/busqueda")).toBe(
+			true,
+		);
+		expect(permiteAlcance(["busqueda:leer"], "POST", "/api/busqueda")).toBe(
+			false,
+		);
+
+		expect(permiteAlcance(["tareas:leer"], "GET", "/api/tareas/metricas")).toBe(
+			false,
+		);
+		expect(
+			permiteAlcance(["tareas:escribir"], "GET", "/api/tareas/estadisticas"),
+		).toBe(false);
+		expect(
+			permiteAlcance(["metricas:leer"], "GET", "/api/tareas/metricas"),
+		).toBe(true);
+		expect(
+			permiteAlcance(["metricas:leer"], "GET", "/api/tareas/estadisticas"),
+		).toBe(true);
+		expect(
+			permiteAlcance(["metricas:leer"], "POST", "/api/tareas/metricas"),
+		).toBe(false);
 	});
 
 	it("escribir incluye leer", () => {

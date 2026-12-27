@@ -32,6 +32,10 @@ struct Comentario {
     contenido: String,
     created_at: String,
     padre_id: Option<i64>,
+    #[serde(default)]
+    token_personal_id: Option<i64>,
+    #[serde(default)]
+    cliente_nombre: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -47,6 +51,10 @@ pub(crate) struct Actividad {
     #[serde(default)]
     datos: Value,
     actor_id: Option<i64>,
+    #[serde(default)]
+    pub token_personal_id: Option<i64>,
+    #[serde(default)]
+    pub cliente_nombre: Option<String>,
     pub ocurrido_en: String,
 }
 
@@ -464,6 +472,10 @@ impl ConversacionTarea {
                     .gap_2()
                     .text_xs()
                     .child(div().font_semibold().child(c.autor_nombre.clone()))
+                    .when_some(
+                        insignia_origen(c.token_personal_id, c.cliente_nombre.as_deref(), cx),
+                        |d, insignia| d.child(insignia),
+                    )
                     .child(
                         div()
                             .flex_1()
@@ -650,7 +662,22 @@ impl ConversacionTarea {
                     .id(("actividad", a.id as u64))
                     .gap_2()
                     .text_sm()
-                    .child(div().flex_1().child(describir(a, &self.nombres)))
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .flex_wrap()
+                            .gap_1p5()
+                            .child(div().child(describir(a, &self.nombres)))
+                            .when_some(
+                                insignia_origen(
+                                    a.token_personal_id,
+                                    a.cliente_nombre.as_deref(),
+                                    cx,
+                                ),
+                                |d, insignia| d.child(insignia),
+                            ),
+                    )
                     .child(
                         div()
                             .text_xs()
@@ -901,6 +928,43 @@ fn deserializar_menciones(contenido: &str) -> (String, Vec<Mencionable>) {
     (texto, menciones)
 }
 
+/// Texto de la insignia de origen cuando la acción vino de un token personal o agente.
+pub(crate) fn etiqueta_origen(
+    token_personal_id: Option<i64>,
+    cliente_nombre: Option<&str>,
+) -> Option<String> {
+    let nombre = cliente_nombre.map(str::trim).filter(|s| !s.is_empty());
+    if token_personal_id.is_none() && nombre.is_none() {
+        return None;
+    }
+    Some(match nombre {
+        Some(n) => format!("vía {n}"),
+        None => "vía token".into(),
+    })
+}
+
+/// Insignia discreta para distinguir acciones vía token/agente frente a sesión humana.
+pub(crate) fn insignia_origen(
+    token_personal_id: Option<i64>,
+    cliente_nombre: Option<&str>,
+    cx: &App,
+) -> Option<Div> {
+    let etiqueta = etiqueta_origen(token_personal_id, cliente_nombre)?;
+    Some(
+        div()
+            .flex_none()
+            .px_1p5()
+            .py_0p5()
+            .rounded(cx.theme().radius)
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().secondary)
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(etiqueta),
+    )
+}
+
 /// Instante ISO en la zona del sistema: «03/12/2026 09:00».
 pub(crate) fn fecha_local(iso: &str) -> String {
     iso.parse::<jiff::Timestamp>()
@@ -917,7 +981,7 @@ mod tests {
     // Sin `super::*`: traería el `test` de gpui_kit en lugar del de std.
     use super::{
         Actividad, Comentario, agrupar, consulta_mencion, describir, deserializar_menciones,
-        filtrar_mencionables, mencionables, serializar_menciones,
+        etiqueta_origen, filtrar_mencionables, mencionables, serializar_menciones,
     };
     use crate::modelos::{Equipo, MiembroEquipo, MiembroOrganizacion, Proyecto};
     use serde_json::json;
@@ -931,6 +995,8 @@ mod tests {
             contenido: String::new(),
             created_at: String::new(),
             padre_id: padre,
+            token_personal_id: None,
+            cliente_nombre: None,
         }
     }
 
@@ -949,6 +1015,8 @@ mod tests {
             evento: "tarea.estadoCambiado".into(),
             datos: json!({ "nuevo": "en_progreso" }),
             actor_id: Some(5),
+            token_personal_id: None,
+            cliente_nombre: None,
             ocurrido_en: String::new(),
         };
         let nombres = HashMap::from([("5".to_string(), "Luis".to_string())]);
@@ -956,6 +1024,42 @@ mod tests {
             describir(&a, &nombres),
             "Luis cambió el estado a «En progreso»"
         );
+    }
+
+    #[test]
+    fn etiqueta_origen_y_deserializacion() {
+        assert_eq!(etiqueta_origen(None, None), None);
+        assert_eq!(etiqueta_origen(None, Some("   ")), None);
+        assert_eq!(etiqueta_origen(Some(4), None).as_deref(), Some("vía token"));
+        assert_eq!(
+            etiqueta_origen(Some(4), Some("Claude Code")).as_deref(),
+            Some("vía Claude Code")
+        );
+
+        let comentario: Comentario = serde_json::from_value(json!({
+            "id": 10,
+            "autorId": 1,
+            "autorNombre": "Ana",
+            "contenido": "Hola",
+            "createdAt": "2026-12-27T10:00:00Z",
+            "padreId": null,
+            "tokenPersonalId": 7,
+            "clienteNombre": "Claude Code"
+        }))
+        .unwrap();
+        assert_eq!(comentario.token_personal_id, Some(7));
+        assert_eq!(comentario.cliente_nombre.as_deref(), Some("Claude Code"));
+
+        let actividad: Actividad = serde_json::from_value(json!({
+            "id": 20,
+            "evento": "tarea.creada",
+            "datos": { "tareaId": 1 },
+            "actorId": 1,
+            "ocurridoEn": "2026-12-27T10:00:00Z"
+        }))
+        .unwrap();
+        assert_eq!(actividad.token_personal_id, None);
+        assert_eq!(actividad.cliente_nombre, None);
     }
 
     #[test]

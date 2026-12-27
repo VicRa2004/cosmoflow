@@ -11,6 +11,10 @@ export interface ComentarioTarea {
 	/** Comentario raíz al que responde (hilos de 1 nivel). */
 	padreId: number | null;
 	contenido: string;
+	/** ID del token personal si se publicó por token/agente; `null` en sesión humana. */
+	tokenPersonalId: number | null;
+	/** Nombre del cliente o token personal; `null` en sesión humana. */
+	clienteNombre: string | null;
 	createdAt: Date;
 	editadoEn: Date | null;
 }
@@ -28,6 +32,8 @@ export interface ComentarioTareaRepository {
 		autorId: number;
 		contenido: string;
 		padreId?: number | null;
+		tokenPersonalId?: number | null;
+		clienteNombre?: string | null;
 	}) => Promise<ComentarioTarea>;
 	actualizar: (id: number, contenido: string) => Promise<ComentarioTarea>;
 	eliminar: (id: number) => Promise<void>;

@@ -15,22 +15,39 @@ describe("OutboxEventBus (e2e)", () => {
 		await prisma.eventoOutbox.deleteMany();
 	});
 
-	it("debería entregar el evento después, con el contexto de la petición que lo publicó", async () => {
+	it("debería entregar el evento después, con el contexto completo (incluyendo token y cliente) de la petición que lo publicó", async () => {
 		const bus = new OutboxEventBus();
 		const handler = mock();
 		bus.subscribe("*", handler);
 
-		await contexto.ejecutar({ requestId: "req-9", usuarioId: 3 }, () =>
-			bus.publish(evento()),
+		await contexto.ejecutar(
+			{
+				requestId: "req-9",
+				usuarioId: 3,
+				tokenPersonalId: 12,
+				clienteNombre: "Claude Code",
+			},
+			() => bus.publish(evento()),
 		);
 		expect(handler).not.toHaveBeenCalled();
+
+		const fila = await prisma.eventoOutbox.findFirstOrThrow();
+		expect(fila).toMatchObject({
+			tokenPersonalId: 12,
+			clienteNombre: "Claude Code",
+		});
 
 		expect(await bus.despacharPendientes()).toBe(1);
 		expect(handler).toHaveBeenCalledWith(
 			expect.objectContaining({
 				eventName: "prueba.ocurrida",
 				data: { n: 1 },
-				meta: { requestId: "req-9", usuarioId: 3 },
+				meta: {
+					requestId: "req-9",
+					usuarioId: 3,
+					tokenPersonalId: 12,
+					clienteNombre: "Claude Code",
+				},
 			}),
 		);
 		expect(await bus.despacharPendientes()).toBe(0);

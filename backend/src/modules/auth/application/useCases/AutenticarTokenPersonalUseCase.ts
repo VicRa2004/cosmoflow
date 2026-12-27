@@ -20,9 +20,14 @@ export class AutenticarTokenPersonalUseCase {
 		private readonly usuarios: UsuarioRepository,
 	) {}
 
-	async ejecutar(
-		token: string,
-	): Promise<(AccessTokenPayload & { alcances: Alcance[] | null }) | null> {
+	async ejecutar(token: string): Promise<
+		| (AccessTokenPayload & {
+				alcances: Alcance[] | null;
+				tokenPersonalId: number;
+				clienteNombre: string;
+		  })
+		| null
+	> {
 		const registro = await this.repo.buscarPorHash(
 			this.tokenService.hashearRefreshToken(token),
 		);
@@ -44,6 +49,8 @@ export class AutenticarTokenPersonalUseCase {
 			email: usuario.getEmail(),
 			roles: usuario.getRoles(),
 			alcances: registro.alcances,
+			tokenPersonalId: registro.id,
+			clienteNombre: registro.nombre,
 		};
 	}
 }

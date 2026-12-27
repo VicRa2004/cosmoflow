@@ -14,7 +14,11 @@ export class InMemoryEventBus implements EventBus {
 	private handlers = new Map<string, EventHandler[]>();
 
 	async publish(event: DomainEvent): Promise<void> {
-		event.meta ??= contexto.actual();
+		if (!event.meta) {
+			const { requestId, usuarioId, tokenPersonalId, clienteNombre } =
+				contexto.actual();
+			event.meta = { requestId, usuarioId, tokenPersonalId, clienteNombre };
+		}
 		const handlers = [
 			...(this.handlers.get(event.eventName) ?? []),
 			...(this.handlers.get("*") ?? []),

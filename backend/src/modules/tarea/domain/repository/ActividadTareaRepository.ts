@@ -16,6 +16,10 @@ export interface EntradaActividad {
 	datos: unknown;
 	/** `null` si lo hizo el sistema (p. ej. un job). */
 	actorId: number | null;
+	/** ID del token personal cuando vino de token/agente; `null` en sesión humana. */
+	tokenPersonalId: number | null;
+	/** Nombre del cliente o token personal; `null` en sesión humana. */
+	clienteNombre: string | null;
 	ocurridoEn: Date;
 }
 

@@ -27,6 +27,11 @@ export const actividadTareaSchema = z
 					example: { tareaId: 42, anterior: "pendiente", nuevo: "completada" },
 				}),
 				actorId: z.number().int().nullable(),
+				tokenPersonalId: z.number().int().nullable().openapi({ example: null }),
+				clienteNombre: z
+					.string()
+					.nullable()
+					.openapi({ example: "Claude Code" }),
 				ocurridoEn: z.iso.datetime(),
 			}),
 		),

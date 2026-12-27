@@ -1,4 +1,5 @@
 import { Dialog } from "@/core/components/ui/Dialog";
+import { InsigniaOrigen } from "@/core/components/ui/InsigniaOrigen";
 import type { RegistroAuditoria } from "../api/auditoriaApi";
 
 const formatoFecha = new Intl.DateTimeFormat("es", {
@@ -34,6 +35,26 @@ export function AuditoriaDetalleDialog({
 							{registro.usuarioId !== null
 								? `#${registro.usuarioId}`
 								: "Sistema"}
+						</dd>
+						<dt className="text-tinta-tenue">Origen</dt>
+						<dd className="flex items-center gap-2 text-tinta">
+							{registro.tokenPersonalId !== null || registro.clienteNombre ? (
+								<>
+									<InsigniaOrigen
+										tokenPersonalId={registro.tokenPersonalId}
+										clienteNombre={registro.clienteNombre}
+									/>
+									{registro.tokenPersonalId !== null && (
+										<span className="font-mono text-xs text-tinta-tenue">
+											token #{registro.tokenPersonalId}
+										</span>
+									)}
+								</>
+							) : (
+								<span className="text-tinta-suave">
+									{registro.usuarioId !== null ? "Sesión" : "Sistema"}
+								</span>
+							)}
 						</dd>
 						<dt className="text-tinta-tenue">Request ID</dt>
 						<dd className="font-mono text-xs text-tinta-suave">

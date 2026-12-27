@@ -5,8 +5,13 @@ import {
 	TRACEPARENT_META_KEY,
 } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
+import { contexto } from "@/core/shared/infrastructure/contexto";
 import { idDeTraza } from "@/core/shared/infrastructure/monitoreo";
-import type { Alcance, AuthEnv } from "@/modules/auth";
+import {
+	type Alcance,
+	type AuthEnv,
+	CABECERA_CLIENTE_TOKEN,
+} from "@/modules/auth";
 import { type Api, registrarHerramientas } from "../../herramientas";
 import { instrucciones } from "../../instrucciones";
 import { skills } from "../../skills";
@@ -47,7 +52,11 @@ export class McpController {
 		);
 		registrarHerramientas(
 			servidor,
-			this.api(requestInfo?.headers.get("Authorization") ?? "", traceparent),
+			this.api(
+				requestInfo?.headers.get("Authorization") ?? "",
+				traceparent,
+				cliente,
+			),
 			{
 				alcances: info?.alcances ?? null,
 				soloCliente: info?.soloCliente ?? false,
@@ -66,6 +75,10 @@ export class McpController {
 			.clone()
 			.json()
 			.catch(() => undefined);
+		const { cliente } = datosDe(cuerpo, peticion.headers.get("traceparent"));
+		if (cliente) {
+			contexto.completar({ clienteNombre: cliente.trim().slice(0, 100) });
+		}
 		const usuario = c.get("usuario");
 		const alcances = c.get("alcances") ?? null;
 		const soloCliente = usuario ? await this.esSoloCliente(usuario.id) : false;
@@ -80,7 +93,11 @@ export class McpController {
 		return c.json({ error: "Método no admitido" }, 405);
 	};
 
-	private api(autorizacion: string, traceparent?: string): Api {
+	private api(
+		autorizacion: string,
+		traceparent?: string,
+		cliente?: string,
+	): Api {
 		return async (metodo, ruta, cuerpo) => {
 			const multipart = cuerpo instanceof FormData;
 			const res = await this.despachar(ruta, {
@@ -88,6 +105,7 @@ export class McpController {
 				headers: {
 					Authorization: autorizacion,
 					...(traceparent && { traceparent }),
+					...(cliente && { [CABECERA_CLIENTE_TOKEN]: cliente }),
 					// El multipart pone su propio Content-Type con el boundary.
 					...(!multipart && { "Content-Type": "application/json" }),
 				},

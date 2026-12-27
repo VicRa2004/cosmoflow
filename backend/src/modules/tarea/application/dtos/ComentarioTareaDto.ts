@@ -6,6 +6,8 @@ export interface ComentarioTareaDto {
 	autorAvatarUrl: string | null;
 	padreId: number | null;
 	contenido: string;
+	tokenPersonalId: number | null;
+	clienteNombre: string | null;
 	createdAt: string;
 	editadoEn: string | null;
 }

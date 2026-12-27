@@ -10,6 +10,7 @@ import {
 	CardTitle,
 } from "@/core/components/ui/Card";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
+import { Select } from "@/core/components/ui/Select";
 import { Spinner } from "@/core/components/ui/Spinner";
 import type { TokenPersonal } from "../api/authApi";
 import { PermisosToken } from "./PermisosToken";
@@ -19,6 +20,7 @@ import {
 	useTokensPersonalesQuery,
 } from "../hooks/useTokensPersonales";
 import { tokenPersonalSchema } from "../schemas/authSchemas";
+import { PRESETS_ALCANCES, resumirAlcances } from "../utils/alcancesToken";
 
 /** El valor se pierde al cerrar o recargar: en el servidor solo queda su hash. */
 function TokenRecienCreado({
@@ -53,13 +55,19 @@ export function TokensPersonalesCard() {
 	const revocar = useRevocarTokenPersonalMutation();
 	const [aRevocar, setARevocar] = useState<TokenPersonal | null>(null);
 	const [editando, setEditando] = useState<number | null>(null);
+	const [presetInicial, setPresetInicial] = useState<string>("completo");
 
 	const form = useAppForm({
 		defaultValues: { nombre: "" },
 		validators: { onSubmit: tokenPersonalSchema },
 		onSubmit: async ({ value, formApi }) => {
-			await crear.mutateAsync(value);
+			const preset = PRESETS_ALCANCES.find((p) => p.id === presetInicial);
+			await crear.mutateAsync({
+				nombre: value.nombre,
+				alcances: preset ? [...preset.alcances] : null,
+			});
 			formApi.reset();
+			setPresetInicial("completo");
 		},
 	});
 
@@ -80,8 +88,8 @@ export function TokensPersonalesCard() {
 			)}
 
 			<form.AppForm>
-				<form.Formulario className="flex items-start gap-2">
-					<div className="min-w-0 flex-1">
+				<form.Formulario className="grid gap-3 sm:grid-cols-[1fr_14rem_auto] sm:items-end">
+					<div className="min-w-0">
 						<form.AppField name="nombre">
 							{(campo) => (
 								<campo.CampoTexto
@@ -92,7 +100,19 @@ export function TokensPersonalesCard() {
 							)}
 						</form.AppField>
 					</div>
-					<form.BotonEnviar className="mt-6 shrink-0">
+					<Select
+						label="Permisos iniciales"
+						value={presetInicial}
+						onChange={(e) => setPresetInicial(e.target.value)}
+					>
+						<option value="completo">Acceso completo</option>
+						{PRESETS_ALCANCES.map((preset) => (
+							<option key={preset.id} value={preset.id}>
+								{preset.nombre}
+							</option>
+						))}
+					</Select>
+					<form.BotonEnviar className="shrink-0">
 						<KeyRound className="h-4 w-4" />
 						Crear token
 					</form.BotonEnviar>
@@ -124,8 +144,7 @@ export function TokensPersonalesCard() {
 										{token.ultimoUsoEn
 											? `último uso el ${new Date(token.ultimoUsoEn).toLocaleString()}`
 											: "sin usar"}{" "}
-										·{" "}
-										{token.alcances ? "permisos limitados" : "acceso completo"}
+										· {resumirAlcances(token.alcances)}
 									</p>
 								</div>
 								<div className="flex shrink-0 gap-1">

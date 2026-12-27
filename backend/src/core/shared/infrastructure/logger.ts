@@ -4,7 +4,7 @@ import { contexto } from "./contexto";
 type Nivel = "info" | "warn" | "error";
 
 /**
- * Log con el `requestId` y el `usuarioId` de la petición en curso.
+ * Log con el `requestId`, `usuarioId` y origen de token/agente de la petición en curso.
  * En prod, una línea JSON (la recogen los logs de Dokploy); en dev, legible.
  */
 function escribir(
@@ -12,17 +12,31 @@ function escribir(
 	mensaje: string,
 	extra?: Record<string, unknown>,
 ) {
-	const { requestId, usuarioId } = contexto.actual();
+	const { requestId, usuarioId, tokenPersonalId, clienteNombre } =
+		contexto.actual();
 	const salida = nivel === "info" ? console.log : console[nivel];
 
 	if (env.NODE_ENV === "prod") {
 		salida(
-			JSON.stringify({ level: nivel, requestId, usuarioId, mensaje, ...extra }),
+			JSON.stringify({
+				level: nivel,
+				requestId,
+				usuarioId,
+				tokenPersonalId,
+				clienteNombre,
+				mensaje,
+				...extra,
+			}),
 		);
 		return;
 	}
+	const origen = tokenPersonalId
+		? ` tok:${tokenPersonalId}${clienteNombre ? `(${clienteNombre})` : ""}`
+		: clienteNombre
+			? ` (${clienteNombre})`
+			: "";
 	const prefijo = requestId
-		? `[${requestId}${usuarioId ? ` u:${usuarioId}` : ""}] `
+		? `[${requestId}${usuarioId ? ` u:${usuarioId}` : ""}${origen}] `
 		: "";
 	salida(`${prefijo}${mensaje}`, ...(extra ? [extra] : []));
 }

@@ -1,6 +1,7 @@
 import { Eye } from "lucide-react";
 import { Badge } from "@/core/components/ui/Badge";
 import { Button } from "@/core/components/ui/Button";
+import { InsigniaOrigen } from "@/core/components/ui/InsigniaOrigen";
 import {
 	AccionesFila,
 	type Columna,
@@ -49,6 +50,20 @@ export function AuditoriaTable({
 					<span className="font-mono text-xs">#{fila.usuarioId}</span>
 				) : (
 					<span className="text-xs text-tinta-tenue">Sistema</span>
+				),
+		},
+		{
+			cabecera: "Origen",
+			celda: (fila) =>
+				fila.tokenPersonalId !== null || fila.clienteNombre ? (
+					<InsigniaOrigen
+						tokenPersonalId={fila.tokenPersonalId}
+						clienteNombre={fila.clienteNombre}
+					/>
+				) : (
+					<span className="text-xs text-tinta-tenue">
+						{fila.usuarioId !== null ? "Sesión" : "—"}
+					</span>
 				),
 		},
 		{

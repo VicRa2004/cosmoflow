@@ -7,6 +7,8 @@ export interface RegistroAuditoria {
 	datos: unknown;
 	usuarioId: number | null;
 	requestId: string | null;
+	tokenPersonalId: number | null;
+	clienteNombre: string | null;
 	ocurridoEn: Date;
 }
 

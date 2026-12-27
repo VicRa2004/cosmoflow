@@ -1626,6 +1626,32 @@ describe("Conector MCP (e2e)", () => {
 			).toBe(false);
 		});
 
+		it("debería propagar el origen MCP (tokenPersonalId y clientInfo.name) a comentarios y actividad", async () => {
+			const tarea = await datos(token, "crear_tarea", {
+				titulo: "Trazabilidad MCP",
+			});
+			const comentario = await datos(token, "comentar_tarea", {
+				id: tarea.id,
+				contenido: "Comentario desde MCP",
+			});
+
+			expect(comentario.tokenPersonalId).toBeGreaterThan(0);
+			expect(comentario.clienteNombre).toBe("e2e");
+
+			await despacharEventos();
+
+			const actividad = await datos(token, "obtener_actividad", {
+				tareaId: tarea.id,
+			});
+			const entradaComentario = actividad.datos.find(
+				(e: { evento: string }) => e.evento === "tarea.comentada",
+			);
+			expect(entradaComentario).toMatchObject({
+				tokenPersonalId: comentario.tokenPersonalId,
+				clienteNombre: "e2e",
+			});
+		});
+
 		it("debería devolver como error lo que la API rechaza", async () => {
 			const ajena = await herramienta(token, "completar_tarea", {
 				id: tareaAjena,

@@ -9,6 +9,7 @@ import { useAuthStore } from "@/core/auth/store";
 import { Avatar } from "@/core/components/ui/Avatar";
 import { Button } from "@/core/components/ui/Button";
 import { ConfirmDialog } from "@/core/components/ui/ConfirmDialog";
+import { InsigniaOrigen } from "@/core/components/ui/InsigniaOrigen";
 import { Spinner } from "@/core/components/ui/Spinner";
 import { ContenidoMarkdown } from "@/modules/adjuntos/components/ContenidoMarkdown";
 import type { ComentarioTareaDto } from "../api/comentariosApi";
@@ -75,15 +76,19 @@ function Comentario({
 			/>
 			<div className="min-w-0 flex-1 space-y-1.5">
 				<div className="flex items-center justify-between gap-2">
-					<p className="truncate text-sm">
-						<span className="font-medium text-tinta">
+					<div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+						<span className="truncate font-medium text-tinta">
 							{comentario.autorNombre}
-						</span>{" "}
+						</span>
+						<InsigniaOrigen
+							tokenPersonalId={comentario.tokenPersonalId}
+							clienteNombre={comentario.clienteNombre}
+						/>
 						<span className="text-xs text-tinta-tenue">
 							· {fecha(comentario.createdAt)}
 							{comentario.editadoEn && " (editado)"}
 						</span>
-					</p>
+					</div>
 					{!editando && (
 						<div className="flex shrink-0 gap-1 opacity-0 transition-opacity group-focus-within/comentario:opacity-100 group-hover/comentario:opacity-100 [@media(hover:none)]:opacity-100">
 							<Button

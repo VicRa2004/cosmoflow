@@ -78,6 +78,7 @@ export class PrismaTokenPersonalRepository implements TokenPersonalRepository {
 
 	async buscarPorHash(tokenHash: string): Promise<{
 		id: number;
+		nombre: string;
 		usuarioId: number;
 		ultimoUsoEn: Date | null;
 		alcances: Alcance[] | null;
@@ -88,7 +89,13 @@ export class PrismaTokenPersonalRepository implements TokenPersonalRepository {
 				revocadoEn: null,
 				OR: [{ expiraEn: null }, { expiraEn: { gt: new Date() } }],
 			},
-			select: { id: true, usuarioId: true, ultimoUsoEn: true, alcances: true },
+			select: {
+				id: true,
+				nombre: true,
+				usuarioId: true,
+				ultimoUsoEn: true,
+				alcances: true,
+			},
 		});
 		return fila && { ...fila, alcances: leerAlcances(fila.alcances) };
 	}

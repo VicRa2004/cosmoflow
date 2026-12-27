@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { getErrorMessage } from "@/core/api/client";
+import { InsigniaOrigen } from "@/core/components/ui/InsigniaOrigen";
 import { Spinner } from "@/core/components/ui/Spinner";
 import { useActividadOrganizacionQuery } from "../hooks/useComentarios";
 import { describir } from "./ActividadTarea";
@@ -47,6 +48,11 @@ export function ActividadOrganizacion({
 								? "Cosmoflow"
 								: (data.nombres[entrada.actorId] ?? "Alguien")}{" "}
 							{describir(entrada, data.nombres)}
+							<InsigniaOrigen
+								tokenPersonalId={entrada.tokenPersonalId}
+								clienteNombre={entrada.clienteNombre}
+								className="ml-1.5 align-middle"
+							/>
 							<time dateTime={entrada.ocurridoEn} className="text-tinta-tenue">
 								{" "}
 								·{" "}

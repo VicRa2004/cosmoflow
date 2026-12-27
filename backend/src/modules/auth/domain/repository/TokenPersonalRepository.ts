@@ -46,6 +46,7 @@ export interface TokenPersonalRepository {
 	/** Solo si no está revocado ni caducado. */
 	buscarPorHash(tokenHash: string): Promise<{
 		id: number;
+		nombre: string;
 		usuarioId: number;
 		ultimoUsoEn: Date | null;
 		alcances: Alcance[] | null;
