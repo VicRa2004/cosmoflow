@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import {
 	type PasswordHasher,
 	Usuario,
@@ -36,7 +37,9 @@ export class LoginGoogleUseCase {
 		const usuario = await this.resolverUsuario(perfil);
 
 		if (!usuario.getIsActivo()) {
-			throw new BaseError("El usuario está inactivo", 403);
+			throw new BaseError("El usuario está inactivo", 403, {
+				codigo: CODIGOS_ERROR.USUARIO_INACTIVO,
+			});
 		}
 		return this.emisorSesion.emitir(usuario);
 	}

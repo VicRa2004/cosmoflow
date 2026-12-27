@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { BaseController } from "@/core/shared/infrastructure/http/base.controller";
+import { etagDeVersion } from "@/core/shared/infrastructure/http/concurrencia";
 import { validate } from "@/core/shared/infrastructure/libs/validate";
 import type { AuthEnv } from "@/modules/auth";
 import type {
@@ -46,13 +47,12 @@ export class VersionNotaController extends BaseController {
 	restaurar = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id, versionId } = validate(versionNotaIdSchema, c.req.param());
-			return this.ok(
-				c,
-				await this.useCases.restaurar.ejecutar(
-					c.get("usuario").id,
-					id,
-					versionId,
-				),
+			const nota = await this.useCases.restaurar.ejecutar(
+				c.get("usuario").id,
+				id,
+				versionId,
 			);
+			c.header("ETag", etagDeVersion(nota.version));
+			return this.ok(c, nota);
 		});
 }

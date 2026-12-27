@@ -1,3 +1,4 @@
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import { TagsAjenosError } from "../../domain/error/TagsAjenosError";
 import { TareaInvalidaError } from "../../domain/error/TareaInvalidaError";
 import type { TareaRepository } from "../../domain/repository/TareaRepository";
@@ -89,6 +90,10 @@ async function validarDependencias(
 		const resto = pendientes.length - 1;
 		throw new TareaInvalidaError(
 			`Primero hay que completar «${primera.getDatos().titulo}»${resto > 0 ? ` y ${resto} más` : ""}`,
+			{
+				codigo: CODIGOS_ERROR.TAREA_BLOQUEADA,
+				detalles: { dependenciaIds: pendientes.map((d) => d.getId()) },
+			},
 		);
 	}
 }
@@ -118,6 +123,10 @@ async function rechazarCiclo(
 				ciclo.push(origen);
 				throw new TareaInvalidaError(
 					`Dependencia circular: ${ciclo.map((n) => `«${titulos.get(n)}»`).join(" → ")}`,
+					{
+						codigo: CODIGOS_ERROR.DEPENDENCIA_CICLICA,
+						detalles: { cicloIds: ciclo },
+					},
 				);
 			}
 			if (!previa.has(siguiente)) {

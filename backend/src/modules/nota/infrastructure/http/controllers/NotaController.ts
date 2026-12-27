@@ -17,6 +17,10 @@ import {
 	notaIdSchema,
 } from "../schemas/notaSchemas";
 import { BaseController } from "@/core/shared/infrastructure/http/base.controller";
+import {
+	etagDeVersion,
+	resolverVersionEsperada,
+} from "@/core/shared/infrastructure/http/concurrencia";
 import { validate } from "@/core/shared/infrastructure/libs/validate";
 import type { AuthEnv } from "@/modules/auth";
 
@@ -42,10 +46,9 @@ export class NotaController extends BaseController {
 	crear = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const dto = validate(crearNotaSchema, await c.req.json());
-			return this.created(
-				c,
-				await this.useCases.crear.ejecutar(c.get("usuario").id, dto),
-			);
+			const nota = await this.useCases.crear.ejecutar(c.get("usuario").id, dto);
+			c.header("ETag", etagDeVersion(nota.version));
+			return this.created(c, nota);
 		});
 
 	obtenerTodos = (c: Context<AuthEnv>): Promise<Response> =>
@@ -69,20 +72,26 @@ export class NotaController extends BaseController {
 	obtenerUno = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id } = validate(notaIdSchema, c.req.param());
-			return this.ok(
-				c,
-				await this.useCases.obtenerUno.ejecutar(c.get("usuario").id, id),
+			const nota = await this.useCases.obtenerUno.ejecutar(
+				c.get("usuario").id,
+				id,
 			);
+			c.header("ETag", etagDeVersion(nota.version));
+			return this.ok(c, nota);
 		});
 
 	actualizar = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id } = validate(notaIdSchema, c.req.param());
 			const dto = validate(actualizarNotaSchema, await c.req.json());
-			return this.ok(
-				c,
-				await this.useCases.actualizar.ejecutar(c.get("usuario").id, id, dto),
+			const versionEsperada = resolverVersionEsperada(c, dto.versionEsperada);
+			const nota = await this.useCases.actualizar.ejecutar(
+				c.get("usuario").id,
+				id,
+				{ ...dto, versionEsperada },
 			);
+			c.header("ETag", etagDeVersion(nota.version));
+			return this.ok(c, nota);
 		});
 
 	eliminar = (c: Context<AuthEnv>): Promise<Response> =>
@@ -113,9 +122,11 @@ export class NotaController extends BaseController {
 	duplicar = (c: Context<AuthEnv>): Promise<Response> =>
 		this.executeSafely(c, async () => {
 			const { id } = validate(notaIdSchema, c.req.param());
-			return this.created(
-				c,
-				await this.useCases.duplicar.ejecutar(c.get("usuario").id, id),
+			const nota = await this.useCases.duplicar.ejecutar(
+				c.get("usuario").id,
+				id,
 			);
+			c.header("ETag", etagDeVersion(nota.version));
+			return this.created(c, nota);
 		});
 }

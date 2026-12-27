@@ -1,6 +1,8 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import {
 	errorResponse,
+	idempotencyKeyHeaderSchema,
+	ifMatchHeaderSchema,
 	jsonResponse,
 	protectedErrorResponses,
 } from "@/core/shared/infrastructure/http/openapi";
@@ -52,6 +54,7 @@ export class NotaRouter {
 			security,
 			summary: "Crear nota personal o de un proyecto (RN-33, 50)",
 			request: {
+				headers: idempotencyKeyHeaderSchema,
 				body: {
 					required: true,
 					content: { "application/json": { schema: crearNotaSchema } },
@@ -63,6 +66,7 @@ export class NotaRouter {
 					"Validación fallida, tags ajenos o carpeta inválida",
 				),
 				404: errorResponse("Proyecto no encontrado"),
+				409: errorResponse("La petición idempotente original sigue en curso"),
 				...protectedErrorResponses(`${recurso}:crear`),
 			},
 		});
@@ -311,6 +315,7 @@ export class NotaRouter {
 			summary: "Actualizar nota",
 			request: {
 				params: notaIdSchema,
+				headers: ifMatchHeaderSchema,
 				body: {
 					required: true,
 					content: { "application/json": { schema: actualizarNotaSchema } },
@@ -321,7 +326,9 @@ export class NotaRouter {
 				400: errorResponse(
 					"Validación fallida, tags ajenos, carpeta inválida o nota de proyecto que no se puede cifrar",
 				),
-				409: errorResponse("Contenido en claro sobre una nota cifrada"),
+				409: errorResponse(
+					"Conflicto de versión (CONFLICTO_VERSION) o contenido en claro sobre una nota cifrada",
+				),
 				...protectedErrorResponses(`${recurso}:actualizar`),
 				404: errorResponse("Nota no encontrada"),
 			},

@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import {
 	type UsuarioDto,
 	UsuarioMapper,
@@ -54,7 +55,9 @@ export class RefreshTokenUseCase {
 			await this.refreshTokenRepo.buscarValidoPorHash(tokenHash);
 
 		if (!tokenGuardado) {
-			throw new BaseError("Refresh token inválido o expirado", 401);
+			throw new BaseError("Refresh token inválido o expirado", 401, {
+				codigo: CODIGOS_ERROR.TOKEN_INVALIDO,
+			});
 		}
 
 		const usuario = await this.usuarioRepository.buscarPorId(
@@ -62,7 +65,9 @@ export class RefreshTokenUseCase {
 		);
 
 		if (!usuario?.getIsActivo()) {
-			throw new BaseError("Usuario no encontrado o inactivo", 401);
+			throw new BaseError("Usuario no encontrado o inactivo", 401, {
+				codigo: CODIGOS_ERROR.USUARIO_INACTIVO,
+			});
 		}
 
 		await this.refreshTokenRepo.caducarEn(

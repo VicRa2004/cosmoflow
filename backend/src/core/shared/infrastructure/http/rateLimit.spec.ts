@@ -3,18 +3,30 @@ import { Hono } from "hono";
 import { rateLimit } from "./rateLimit";
 
 describe("rateLimit", () => {
-	it("debería responder 429 al superar el límite dentro de la ventana", async () => {
+	it("debería responder 429 con cabeceras RateLimit-*, Retry-After y código estable", async () => {
 		const app = new Hono();
 		app.post("/", rateLimit({ windowMs: 60_000, limit: 2 }), (c) =>
 			c.text("ok"),
 		);
 
-		const statuses = [];
-		for (let i = 0; i < 3; i++) {
-			statuses.push((await app.request("/", { method: "POST" })).status);
-		}
+		const r1 = await app.request("/", { method: "POST" });
+		expect(r1.status).toBe(200);
+		expect(r1.headers.get("RateLimit-Limit")).toBe("2");
+		expect(r1.headers.get("RateLimit-Remaining")).toBe("1");
+		expect(Number(r1.headers.get("RateLimit-Reset"))).toBeGreaterThan(0);
 
-		expect(statuses).toEqual([200, 200, 429]);
+		const r2 = await app.request("/", { method: "POST" });
+		expect(r2.status).toBe(200);
+		expect(r2.headers.get("RateLimit-Remaining")).toBe("0");
+
+		const r3 = await app.request("/", { method: "POST" });
+		expect(r3.status).toBe(429);
+		expect(r3.headers.get("RateLimit-Limit")).toBe("2");
+		expect(r3.headers.get("RateLimit-Remaining")).toBe("0");
+		expect(Number(r3.headers.get("Retry-After"))).toBeGreaterThan(0);
+		expect(await r3.json()).toMatchObject({
+			codigo: "LIMITE_EXCEDIDO",
+		});
 	});
 
 	it("debería reiniciar el contador al acabar la ventana", async () => {

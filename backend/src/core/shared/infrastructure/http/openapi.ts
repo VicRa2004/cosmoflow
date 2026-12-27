@@ -1,16 +1,48 @@
 import { z } from "@hono/zod-openapi";
+import {
+	CODIGOS_ERROR,
+	type CodigoError,
+} from "../../domain/error/codigosError";
+
+const CODIGOS_LISTA = Object.values(CODIGOS_ERROR) as [
+	CodigoError,
+	...CodigoError[],
+];
 
 const errorResponseSchema = z
 	.object({
 		error: z.string().openapi({ example: "Mensaje descriptivo del error" }),
-		details: z.unknown().optional().openapi({
-			description: "Detalle de validación (sólo en errores 400 de Zod)",
+		codigo: z.enum(CODIGOS_LISTA).openapi({
+			example: CODIGOS_ERROR.VALIDACION_FALLIDA,
+			description: "Código de error estable para clientes programáticos",
+		}),
+		detalles: z.record(z.string(), z.unknown()).optional().openapi({
+			description:
+				"Información estructurada adicional (errores de validación Zod, dependencias bloqueantes o estado actual en 409 CONFLICTO_VERSION)",
 		}),
 		requestId: z.string().optional().openapi({
-			description: "Id de la petición (sólo en errores 5xx), para reportarlo",
+			description: "Id de la petición para trazabilidad y soporte",
 		}),
 	})
 	.openapi("ErrorResponse");
+
+/** Cabecera opcional `Idempotency-Key` para altas/operaciones repetibles sin duplicar. */
+export const idempotencyKeyHeaderSchema = z.object({
+	"Idempotency-Key": z.string().max(100).optional().openapi({
+		description:
+			"Clave única por usuario para reintentar la petición sin duplicar el alta (vigente 7 días)",
+		example: "req-2026-12-27-001",
+	}),
+});
+
+/** Cabecera opcional `If-Match` para control de concurrencia optimista. */
+export const ifMatchHeaderSchema = z.object({
+	"If-Match": z.string().optional().openapi({
+		description:
+			'ETag de la versión esperada para concurrencia optimista (p. ej. "v3"). Si no coincide responde 409 CONFLICTO_VERSION con el estado actual.',
+		example: '"v1"',
+	}),
+});
 
 /** Respuesta JSON documentada con su schema Zod. */
 export const jsonResponse = (schema: z.ZodType, description: string) => ({

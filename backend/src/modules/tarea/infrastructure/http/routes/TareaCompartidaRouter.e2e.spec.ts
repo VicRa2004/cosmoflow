@@ -198,9 +198,27 @@ describe("Tareas de equipo y proyecto (e2e)", () => {
 			).datos.map((d: { id: number }) => d.id);
 		expect(await ids(t.caro)).toContain(tareaEquipo);
 		expect(await ids(t.zoe)).not.toContain(tareaEquipo);
+		// Se puede combinar asignadas con equipoId (respetando visibilidad del equipo)
+		const combinada = await api(
+			`/api/tareas?asignadas=true&equipoId=${equipo}`,
+			{
+				token: t.caro,
+			},
+		);
+		expect(combinada.status).toBe(200);
+		expect(
+			(await combinada.json()).datos.map((d: { id: number }) => d.id),
+		).toContain(tareaEquipo);
 		expect(
 			(
 				await api(`/api/tareas?asignadas=true&equipoId=${equipo}`, {
+					token: t.zoe,
+				})
+			).status,
+		).toBe(404);
+		expect(
+			(
+				await api("/api/tareas?asignadas=true&porRevisar=true", {
 					token: t.caro,
 				})
 			).status,

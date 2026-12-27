@@ -12,4 +12,6 @@ export interface NotaDto extends Omit<DatosNota, "sobre"> {
 	updatedAt: string;
 	/** ISO 8601 de su creación. */
 	createdAt: string;
+	/** Versión optimista: se incrementa en cada actualización. */
+	version: number;
 }

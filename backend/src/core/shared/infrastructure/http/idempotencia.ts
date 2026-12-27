@@ -2,27 +2,30 @@ import type { MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { prisma } from "@/core/config/prisma";
 import type { Prisma } from "@/generated/prisma/client";
+import { CODIGOS_ERROR } from "../../domain/error/codigosError";
 import { contexto } from "../contexto";
+import { responderError } from "./respuestaError";
 
 const CADUCA_MS = 7 * 24 * 60 * 60 * 1000;
 /** Una petición «en curso» más vieja que esto se cortó a medias: el reintento la releva. */
 const ABANDONADA_MS = 60 * 1000;
 
 /**
- * Altas repetibles sin duplicar: con la cabecera `Idempotency-Key`, el reintento de
- * una petición que ya se guardó recibe la misma respuesta en lugar de crear otra.
- * Va detrás de `authMiddleware` (la clave es por usuario); sin cabecera no hace nada.
- * Solo se guardan las respuestas 2xx: tras un error se puede reintentar con la misma clave.
+ * Altas y mutaciones repetibles sin duplicar: con la cabecera `Idempotency-Key`, el
+ * reintento de una petición que ya se guardó recibe la misma respuesta en lugar de
+ * repetir la operación. Va detrás de `authMiddleware` (la clave es por usuario); sin
+ * cabecera no hace nada. Solo se guardan las respuestas 2xx: tras un error se puede
+ * reintentar con la misma clave.
  */
 export const idempotencia: MiddlewareHandler = async (c, next) => {
 	const clave = c.req.header("Idempotency-Key");
 	const { usuarioId } = contexto.actual();
 	if (!clave || !usuarioId) return next();
 	if (clave.length > 100) {
-		return c.json(
-			{ error: "Idempotency-Key admite hasta 100 caracteres" },
-			400,
-		);
+		return responderError(c, 400, {
+			error: "Idempotency-Key admite hasta 100 caracteres",
+			codigo: CODIGOS_ERROR.VALIDACION_FALLIDA,
+		});
 	}
 	const where = { usuarioId_clave: { usuarioId, clave } };
 
@@ -52,17 +55,31 @@ export const idempotencia: MiddlewareHandler = async (c, next) => {
 					throw error;
 				});
 	if (!reservada) {
-		return c.json({ error: "La petición original sigue en curso" }, 409);
+		return responderError(c, 409, {
+			error: "La petición original sigue en curso",
+			codigo: CODIGOS_ERROR.PETICION_EN_CURSO,
+		});
 	}
 
-	await next();
+	try {
+		await next();
+	} catch (error) {
+		await prisma.claveIdempotencia
+			.deleteMany({ where: { usuarioId, clave } })
+			.catch(() => {});
+		throw error;
+	}
 
 	if (c.res.ok) {
+		const respuesta =
+			c.res.status === 204
+				? null
+				: ((await c.res.clone().json()) as Prisma.InputJsonValue);
 		await prisma.claveIdempotencia.update({
 			where,
 			data: {
 				status: c.res.status,
-				respuesta: (await c.res.clone().json()) as Prisma.InputJsonValue,
+				respuesta: respuesta ?? undefined,
 			},
 		});
 		// Purga al paso: no hace falta una tarea programada para tan pocas filas.
@@ -70,6 +87,6 @@ export const idempotencia: MiddlewareHandler = async (c, next) => {
 			where: { createdAt: { lt: new Date(Date.now() - CADUCA_MS) } },
 		});
 	} else {
-		await prisma.claveIdempotencia.delete({ where });
+		await prisma.claveIdempotencia.deleteMany({ where: { usuarioId, clave } });
 	}
 };

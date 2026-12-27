@@ -41,9 +41,13 @@ describe("AuthMiddleware", () => {
 		expect(await res.json()).toEqual(payload);
 	});
 
-	it("soloSesion debería aceptar un JWT y rechazar un token personal", async () => {
+	it("soloSesion debería aceptar un JWT y rechazar un token personal con código estable", async () => {
 		expect((await request("Bearer valido", "/sesion")).status).toBe(200);
-		expect((await request("Bearer cfp_valido", "/sesion")).status).toBe(403);
+		const res = await request("Bearer cfp_valido", "/sesion");
+		expect(res.status).toBe(403);
+		const body = await res.json();
+		expect(body).toMatchObject({ codigo: "REQUIERE_SESION" });
+		expect("success" in body).toBe(false);
 	});
 
 	it("un fallo al resolver un token personal no debería parecer un token inválido", async () => {

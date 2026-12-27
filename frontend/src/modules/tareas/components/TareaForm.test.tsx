@@ -67,6 +67,7 @@ const tareaInicial: TareaDto = {
 	recurrencia: null,
 	subtareas: [],
 	bloqueada: false,
+	version: 1,
 };
 
 describe("TareaForm", () => {

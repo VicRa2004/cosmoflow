@@ -41,6 +41,12 @@ const include = {
 } satisfies Prisma.TareaInclude;
 
 type PrismaTareaRecord = Prisma.TareaGetPayload<{ include: typeof include }>;
+type PrismaTareaLectura = Omit<PrismaTareaRecord, "contenido"> & {
+	contenido?: string;
+};
+
+const aLista = <T>(valor: T | T[] | undefined): T[] | undefined =>
+	valor === undefined ? undefined : Array.isArray(valor) ? valor : [valor];
 
 /** `@db.Date` llega como medianoche UTC: el día ISO es su parte de fecha. */
 const aDia = (fecha: Date | null) => fecha?.toISOString().slice(0, 10) ?? null;
@@ -97,18 +103,29 @@ const porRevisarDe = (usuarioId: number): Prisma.TareaWhereInput => ({
 });
 
 /** Las personales son las suyas sin organización: las que movió ya no. */
-const dondeAmbito = (ambito: AmbitoTareas): Prisma.TareaWhereInput =>
-	"usuarioId" in ambito
-		? { usuarioId: ambito.usuarioId, organizacionId: null }
-		: "responsableId" in ambito
-			? { responsables: { some: { usuarioId: ambito.responsableId } } }
-			: "asignadorId" in ambito
-				? asignadasPor(ambito.asignadorId)
-				: "revisorId" in ambito
-					? porRevisarDe(ambito.revisorId)
-					: "organizacionId" in ambito
-						? { ...ambito, equipoId: null, proyectoId: null }
-						: ambito;
+const dondeAmbito = (ambito: AmbitoTareas): Prisma.TareaWhereInput => {
+	if ("usuarioId" in ambito) {
+		return { usuarioId: ambito.usuarioId, organizacionId: null };
+	}
+	if ("responsableId" in ambito) {
+		const base: Prisma.TareaWhereInput = {
+			responsables: { some: { usuarioId: ambito.responsableId } },
+		};
+		return ambito.en ? { AND: [base, ambito.en] } : base;
+	}
+	if ("asignadorId" in ambito) {
+		const base = asignadasPor(ambito.asignadorId);
+		return ambito.en ? { AND: [base, ambito.en] } : base;
+	}
+	if ("revisorId" in ambito) {
+		const base = porRevisarDe(ambito.revisorId);
+		return ambito.en ? { AND: [base, ambito.en] } : base;
+	}
+	if ("organizacionId" in ambito) {
+		return { ...ambito, equipoId: null, proyectoId: null };
+	}
+	return ambito;
+};
 
 /** Fijadas primero, luego vencimiento más próximo (sin fecha al final) y, a igual fecha, prioridad (RN-43). */
 const ORDEN_POR_VENCIMIENTO: Prisma.TareaOrderByWithRelationInput[] = [
@@ -121,8 +138,9 @@ const ORDEN_POR_VENCIMIENTO: Prisma.TareaOrderByWithRelationInput[] = [
 
 const orderByTareas = (
 	orden?: OrdenTareas,
-	estado?: EstadoTarea,
+	estados?: EstadoTarea[],
 ): Prisma.TareaOrderByWithRelationInput[] => {
+	const soloCompletadas = estados?.length === 1 && estados[0] === "completada";
 	switch (orden) {
 		case "vencimiento_desc":
 			return [
@@ -132,7 +150,7 @@ const orderByTareas = (
 				{ id: "desc" },
 			];
 		case "recientes":
-			return estado === "completada"
+			return soloCompletadas
 				? [
 						{ fijada: "desc" },
 						{ completadaEn: { sort: "desc", nulls: "last" } },
@@ -142,7 +160,7 @@ const orderByTareas = (
 					]
 				: [{ fijada: "desc" }, { createdAt: "desc" }, { id: "desc" }];
 		case "antiguas":
-			return estado === "completada"
+			return soloCompletadas
 				? [
 						{ fijada: "desc" },
 						{ completadaEn: { sort: "asc", nulls: "last" } },
@@ -175,13 +193,13 @@ const dondeTipoPendiente = (
 };
 
 export class PrismaTareaRepository implements TareaRepository {
-	private toDomain(raw: PrismaTareaRecord): Tarea {
+	private toDomain(raw: PrismaTareaLectura): Tarea {
 		return Tarea.reconstituir(
 			raw.id,
 			raw.usuarioId,
 			{
 				titulo: raw.titulo,
-				contenido: raw.contenido,
+				contenido: raw.contenido ?? "",
 				estado: raw.estado,
 				prioridad: raw.prioridad,
 				fechaInicio: aDia(raw.fechaInicio),
@@ -211,6 +229,7 @@ export class PrismaTareaRepository implements TareaRepository {
 					r.asignadoPorId === null ? [] : [[r.usuarioId, r.asignadoPorId]],
 				),
 			),
+			raw.version,
 		);
 	}
 
@@ -236,32 +255,92 @@ export class PrismaTareaRepository implements TareaRepository {
 			limite,
 			busqueda,
 			estado,
+			prioridad,
 			tagId,
 			fijada,
 			responsableId,
+			bloqueada,
+			sinAsignar,
+			venceDesde,
+			venceHasta,
+			actualizadaDesde,
+			incluirContenido = true,
 			orden,
 		}: TareaFiltros,
 	): Promise<Paginacion<Tarea>> {
+		const estados = aLista(estado);
+		const prioridades = aLista(prioridad);
+		const tagIds = aLista(tagId);
+		const condiciones: Prisma.TareaWhereInput[] = [dondeAmbito(ambito)];
+
+		if (responsableId !== undefined) {
+			condiciones.push({
+				responsables: { some: { usuarioId: responsableId } },
+			});
+		}
+		if (sinAsignar) {
+			condiciones.push({ responsables: { none: {} } });
+		}
+		if (bloqueada !== undefined) {
+			const dependenciaPendiente: Prisma.DependenciaTareaWhereInput = {
+				dependeDe: {
+					deletedAt: null,
+					estado: { notIn: ["completada", "cancelada"] },
+				},
+			};
+			condiciones.push({
+				dependencias: bloqueada
+					? { some: dependenciaPendiente }
+					: { none: dependenciaPendiente },
+			});
+		}
+		if (tagIds && tagIds.length > 0) {
+			// Intersección (AND): la tarea debe tener todos los tags solicitados.
+			for (const id of tagIds) {
+				condiciones.push({
+					tags: { some: { tagId: id, tag: { deletedAt: null } } },
+				});
+			}
+		}
+		if (venceDesde || venceHasta) {
+			condiciones.push({
+				fechaVencimiento: {
+					...(venceDesde && { gte: new Date(venceDesde) }),
+					...(venceHasta && { lte: new Date(venceHasta) }),
+				},
+			});
+		}
+		if (actualizadaDesde) {
+			condiciones.push({
+				OR: [
+					{ updatedAt: { gte: actualizadaDesde } },
+					{ updatedAt: null, createdAt: { gte: actualizadaDesde } },
+				],
+			});
+		}
+
 		return this.paginar(
 			{
-				// En AND: el ámbito también puede filtrar por `responsables` o usar `AND`.
-				AND: [
-					dondeAmbito(ambito),
-					...(responsableId
-						? [{ responsables: { some: { usuarioId: responsableId } } }]
-						: []),
-				],
+				AND: condiciones,
 				deletedAt: null,
 				...(busqueda && {
 					titulo: { contains: busqueda, mode: "insensitive" },
 				}),
-				...(estado && { estado }),
+				...(estados &&
+					estados.length > 0 && {
+						estado: estados.length === 1 ? estados[0] : { in: estados },
+					}),
+				...(prioridades &&
+					prioridades.length > 0 && {
+						prioridad:
+							prioridades.length === 1 ? prioridades[0] : { in: prioridades },
+					}),
 				...(fijada !== undefined && { fijada }),
-				...(tagId && { tags: { some: { tagId, tag: { deletedAt: null } } } }),
 			},
-			orderByTareas(orden, estado),
+			orderByTareas(orden, estados),
 			pagina,
 			limite,
+			incluirContenido,
 		);
 	}
 
@@ -282,6 +361,7 @@ export class PrismaTareaRepository implements TareaRepository {
 			prioridad,
 			estado,
 			tagId,
+			incluirContenido = true,
 		}: PendientesFiltros,
 	): Promise<Paginacion<Tarea>> {
 		const condiciones: Prisma.TareaWhereInput[] = [
@@ -341,6 +421,7 @@ export class PrismaTareaRepository implements TareaRepository {
 			ORDEN_POR_VENCIMIENTO,
 			pagina,
 			limite,
+			incluirContenido,
 		);
 	}
 
@@ -376,15 +457,25 @@ export class PrismaTareaRepository implements TareaRepository {
 		orderBy: Prisma.TareaOrderByWithRelationInput[],
 		pagina: number,
 		limite: number,
+		incluirContenido = true,
 	): Promise<Paginacion<Tarea>> {
 		const [registros, totalElementos] = await prisma.$transaction([
-			prisma.tarea.findMany({
-				where,
-				include,
-				orderBy,
-				skip: (pagina - 1) * limite,
-				take: limite,
-			}),
+			incluirContenido
+				? prisma.tarea.findMany({
+						where,
+						include,
+						orderBy,
+						skip: (pagina - 1) * limite,
+						take: limite,
+					})
+				: prisma.tarea.findMany({
+						where,
+						include,
+						omit: { contenido: true },
+						orderBy,
+						skip: (pagina - 1) * limite,
+						take: limite,
+					}),
 			prisma.tarea.count({ where }),
 		]);
 
@@ -494,6 +585,10 @@ export class PrismaTareaRepository implements TareaRepository {
 		}));
 	}
 
+	async bloquear(id: number): Promise<void> {
+		await prisma.$queryRaw`SELECT 1 FROM "tarea" WHERE "tar_id" = ${id} FOR UPDATE`;
+	}
+
 	async crear(data: Tarea): Promise<Tarea> {
 		const datos = data.getDatos();
 		const registro = await prisma.tarea.create({
@@ -548,6 +643,7 @@ export class PrismaTareaRepository implements TareaRepository {
 			data: {
 				...data.getUbicacion(),
 				...this.columnas(datos),
+				version: { increment: 1 },
 				tags: {
 					deleteMany: {},
 					create: datos.tagIds.map((tagId) => ({ tagId })),

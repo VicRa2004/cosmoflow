@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { Almacenamiento } from "@/core/shared/domain/Almacenamiento";
 import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import type { UnitOfWork } from "@/core/shared/domain/UnitOfWork";
@@ -33,7 +34,11 @@ export class EliminarCuentaUseCase {
 			password,
 			usuario.getPasswordHash(),
 		);
-		if (!isValida) throw new BaseError("La contraseña no es correcta", 400);
+		if (!isValida) {
+			throw new BaseError("La contraseña no es correcta", 400, {
+				codigo: CODIGOS_ERROR.CREDENCIALES_INVALIDAS,
+			});
+		}
 
 		const organizaciones =
 			await this.datosCuenta.organizacionesSinOtroAdmin(usuarioId);
@@ -41,6 +46,10 @@ export class EliminarCuentaUseCase {
 			throw new BaseError(
 				`Eres el único administrador de: ${organizaciones.join(", ")}. Nombra otro administrador o elimina la organización antes de eliminar tu cuenta.`,
 				409,
+				{
+					codigo: CODIGOS_ERROR.CONFLICTO,
+					detalles: { organizaciones },
+				},
 			);
 		}
 

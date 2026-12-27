@@ -1,7 +1,9 @@
 import type { Context, Next } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { AuthEnv } from "@/modules/auth";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import type { PermisoGuard } from "@/core/shared/infrastructure/http/permisoGuard";
+import { responderError } from "@/core/shared/infrastructure/http/respuestaError";
+import type { AuthEnv } from "@/modules/auth";
 import { ObtenerPermisosUsuarioUseCase } from "../../../application/useCases/ObtenerPermisosUsuarioUseCase";
 import type { PermisoDto } from "../../../application/dtos/PermisoDto";
 import { AccesoDenegadoError } from "../../../domain/error/AccesoDenegadoError";
@@ -47,13 +49,10 @@ export class RequierePermisoMiddleware implements PermisoGuard {
 			const usuarioId = c.get("usuario")?.id;
 
 			if (!usuarioId) {
-				return c.json(
-					{
-						success: false,
-						error: "Usuario no autenticado. Ejecuta authMiddleware antes.",
-					},
-					401,
-				);
+				return responderError(c, 401, {
+					error: "Usuario no autenticado. Ejecuta authMiddleware antes.",
+					codigo: CODIGOS_ERROR.NO_AUTENTICADO,
+				});
 			}
 
 			// next() queda fuera del try: un error del controlador no debe
@@ -65,13 +64,10 @@ export class RequierePermisoMiddleware implements PermisoGuard {
 					await this.obtenerPermisosUsuarioUseCase.ejecutar(usuarioId);
 			} catch (error) {
 				console.error(error);
-				return c.json(
-					{
-						success: false,
-						error: "Error interno al verificar permisos",
-					},
-					500,
-				);
+				return responderError(c, 500, {
+					error: "Error interno al verificar permisos",
+					codigo: CODIGOS_ERROR.ERROR_INTERNO,
+				});
 			}
 			c.set("permisos", permisos);
 
@@ -81,10 +77,11 @@ export class RequierePermisoMiddleware implements PermisoGuard {
 
 			if (!permitido) {
 				const error = new AccesoDenegadoError(recurso, accion);
-				return c.json(
-					{ success: false, error: error.message },
-					error.code as ContentfulStatusCode,
-				);
+				return responderError(c, error.code as ContentfulStatusCode, {
+					error: error.message,
+					codigo: error.codigo,
+					detalles: error.detalles,
+				});
 			}
 
 			await next(); // Hono requiere el await en el next()

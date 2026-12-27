@@ -1,6 +1,8 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
+import { idempotencia } from "@/core/shared/infrastructure/http/idempotencia";
 import {
 	errorResponse,
+	idempotencyKeyHeaderSchema,
 	jsonResponse,
 	protectedErrorResponses,
 } from "@/core/shared/infrastructure/http/openapi";
@@ -69,15 +71,17 @@ export class ProyectoRouter {
 			summary: "Crear proyecto (proyectos:crear)",
 			request: {
 				params: organizacionIdParamSchema,
+				headers: idempotencyKeyHeaderSchema,
 				body: json(crearProyectoSchema),
 			},
 			responses: {
 				201: jsonResponse(proyectoDtoSchema, "Proyecto creado"),
 				400: errorResponse("Validación fallida o sin equipos"),
+				409: errorResponse("La petición idempotente original sigue en curso"),
 				...escribir("proyectos:crear"),
 			},
 		});
-		this.router.post("/", actualizar, controller.crear);
+		this.router.post("/", actualizar, idempotencia, controller.crear);
 
 		docs.registerPath({
 			method: "get",

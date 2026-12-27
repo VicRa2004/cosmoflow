@@ -1,6 +1,8 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { idempotencia } from "@/core/shared/infrastructure/http/idempotencia";
 import {
 	errorResponse,
+	idempotencyKeyHeaderSchema,
 	jsonResponse,
 	protectedErrorResponses,
 } from "@/core/shared/infrastructure/http/openapi";
@@ -125,17 +127,23 @@ export class ComentarioTareaRouter {
 			summary: "Comentar una tarea o responder a un comentario",
 			description:
 				"Cualquiera que vea la tarea. Avisa a los mencionados, al autor del comentario respondido y a sus responsables y creador.",
-			request: { params: tareaComentariosSchema, body: cuerpoCrear },
+			request: {
+				params: tareaComentariosSchema,
+				headers: idempotencyKeyHeaderSchema,
+				body: cuerpoCrear,
+			},
 			responses: {
 				201: jsonResponse(comentarioDtoSchema, "Comentario creado"),
 				400: errorResponse("Datos inválidos"),
 				...protectedErrorResponses(`${recurso}:leer`),
 				404: errorResponse("Tarea o comentario padre no encontrado"),
+				409: errorResponse("La petición idempotente original sigue en curso"),
 			},
 		});
 		this.router.post(
 			"/:id/comentarios",
 			guard.handle(recurso, "leer"),
+			idempotencia,
 			controller.crear,
 		);
 

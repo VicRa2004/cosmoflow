@@ -1,3 +1,4 @@
+import { ConflictoVersionError } from "@/core/shared/domain/error/ConflictoVersionError";
 import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import type { UnitOfWork } from "@/core/shared/domain/UnitOfWork";
 import { SinPermisoTareasError } from "../../domain/error/SinPermisoTareasError";
@@ -37,65 +38,80 @@ export class ActualizarTareaUseCase {
 		id: number,
 		dto: ActualizarTareaDto,
 	): Promise<TareaDto> {
-		const { tarea, contexto } = await buscarTareaVisible(
-			this.tareaRepository,
-			this.contextos,
-			usuarioId,
-			id,
-		);
-		const antes = tarea.getDatos();
-		const {
-			responsableIds,
-			subtareas,
-			estado,
-			dependeDeId,
-			dependeDeIds,
-			...campos
-		} = dto;
-		if (responsableIds !== undefined) {
-			if (contexto && !puedeAsignar(contexto)) {
+		const actualizada = await this.uow.ejecutar(async () => {
+			await this.tareaRepository.bloquear?.(id);
+			const { tarea, contexto } = await buscarTareaVisible(
+				this.tareaRepository,
+				this.contextos,
+				usuarioId,
+				id,
+			);
+			const {
+				versionEsperada,
+				responsableIds,
+				subtareas,
+				estado,
+				dependeDeId,
+				dependeDeIds,
+				...campos
+			} = dto;
+			if (
+				versionEsperada !== undefined &&
+				tarea.getVersion() !== versionEsperada
+			) {
+				throw new ConflictoVersionError(
+					versionEsperada,
+					tarea.getVersion(),
+					TareaMapper.toDto(tarea),
+				);
+			}
+			const antes = tarea.getDatos();
+			if (responsableIds !== undefined) {
+				if (contexto && !puedeAsignar(contexto)) {
+					throw new SinPermisoTareasError();
+				}
+				tarea.asignar(responsableIds, usuarioId);
+			}
+			// Elegir quién valida es como asignar (RN-22).
+			if (
+				dto.revisorId !== undefined &&
+				dto.revisorId !== antes.revisorId &&
+				contexto &&
+				!puedeAsignar(contexto)
+			) {
 				throw new SinPermisoTareasError();
 			}
-			tarea.asignar(responsableIds, usuarioId);
-		}
-		// Elegir quién valida es como asignar (RN-22).
-		if (
-			dto.revisorId !== undefined &&
-			dto.revisorId !== antes.revisorId &&
-			contexto &&
-			!puedeAsignar(contexto)
-		) {
-			throw new SinPermisoTareasError();
-		}
-		tarea.actualizar({
-			...campos,
-			estado: tarea.estadoPedidoPor(estado, usuarioId),
-			dependeDeIds:
-				dependeDeIds ??
-				dependenciasCompatibles(dependeDeId, antes.dependeDeIds),
-			...(subtareas !== undefined && {
-				subtareas: subtareas.map((sub) => ({
-					id: sub.id,
-					titulo: sub.titulo,
-					completada: sub.completada ?? false,
-				})),
-			}),
-		});
-		tarea.mencionar(contexto?.miembroIds ?? []);
-		await validarTarea(this.tareaRepository, tarea, contexto, antes);
-		const recienCompletada =
-			antes.estado !== "completada" && tarea.getDatos().estado === "completada";
-		const hoy = new Date().toISOString().slice(0, 10);
-		const siguiente = recienCompletada ? tarea.siguienteOcurrencia(hoy) : null;
-		const actualizada = await this.uow.ejecutar(async () => {
-			const actualizada = await this.tareaRepository.actualizar(tarea);
+			tarea.actualizar({
+				...campos,
+				estado: tarea.estadoPedidoPor(estado, usuarioId),
+				dependeDeIds:
+					dependeDeIds ??
+					dependenciasCompatibles(dependeDeId, antes.dependeDeIds),
+				...(subtareas !== undefined && {
+					subtareas: subtareas.map((sub) => ({
+						id: sub.id,
+						titulo: sub.titulo,
+						completada: sub.completada ?? false,
+					})),
+				}),
+			});
+			tarea.mencionar(contexto?.miembroIds ?? []);
+			await validarTarea(this.tareaRepository, tarea, contexto, antes);
+			const recienCompletada =
+				antes.estado !== "completada" &&
+				tarea.getDatos().estado === "completada";
+			const hoy = new Date().toISOString().slice(0, 10);
+			const siguiente = recienCompletada
+				? tarea.siguienteOcurrencia(hoy)
+				: null;
+			const guardada = await this.tareaRepository.actualizar(tarea);
 			await this.eventBus.publishAll(tarea.pullDomainEvents());
 			if (siguiente) {
 				const creada = await this.tareaRepository.crear(siguiente);
 				creada.agregarEventoCreada();
 				await this.eventBus.publishAll(creada.pullDomainEvents());
 			}
-			return actualizada;
+			return guardada;
 		});
 		return TareaMapper.toDto(actualizada);
 	}

@@ -1,29 +1,50 @@
 import type { Paginacion } from "@/core/shared/domain/Paginacion";
-import type { EstadoTarea, OrdenTareas, PrioridadTarea, Tarea } from "../Tarea";
+import type {
+	DestinoTarea,
+	EstadoTarea,
+	OrdenTareas,
+	PrioridadTarea,
+	Tarea,
+} from "../Tarea";
 
 export interface TareaFiltros {
 	pagina: number;
 	limite: number;
 	/** Texto en el título, sin distinguir mayúsculas. */
 	busqueda?: string;
-	estado?: EstadoTarea;
-	tagId?: number;
+	/** Uno o varios estados (OR). */
+	estado?: EstadoTarea | EstadoTarea[];
+	/** Una o varias prioridades (OR). */
+	prioridad?: PrioridadTarea | PrioridadTarea[];
+	/** Uno o varios tags (AND — intersección). */
+	tagId?: number | number[];
 	fijada?: boolean;
 	/** Las que tienen a este usuario entre sus responsables. */
 	responsableId?: number;
+	/** `true`: al menos una dependencia sin resolver; `false`: sin bloqueos. */
+	bloqueada?: boolean;
+	/** `true`: sin responsables asignados. */
+	sinAsignar?: boolean;
+	venceDesde?: string;
+	venceHasta?: string;
+	/** Tareas creadas o modificadas desde esta fecha (sincronización incremental). */
+	actualizadaDesde?: Date;
+	/** `false` omite leer el contenido Markdown de la BD (proyección ligera). */
+	incluirContenido?: boolean;
 	orden?: OrdenTareas;
 }
 
 /**
  * Las personales de un usuario, las que tiene asignadas, las que asignó a otros
- * (que aún ve) o las que esperan su revisión en cualquier contexto, o las de una
- * organización (sin equipo ni proyecto), equipo o proyecto.
+ * (que aún ve) o las que esperan su revisión (opcionalmente acotadas a una
+ * organización, equipo o proyecto), o las de una organización (sin equipo ni
+ * proyecto), equipo o proyecto.
  */
 export type AmbitoTareas =
 	| { usuarioId: number }
-	| { responsableId: number }
-	| { asignadorId: number }
-	| { revisorId: number }
+	| { responsableId: number; en?: DestinoTarea }
+	| { asignadorId: number; en?: DestinoTarea }
+	| { revisorId: number; en?: DestinoTarea }
 	| { organizacionId: number }
 	| { equipoId: number }
 	| { proyectoId: number };
@@ -65,6 +86,7 @@ export interface PendientesFiltros {
 	prioridad?: PrioridadTarea;
 	estado?: "pendiente" | "en_progreso";
 	tagId?: number;
+	incluirContenido?: boolean;
 }
 
 /**
@@ -117,6 +139,8 @@ export interface TareaRepository {
 		dueno: { usuarioId: number } | { organizacionId: number },
 		tagIds: number[],
 	) => Promise<boolean>;
+	/** Bloquea la fila en la transacción en curso para serializar validaciones optimistas. */
+	bloquear?: (id: number) => Promise<void>;
 	crear: (data: Tarea) => Promise<Tarea>;
 	actualizar: (data: Tarea) => Promise<Tarea>;
 	/** Borrado lógico (`deletedAt`). */

@@ -1,11 +1,10 @@
 import type { Context } from "hono";
-import { ZodError } from "zod";
-// Asumiendo que z.treeifyError es una utilidad custom que tienes en tu proyecto.
-// Si no, Zod nativo usa error.flatten() o error.format()
-import z from "zod";
-import { BaseError } from "../../domain/error/BaseError";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import z, { ZodError } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { BaseError } from "../../domain/error/BaseError";
+import { CODIGOS_ERROR } from "../../domain/error/codigosError";
+import { responderError } from "./respuestaError";
 
 /** Violaciones de unicidad (P2002) y de clave foránea (P2003) → 409 Conflict. */
 const CONFLICT_CODES = new Set(["P2002", "P2003"]);
@@ -23,28 +22,29 @@ export abstract class BaseController {
 	 */
 	protected handleError(error: unknown, c: Context): Response {
 		if (error instanceof ZodError) {
-			return c.json(
-				{
-					error: "Error de validación",
-					details: z.treeifyError(error),
-				},
-				400,
-			);
+			return responderError(c, 400, {
+				error: "Error de validación",
+				codigo: CODIGOS_ERROR.VALIDACION_FALLIDA,
+				detalles: z.treeifyError(error) as unknown as Record<string, unknown>,
+			});
 		}
 
 		if (error instanceof BaseError) {
-			return c.json(
-				{ error: error.message },
-				// Hono tipa estrictamente los HTTP status codes.
-				error.code as ContentfulStatusCode,
-			);
+			return responderError(c, error.code as ContentfulStatusCode, {
+				error: error.message,
+				codigo: error.codigo,
+				detalles: error.detalles,
+			});
 		}
 
 		if (
 			error instanceof Prisma.PrismaClientKnownRequestError &&
 			CONFLICT_CODES.has(error.code)
 		) {
-			return c.json({ error: "Conflicto con datos existentes" }, 409);
+			return responderError(c, 409, {
+				error: "Conflicto con datos existentes",
+				codigo: CODIGOS_ERROR.CONFLICTO,
+			});
 		}
 
 		// Lo inesperado sube al `onError` global: log con request id y 500 genérico.

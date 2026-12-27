@@ -1,4 +1,5 @@
 import { BaseError } from "@/core/shared/domain/error/BaseError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import {
 	type PasswordHasher,
 	UsuarioNoEncontradoError,
@@ -32,7 +33,9 @@ export class CambiarPasswordUseCase {
 			usuario.getPasswordHash(),
 		);
 		if (!isActualValida) {
-			throw new BaseError("La contraseña actual no es correcta", 400);
+			throw new BaseError("La contraseña actual no es correcta", 400, {
+				codigo: CODIGOS_ERROR.CREDENCIALES_INVALIDAS,
+			});
 		}
 
 		usuario.actualizar({

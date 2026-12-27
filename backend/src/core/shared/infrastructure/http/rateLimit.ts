@@ -1,5 +1,7 @@
-import type { Context, MiddlewareHandler } from "hono";
 import { getConnInfo } from "@hono/bun";
+import type { Context, MiddlewareHandler } from "hono";
+import { CODIGOS_ERROR } from "../../domain/error/codigosError";
+import { responderError } from "./respuestaError";
 
 interface RateLimitOptions {
 	/** Ventana de tiempo en milisegundos. */
@@ -28,7 +30,8 @@ function clientIp(c: Context): string {
 }
 
 /**
- * Limita las peticiones por IP con una ventana fija.
+ * Limita las peticiones por IP con una ventana fija y emite cabeceras estándar
+ * `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (y `Retry-After` en 429).
  *
  * Con `TRUST_PROXY=true` usa la IP que reporta el proxy; sin ella, la directa.
  *
@@ -56,13 +59,20 @@ export function rateLimit({
 		}
 
 		entry.count++;
+		const remaining = Math.max(0, limit - entry.count);
+		const resetSeconds = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+
+		c.header("RateLimit-Limit", String(limit));
+		c.header("RateLimit-Remaining", String(remaining));
+		c.header("RateLimit-Reset", String(resetSeconds));
 
 		if (entry.count > limit) {
-			c.header("Retry-After", String(Math.ceil((entry.resetAt - now) / 1000)));
-			return c.json(
-				{ error: "Demasiadas peticiones, inténtalo más tarde" },
-				429,
-			);
+			c.header("Retry-After", String(resetSeconds));
+			return responderError(c, 429, {
+				error: "Demasiadas peticiones, inténtalo más tarde",
+				codigo: CODIGOS_ERROR.LIMITE_EXCEDIDO,
+				detalles: { reintentarEnSegundos: resetSeconds },
+			});
 		}
 
 		await next();

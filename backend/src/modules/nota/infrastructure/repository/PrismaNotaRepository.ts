@@ -79,6 +79,7 @@ export class PrismaNotaRepository implements NotaRepository {
 				? { organizacionId: raw.organizacionId, proyectoId: raw.proyectoId }
 				: null,
 			raw.createdAt,
+			raw.version,
 		);
 	}
 
@@ -204,6 +205,7 @@ export class PrismaNotaRepository implements NotaRepository {
 				color,
 				fijada: isFijada,
 				carpetaId,
+				version: { increment: 1 },
 				tags: { deleteMany: {}, create: tagIds.map((tagId) => ({ tagId })) },
 			},
 			include,

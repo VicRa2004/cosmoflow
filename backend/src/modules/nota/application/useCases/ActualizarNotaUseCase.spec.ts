@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
+import { ConflictoVersionError } from "@/core/shared/domain/error/ConflictoVersionError";
+import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import { CifradoSoloPersonalError } from "../../domain/error/CifradoSoloPersonalError";
 import { FaltaContenidoError } from "../../domain/error/FaltaContenidoError";
 import { NotaCifradaError } from "../../domain/error/NotaCifradaError";
@@ -88,6 +90,40 @@ describe("ActualizarNotaUseCase", () => {
 		await expect(
 			preparar(existente()).useCase.ejecutar(8, 1, { titulo: "x" }),
 		).rejects.toThrow(NotaNoEncontradaError);
+	});
+
+	it("lanza ConflictoVersionError (409) con la nota vigente si versionEsperada no coincide", async () => {
+		const notaV4 = Nota.reconstituir(
+			1,
+			USUARIO,
+			{ titulo: "Actual", contenido: "cuerpo", tagIds: [], carpetaId: null },
+			new Date(),
+			null,
+			new Date(),
+			4,
+		);
+		const { useCase, repo } = preparar(notaV4);
+
+		let capturado: unknown;
+		try {
+			await useCase.ejecutar(USUARIO, 1, {
+				titulo: "Viejo",
+				versionEsperada: 3,
+			});
+		} catch (e) {
+			capturado = e;
+		}
+
+		expect(capturado).toBeInstanceOf(ConflictoVersionError);
+		const err = capturado as ConflictoVersionError;
+		expect(err.code).toBe(409);
+		expect(err.codigo).toBe(CODIGOS_ERROR.CONFLICTO_VERSION);
+		expect(err.detalles).toMatchObject({
+			versionEsperada: 3,
+			versionActual: 4,
+			actual: { id: 1, titulo: "Actual", version: 4 },
+		});
+		expect(repo.actualizar).not.toHaveBeenCalled();
 	});
 });
 

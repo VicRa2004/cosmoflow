@@ -2,8 +2,10 @@ import { z } from "@hono/zod-openapi";
 import { colorAcentoSchema } from "@/core/shared/infrastructure/http/openapi";
 import {
 	ESTADOS_TAREA,
+	type EstadoTarea,
 	ORDENES_TAREA,
 	PRIORIDADES_TAREA,
+	type PrioridadTarea,
 	RECURRENCIAS_TAREA,
 } from "../../../domain/Tarea";
 
@@ -81,7 +83,10 @@ export const crearTareaSchema = z
 	})
 	.refine(sinDosDestinos, unSoloDestino);
 
-export const actualizarTareaSchema = z.object(campos).partial();
+export const actualizarTareaSchema = z.object(campos).partial().extend({
+	/** Concurrencia optimista: si se indica (o mediante `If-Match`) y no coincide, responde 409. */
+	versionEsperada: z.number().int().positive().optional(),
+});
 
 /** RN-45: de personal a la organización, a un equipo o a un proyecto. */
 export const moverTareaSchema = z.union([
@@ -99,6 +104,72 @@ export const tareaIdSchema = z.object({
 
 const numero = z.string().regex(/^\d+$/).transform(Number);
 const diaObligatorio = z.iso.date("Fecha inválida (formato AAAA-MM-DD)");
+const fechaHora = z.iso
+	.datetime({ offset: true })
+	.transform((iso) => new Date(iso))
+	.openapi({ example: "2026-12-27T10:00:00.000Z" });
+const booleano = z.enum(["true", "false"]).transform((v) => v === "true");
+
+const listaEstadosSchema = z
+	.string()
+	.openapi({
+		example: "pendiente,en_progreso",
+		description: `Uno o varios estados separados por coma (${ESTADOS_TAREA.join(", ")})`,
+	})
+	.refine(
+		(texto) => {
+			const partes = texto.split(",").map((v) => v.trim());
+			return (
+				partes.length > 0 &&
+				partes.every((p) => (ESTADOS_TAREA as readonly string[]).includes(p))
+			);
+		},
+		`Estado inválido (valores permitidos: ${ESTADOS_TAREA.join(", ")})`,
+	)
+	.transform(
+		(texto) =>
+			[...new Set(texto.split(",").map((v) => v.trim()))] as EstadoTarea[],
+	);
+
+const listaPrioridadesSchema = z
+	.string()
+	.openapi({
+		example: "alta,media",
+		description: `Una o varias prioridades separadas por coma (${PRIORIDADES_TAREA.join(", ")})`,
+	})
+	.refine(
+		(texto) => {
+			const partes = texto.split(",").map((v) => v.trim());
+			return (
+				partes.length > 0 &&
+				partes.every((p) =>
+					(PRIORIDADES_TAREA as readonly string[]).includes(p),
+				)
+			);
+		},
+		`Prioridad inválida (valores permitidos: ${PRIORIDADES_TAREA.join(", ")})`,
+	)
+	.transform(
+		(texto) =>
+			[...new Set(texto.split(",").map((v) => v.trim()))] as PrioridadTarea[],
+	);
+
+const listaTagIdsSchema = z
+	.string()
+	.openapi({
+		example: "1,2",
+		description:
+			"Uno o varios IDs de tags separados por coma (operan como intersección AND)",
+	})
+	.refine((texto) => {
+		const partes = texto.split(",").map((v) => v.trim());
+		return (
+			partes.length > 0 && partes.every((p) => /^\d+$/.test(p) && Number(p) > 0)
+		);
+	}, "tagId debe ser uno o varios enteros positivos separados por coma")
+	.transform((texto) => [
+		...new Set(texto.split(",").map((v) => Number(v.trim()))),
+	]);
 
 export const paginacionSchema = z.object({
 	pagina: numero.optional().default(1),
@@ -130,6 +201,7 @@ export const pendientesSchema = paginacionSchema
 		prioridad: z.enum(PRIORIDADES_TAREA).optional(),
 		estado: z.enum(["pendiente", "en_progreso"]).optional(),
 		tagId: numero.optional(),
+		incluirContenido: booleano.optional(),
 	})
 	.refine(sinDosDestinos, unSoloDestino)
 	.refine((v) => !(v.sinFecha && (v.venceDesde || v.venceHasta)), {
@@ -148,17 +220,28 @@ export const pendientesSchema = paginacionSchema
  * Sin destino, las personales; `organizacionId` solo, las de la organización;
  * `asignadas=true`, en las que se es responsable; `asignadasPorMi=true`, las que
  * se asignaron a otros; `porRevisar=true`, las «En revisión» de las que se es revisor.
+ * Las tres vistas se pueden combinar con `organizacionId`, `equipoId` o `proyectoId`.
  */
 export const obtenerTareasSchema = paginacionSchema
 	.extend({
 		busqueda: z.string().trim().min(1).max(128).optional(),
-		estado: z.enum(ESTADOS_TAREA).optional(),
+		estado: listaEstadosSchema.optional(),
+		prioridad: listaPrioridadesSchema.optional(),
 		fijada: z
 			.literal("true")
 			.transform(() => true)
 			.optional(),
-		tagId: numero.optional(),
+		tagId: listaTagIdsSchema.optional(),
 		responsableId: numero.optional(),
+		bloqueada: booleano.optional(),
+		sinAsignar: z
+			.literal("true")
+			.transform(() => true)
+			.optional(),
+		venceDesde: diaObligatorio.optional(),
+		venceHasta: diaObligatorio.optional(),
+		actualizadaDesde: fechaHora.optional(),
+		incluirContenido: booleano.optional(),
 		organizacionId: numero.optional(),
 		equipoId: numero.optional(),
 		proyectoId: numero.optional(),
@@ -179,16 +262,20 @@ export const obtenerTareasSchema = paginacionSchema
 	.refine(sinDosDestinos, unSoloDestino)
 	.refine(
 		(v) =>
-			[
-				v.asignadas,
-				v.asignadasPorMi,
-				v.porRevisar,
-				v.organizacionId ?? v.equipoId ?? v.proyectoId,
-			].filter((d) => d !== undefined).length <= 1,
+			[v.asignadas, v.asignadasPorMi, v.porRevisar].filter(
+				(d) => d !== undefined,
+			).length <= 1,
 		{
 			message:
-				"`asignadas`, `asignadasPorMi` y `porRevisar` no se combinan entre sí ni con un destino",
+				"`asignadas`, `asignadasPorMi` y `porRevisar` no se combinan entre sí",
 			path: ["asignadas"],
+		},
+	)
+	.refine(
+		(v) => !v.venceDesde || !v.venceHasta || v.venceDesde <= v.venceHasta,
+		{
+			message: "`venceHasta` debe ser igual o posterior a `venceDesde`",
+			path: ["venceHasta"],
 		},
 	);
 
@@ -290,6 +377,8 @@ export const tareaDtoSchema = z
 		),
 		/** Alguna dependencia sin completar ni cancelar: no se puede empezar ni completar. */
 		bloqueada: z.boolean(),
+		/** Versión optimista: se incrementa en cada actualización. */
+		version: z.number().int().positive().openapi({ example: 1 }),
 	})
 	.openapi("TareaDto");
 

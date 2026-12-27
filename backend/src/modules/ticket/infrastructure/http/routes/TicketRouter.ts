@@ -1,8 +1,10 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { idempotencia } from "@/core/shared/infrastructure/http/idempotencia";
 import {
 	errorResponse,
+	idempotencyKeyHeaderSchema,
 	jsonResponse,
 	protectedErrorResponses,
 } from "@/core/shared/infrastructure/http/openapi";
@@ -94,11 +96,13 @@ export class TicketRouter {
 					"Abrir un ticket (cliente, o equipo con tickets:gestionar en nombre de un cliente)",
 				request: {
 					params: organizacionParamSchema,
+					headers: idempotencyKeyHeaderSchema,
 					body: json(crearTicketSchema),
 				},
 				exito: { 201: jsonResponse(ticketDtoSchema, "Ticket creado") },
 			},
 			escribir,
+			idempotencia,
 			tickets.crear,
 		);
 		this.ruta(
@@ -129,10 +133,15 @@ export class TicketRouter {
 				method: "post",
 				path: "/{id}/mensajes",
 				summary: "Responder, o dejar una nota interna (solo equipo)",
-				request: { ...ticket, body: json(responderTicketSchema) },
+				request: {
+					...ticket,
+					headers: idempotencyKeyHeaderSchema,
+					body: json(responderTicketSchema),
+				},
 				exito: { 201: jsonResponse(mensajeTicketDtoSchema, "Mensaje") },
 			},
 			escribir,
+			idempotencia,
 			tickets.responder,
 		);
 		this.ruta(

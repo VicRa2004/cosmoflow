@@ -12,6 +12,7 @@ export const NotaMapper = {
 			proyectoId: proyecto?.proyectoId ?? null,
 			updatedAt: nota.getUpdatedAt()?.toISOString() ?? "",
 			createdAt: nota.getCreatedAt()?.toISOString() ?? "",
+			version: nota.getVersion(),
 		};
 	},
 
