@@ -40,12 +40,16 @@ function preparar() {
 		guardar,
 		buscar: mock(),
 	} as never).suscribir();
-	const emitir = async (eventName: string, data: unknown = {}) => {
+	const emitir = async (
+		eventName: string,
+		data: unknown = {},
+		meta: DomainEvent["meta"] = { usuarioId: 7, requestId: "req-1" },
+	) => {
 		const event: DomainEvent = {
 			eventName,
 			data,
 			occurredOn: new Date("2026-12-19T12:00:00.000Z"),
-			meta: { usuarioId: 7, requestId: "req-1" },
+			meta,
 		};
 		await handler?.(event);
 	};
@@ -63,11 +67,20 @@ describe("RegistrarAuditoria", () => {
 		expect(guardar).not.toHaveBeenCalled();
 	});
 
-	it("sigue auditando los eventos que ya se registraban antes", async () => {
+	it("sigue auditando los eventos que ya se registraban antes y persiste el origen del token/agente", async () => {
 		const { guardar, emitir } = preparar();
 
 		await emitir("usuario.eliminado", { id: 1 });
-		await emitir("tarea.creada", { tareaId: 2 });
+		await emitir(
+			"tarea.creada",
+			{ tareaId: 2 },
+			{
+				usuarioId: 7,
+				requestId: "req-2",
+				tokenPersonalId: 15,
+				clienteNombre: "Claude Code",
+			},
+		);
 		await emitir("recordatorio.disparado", { recordatorioId: 3 });
 
 		expect(guardar).toHaveBeenCalledTimes(3);
@@ -77,11 +90,17 @@ describe("RegistrarAuditoria", () => {
 				evento: "usuario.eliminado",
 				usuarioId: 7,
 				requestId: "req-1",
+				tokenPersonalId: null,
+				clienteNombre: null,
 			}),
 		);
 		expect(guardar).toHaveBeenNthCalledWith(
 			2,
-			expect.objectContaining({ evento: "tarea.creada" }),
+			expect.objectContaining({
+				evento: "tarea.creada",
+				tokenPersonalId: 15,
+				clienteNombre: "Claude Code",
+			}),
 		);
 		expect(guardar).toHaveBeenNthCalledWith(
 			3,

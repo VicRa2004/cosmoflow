@@ -54,6 +54,8 @@ export const comentarioDtoSchema = z
 			.openapi({ example: "/api/avatares/3?v=abc" }),
 		padreId: z.number().int().nullable().openapi({ example: null }),
 		contenido: z.string(),
+		tokenPersonalId: z.number().int().nullable().openapi({ example: null }),
+		clienteNombre: z.string().nullable().openapi({ example: "Claude Code" }),
 		createdAt: z.iso.datetime(),
 		editadoEn: z.iso.datetime().nullable(),
 	})

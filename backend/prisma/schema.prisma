@@ -286,16 +286,18 @@ model CodigoOAuth {
 
 /// Eventos de dominio guardados en la misma transacción que los datos; una tarea los entrega.
 model EventoOutbox {
-  id             Int       @id @default(autoincrement()) @map("evo_id")
-  nombre         String    @map("evo_nombre") @db.VarChar(150)
-  datos          Json      @map("evo_datos")
-  ocurridoEn     DateTime  @map("evo_ocurrido_en")
-  requestId      String?   @map("evo_request_id") @db.VarChar(100)
-  usuarioId      Int?      @map("evo_usuario_id")
-  procesadoEn    DateTime? @map("evo_procesado_en")
-  reservadoHasta DateTime? @map("evo_reservado_hasta")
-  intentos       Int       @default(0) @map("evo_intentos")
-  ultimoError    String?   @map("evo_ultimo_error") @db.Text
+  id              Int       @id @default(autoincrement()) @map("evo_id")
+  nombre          String    @map("evo_nombre") @db.VarChar(150)
+  datos           Json      @map("evo_datos")
+  ocurridoEn      DateTime  @map("evo_ocurrido_en")
+  requestId       String?   @map("evo_request_id") @db.VarChar(100)
+  usuarioId       Int?      @map("evo_usuario_id")
+  tokenPersonalId Int?      @map("evo_token_personal_id")
+  clienteNombre   String?   @map("evo_cliente_nombre") @db.VarChar(100)
+  procesadoEn     DateTime? @map("evo_procesado_en")
+  reservadoHasta  DateTime? @map("evo_reservado_hasta")
+  intentos        Int       @default(0) @map("evo_intentos")
+  ultimoError     String?   @map("evo_ultimo_error") @db.Text
 
   @@index([procesadoEn, id])
   @@map("evento_outbox")
@@ -307,12 +309,14 @@ model EventoOutbox {
 
 /// Un registro por evento de dominio. Sin FK a usuario: el rastro sobrevive al borrado.
 model Auditoria {
-  id         Int      @id @default(autoincrement()) @map("aud_id")
-  evento     String   @map("aud_evento") @db.VarChar(150)
-  datos      Json     @map("aud_datos")
-  usuarioId  Int?     @map("aud_usuario_id")
-  requestId  String?  @map("aud_request_id") @db.VarChar(100)
-  ocurridoEn DateTime @map("aud_ocurrido_en")
+  id              Int      @id @default(autoincrement()) @map("aud_id")
+  evento          String   @map("aud_evento") @db.VarChar(150)
+  datos           Json     @map("aud_datos")
+  usuarioId       Int?     @map("aud_usuario_id")
+  requestId       String?  @map("aud_request_id") @db.VarChar(100)
+  tokenPersonalId Int?     @map("aud_token_personal_id")
+  clienteNombre   String?  @map("aud_cliente_nombre") @db.VarChar(100)
+  ocurridoEn      DateTime @map("aud_ocurrido_en")
 
   @@index([ocurridoEn])
   @@index([evento])
@@ -506,15 +510,18 @@ model TareaMencion {
 /// Comentario en Markdown de una tarea (#50). Lo ven quienes ven la tarea; se borra
 /// del todo (sin papelera) y cae con ella.
 model ComentarioTarea {
-  id        Int       @id @default(autoincrement()) @map("cot_id")
-  tareaId   Int       @map("cot_fktarea")
-  autorId   Int       @map("cot_fkautor")
+  id              Int       @id @default(autoincrement()) @map("cot_id")
+  tareaId         Int       @map("cot_fktarea")
+  autorId         Int       @map("cot_fkautor")
   /// Comentario raíz al que responde (hilos de 1 nivel)
-  padreId   Int?      @map("cot_fkpadre")
-  contenido String    @map("cot_contenido")
-  createdAt DateTime  @default(now()) @map("created_at")
+  padreId         Int?      @map("cot_fkpadre")
+  contenido       String    @map("cot_contenido")
+  /// Origen técnico cuando se publicó vía token personal o agente MCP; null = sesión humana
+  tokenPersonalId Int?      @map("cot_token_personal_id")
+  clienteNombre   String?   @map("cot_cliente_nombre") @db.VarChar(100)
+  createdAt       DateTime  @default(now()) @map("created_at")
   /// Solo si se editó después de publicarlo
-  editadoEn DateTime? @map("cot_editado_en")
+  editadoEn       DateTime? @map("cot_editado_en")
 
   tarea      Tarea             @relation(fields: [tareaId], references: [id], onDelete: Cascade)
   autor      Usuario           @relation(fields: [autorId], references: [id], onDelete: Cascade)

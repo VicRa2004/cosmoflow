@@ -5,7 +5,7 @@ use gpui_kit::component::{ActiveTheme, progress::Progress};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::conversacion_tarea::{describir, fecha_local};
+use crate::conversacion_tarea::{describir, fecha_local, insignia_origen};
 use crate::metricas::{cifra, tarjeta};
 use crate::modelos::Proyecto;
 
@@ -80,14 +80,21 @@ pub fn render_resumen(
                         })
                         .child(div().text_sm().truncate().child(titulo))
                         .child(
-                            div()
+                            h_flex()
+                                .flex_wrap()
+                                .gap_1p5()
                                 .text_xs()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(format!(
-                                    "{} · {}",
-                                    describir(a, &p.nombres),
-                                    fecha_local(&a.ocurrido_en)
-                                )),
+                                .child(describir(a, &p.nombres))
+                                .when_some(
+                                    insignia_origen(
+                                        a.token_personal_id,
+                                        a.cliente_nombre.as_deref(),
+                                        cx,
+                                    ),
+                                    |d, insignia| d.child(insignia),
+                                )
+                                .child(format!("· {}", fecha_local(&a.ocurrido_en))),
                         )
                 })),
             }),

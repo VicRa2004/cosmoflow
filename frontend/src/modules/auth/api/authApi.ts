@@ -24,6 +24,7 @@ export const authApi = {
 
 	async crearTokenPersonal(data: {
 		nombre: string;
+		alcances?: AlcanceToken[] | null;
 	}): Promise<TokenPersonalCreado> {
 		const response = await apiClient.post<TokenPersonalCreado>(
 			"/tokens-personales",

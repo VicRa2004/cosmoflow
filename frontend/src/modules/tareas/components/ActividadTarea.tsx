@@ -1,4 +1,5 @@
 import { Button } from "@/core/components/ui/Button";
+import { InsigniaOrigen } from "@/core/components/ui/InsigniaOrigen";
 import { Spinner } from "@/core/components/ui/Spinner";
 import type { EntradaActividad } from "../api/comentariosApi";
 import { useActividadQuery } from "../hooks/useComentarios";
@@ -89,6 +90,11 @@ export function ActividadTarea({ tareaId }: { tareaId: number }) {
 									: (nombres[entrada.actorId] ?? "Alguien")}
 							</span>{" "}
 							{describir(entrada, nombres)}
+							<InsigniaOrigen
+								tokenPersonalId={entrada.tokenPersonalId}
+								clienteNombre={entrada.clienteNombre}
+								className="ml-1.5 align-middle"
+							/>
 							<span className="text-tinta-tenue">
 								{" "}
 								· {new Date(entrada.ocurridoEn).toLocaleString()}

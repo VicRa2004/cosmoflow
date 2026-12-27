@@ -60,9 +60,21 @@ export class PrismaComentarioTareaRepository
 		autorId: number;
 		contenido: string;
 		padreId?: number | null;
+		tokenPersonalId?: number | null;
+		clienteNombre?: string | null;
 	}): Promise<ComentarioTarea> {
 		return aDominio(
-			await prisma.comentarioTarea.create({ data: datos, include }),
+			await prisma.comentarioTarea.create({
+				data: {
+					tareaId: datos.tareaId,
+					autorId: datos.autorId,
+					contenido: datos.contenido,
+					padreId: datos.padreId ?? null,
+					tokenPersonalId: datos.tokenPersonalId ?? null,
+					clienteNombre: datos.clienteNombre ?? null,
+				},
+				include,
+			}),
 		);
 	}
 

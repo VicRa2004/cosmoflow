@@ -18,6 +18,8 @@ const registroAuditoriaSchema = z
 			.openapi({ example: { id: 7, email: "ana@example.com" } }),
 		usuarioId: z.number().int().nullable().openapi({ example: 1 }),
 		requestId: z.string().nullable(),
+		tokenPersonalId: z.number().int().nullable().openapi({ example: null }),
+		clienteNombre: z.string().nullable().openapi({ example: "Claude Code" }),
 		ocurridoEn: z.iso.datetime(),
 	})
 	.openapi("RegistroAuditoria");

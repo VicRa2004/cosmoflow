@@ -14,6 +14,8 @@ type Registro = {
 	evento: string;
 	datos: unknown;
 	usuarioId: number | null;
+	tokenPersonalId: number | null;
+	clienteNombre: string | null;
 	ocurridoEn: Date;
 };
 
@@ -47,6 +49,8 @@ async function aPagina(
 				evento: r.evento as EntradaActividad["evento"],
 				datos: r.datos,
 				actorId: r.usuarioId,
+				tokenPersonalId: r.tokenPersonalId,
+				clienteNombre: r.clienteNombre,
 				ocurridoEn: r.ocurridoEn,
 			}),
 		),
@@ -95,7 +99,10 @@ export class PrismaActividadTareaRepository
 		// shortcut: pasa los ids de todas las tareas visibles y recorre la auditoría de tareas sin índice por `tareaId` (como `listar`); índice de expresión o columna `organizacionId` en la auditoría si una organización llega a miles de tareas.
 		const registros = await prisma.$queryRaw<Registro[]>`
 			SELECT aud_id AS id, aud_evento AS evento, aud_datos AS datos,
-				aud_usuario_id AS "usuarioId", aud_ocurrido_en AS "ocurridoEn"
+				aud_usuario_id AS "usuarioId",
+				aud_token_personal_id AS "tokenPersonalId",
+				aud_cliente_nombre AS "clienteNombre",
+				aud_ocurrido_en AS "ocurridoEn"
 			FROM auditoria
 			WHERE aud_evento = ANY(${[...EVENTOS_ACTIVIDAD]})
 				AND aud_datos->>'tareaId' = ANY(${tareas.map((t) => String(t.id))})

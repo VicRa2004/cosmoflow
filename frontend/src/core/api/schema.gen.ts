@@ -15172,10 +15172,10 @@ export interface components {
             /** @description Conexión OAuth (p. ej. Claude) en vez de un token a mano */
             esConexion: boolean;
             /** @description null = acceso completo */
-            alcances: ("tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "recordatorios:leer" | "recordatorios:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir")[] | null;
+            alcances: ("tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "recordatorios:leer" | "recordatorios:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir" | "releases:leer" | "releases:escribir" | "tickets:leer" | "tickets:escribir" | "busqueda:leer" | "metricas:leer")[] | null;
         };
         /** @enum {string} */
-        AlcanceToken: "tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "recordatorios:leer" | "recordatorios:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir";
+        AlcanceToken: "tareas:leer" | "tareas:escribir" | "notas:leer" | "notas:escribir" | "recordatorios:leer" | "recordatorios:escribir" | "notificaciones:leer" | "notificaciones:escribir" | "organizaciones:leer" | "organizaciones:escribir" | "releases:leer" | "releases:escribir" | "tickets:leer" | "tickets:escribir" | "busqueda:leer" | "metricas:leer";
         PermisoDto: {
             /** @example 1 */
             id: number;
@@ -15227,6 +15227,10 @@ export interface components {
             /** @example 1 */
             usuarioId: number | null;
             requestId: string | null;
+            /** @example null */
+            tokenPersonalId: number | null;
+            /** @example Claude Code */
+            clienteNombre: string | null;
             /** Format: date-time */
             ocurridoEn: string;
         };
@@ -15264,6 +15268,10 @@ export interface components {
                     [key: string]: unknown;
                 };
                 actorId: number | null;
+                /** @example null */
+                tokenPersonalId: number | null;
+                /** @example Claude Code */
+                clienteNombre: string | null;
                 /** Format: date-time */
                 ocurridoEn: string;
             }[];
@@ -15291,6 +15299,10 @@ export interface components {
             /** @example null */
             padreId: number | null;
             contenido: string;
+            /** @example null */
+            tokenPersonalId: number | null;
+            /** @example Claude Code */
+            clienteNombre: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

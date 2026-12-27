@@ -9,12 +9,23 @@ import type {
 	TokenService,
 } from "../../../domain/service/TokenService";
 
+/** Cabecera opcional para identificar el cliente (p. ej. `clientInfo.name` desde MCP) cuando se autentica con token personal. */
+export const CABECERA_CLIENTE_TOKEN = "X-Cosmoflow-Cliente";
+
 /** Variables de contexto que publica este middleware para los siguientes handlers. */
 export type AuthEnv = {
 	Variables: {
 		usuario: AccessTokenPayload;
 		alcances: Alcance[] | null;
+		tokenPersonalId: number | null;
+		clienteNombre: string | null;
 	};
+};
+
+type ResultadoTokenPersonal = AccessTokenPayload & {
+	alcances?: Alcance[] | null;
+	tokenPersonalId?: number;
+	clienteNombre?: string;
 };
 
 /**
@@ -30,9 +41,7 @@ export class AuthMiddleware {
 	constructor(
 		private readonly tokenService: TokenService,
 		private readonly tokensPersonales: {
-			ejecutar(
-				token: string,
-			): Promise<(AccessTokenPayload & { alcances: Alcance[] | null }) | null>;
+			ejecutar(token: string): Promise<ResultadoTokenPersonal | null>;
 		},
 	) {}
 
@@ -77,7 +86,12 @@ export class AuthMiddleware {
 				codigo: CODIGOS_ERROR.TOKEN_INVALIDO,
 			});
 		}
-		const { alcances, ...usuario } = resuelto;
+		const {
+			alcances,
+			tokenPersonalId,
+			clienteNombre: nombreToken,
+			...usuario
+		} = resuelto;
 		if (alcances && !permiteAlcance(alcances, c.req.method, c.req.path)) {
 			return responderError(c, 403, {
 				error:
@@ -85,9 +99,23 @@ export class AuthMiddleware {
 				codigo: CODIGOS_ERROR.SIN_ALCANCE,
 			});
 		}
+		const esTokenPersonal = tokenPersonalId !== undefined;
+		const clienteCabecera = esTokenPersonal
+			? sanearCliente(c.req.header(CABECERA_CLIENTE_TOKEN))
+			: undefined;
+		const clienteNombre = esTokenPersonal
+			? (clienteCabecera ?? sanearCliente(nombreToken))
+			: undefined;
+
 		c.set("usuario", usuario);
 		c.set("alcances", alcances ?? null);
-		contexto.completar({ usuarioId: usuario.id });
+		c.set("tokenPersonalId", tokenPersonalId ?? null);
+		c.set("clienteNombre", clienteNombre ?? null);
+		contexto.completar({
+			usuarioId: usuario.id,
+			...(tokenPersonalId !== undefined && { tokenPersonalId }),
+			...(clienteNombre !== undefined && { clienteNombre }),
+		});
 
 		await next(); // Siempre debe llevar await en Hono
 	};
@@ -110,7 +138,7 @@ export class AuthMiddleware {
 	/** Un fallo de la BD no es un token inválido: sube como 500. */
 	private async resolverUsuario(
 		token: string,
-	): Promise<(AccessTokenPayload & { alcances?: Alcance[] | null }) | null> {
+	): Promise<ResultadoTokenPersonal | null> {
 		if (token.startsWith(PREFIJO_TOKEN_PERSONAL)) {
 			return this.tokensPersonales.ejecutar(token);
 		}
@@ -121,3 +149,8 @@ export class AuthMiddleware {
 		}
 	}
 }
+
+const sanearCliente = (valor?: string | null): string | undefined => {
+	const limpio = valor?.trim().slice(0, 100);
+	return limpio ? limpio : undefined;
+};

@@ -57,6 +57,30 @@ describe("puedeRegistrar", () => {
 				rutas: [["GET", "/api/busqueda"]],
 			}),
 		).toBe(false);
+		expect(
+			puedeRegistrar(
+				{ alcances: ["busqueda:leer"], soloCliente: false },
+				{ rutas: [["GET", "/api/busqueda"]] },
+			),
+		).toBe(true);
+		expect(
+			puedeRegistrar(
+				{ alcances: ["releases:escribir"], soloCliente: false },
+				{ rutas: [["POST", "/api/organizaciones/1/proyectos/1/releases"]] },
+			),
+		).toBe(true);
+		expect(
+			puedeRegistrar(
+				{ alcances: ["organizaciones:escribir"], soloCliente: false },
+				{ rutas: [["POST", "/api/organizaciones/1/proyectos/1/releases"]] },
+			),
+		).toBe(false);
+		expect(
+			puedeRegistrar(
+				{ alcances: ["metricas:leer"], soloCliente: false },
+				{ rutas: [["GET", "/api/tareas/metricas"]] },
+			),
+		).toBe(true);
 	});
 
 	it("debería soportar requiereAlguno para herramientas compartidas entre tareas y notas", () => {

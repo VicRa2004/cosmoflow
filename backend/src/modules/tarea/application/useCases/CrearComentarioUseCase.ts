@@ -27,7 +27,12 @@ export class CrearComentarioUseCase {
 	async ejecutar(
 		usuarioId: number,
 		tareaId: number,
-		datos: { contenido: string; padreId?: number | null },
+		datos: {
+			contenido: string;
+			padreId?: number | null;
+			tokenPersonalId?: number | null;
+			clienteNombre?: string | null;
+		},
 	): Promise<ComentarioTareaDto> {
 		const { contexto } = await buscarTareaVisible(
 			this.tareaRepository,
@@ -58,6 +63,12 @@ export class CrearComentarioUseCase {
 				autorId: usuarioId,
 				contenido: datos.contenido,
 				padreId: padreIdEfectivo,
+				...(datos.tokenPersonalId != null && {
+					tokenPersonalId: datos.tokenPersonalId,
+				}),
+				...(datos.clienteNombre != null && {
+					clienteNombre: datos.clienteNombre,
+				}),
 			});
 			await this.eventBus.publish(
 				new TareaComentadaEvent({

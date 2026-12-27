@@ -18,6 +18,8 @@ interface FilaOutbox {
 	ocurrido_en: Date;
 	request_id: string | null;
 	usuario_id: number | null;
+	token_personal_id: number | null;
+	cliente_nombre: string | null;
 	intentos: number;
 }
 
@@ -33,7 +35,8 @@ export class OutboxEventBus implements EventBus {
 	private handlers = new Map<string, EventHandler[]>();
 
 	async publish(event: DomainEvent): Promise<void> {
-		const { requestId, usuarioId } = event.meta ?? contexto.actual();
+		const { requestId, usuarioId, tokenPersonalId, clienteNombre } =
+			event.meta ?? contexto.actual();
 		await prisma.eventoOutbox.create({
 			data: {
 				nombre: event.eventName,
@@ -41,6 +44,8 @@ export class OutboxEventBus implements EventBus {
 				ocurridoEn: event.occurredOn,
 				requestId,
 				usuarioId,
+				tokenPersonalId,
+				clienteNombre,
 			},
 		});
 	}
@@ -75,7 +80,10 @@ export class OutboxEventBus implements EventBus {
 			)
 			RETURNING evo_id AS id, evo_nombre AS nombre, evo_datos AS datos,
 				evo_ocurrido_en AS ocurrido_en, evo_request_id AS request_id,
-				evo_usuario_id AS usuario_id, evo_intentos AS intentos`;
+				evo_usuario_id AS usuario_id,
+				evo_token_personal_id AS token_personal_id,
+				evo_cliente_nombre AS cliente_nombre,
+				evo_intentos AS intentos`;
 
 		for (const fila of filas.sort((a, b) => a.id - b.id)) {
 			await this.entregar(fila);
@@ -94,6 +102,8 @@ export class OutboxEventBus implements EventBus {
 		const meta = {
 			requestId: fila.request_id ?? undefined,
 			usuarioId: fila.usuario_id ?? undefined,
+			tokenPersonalId: fila.token_personal_id ?? undefined,
+			clienteNombre: fila.cliente_nombre ?? undefined,
 		};
 		const event: DomainEvent = {
 			eventName: fila.nombre,

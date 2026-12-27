@@ -38,6 +38,8 @@ export class RegistrarAuditoria {
 				datos: event.data,
 				usuarioId: event.meta?.usuarioId ?? null,
 				requestId: event.meta?.requestId ?? null,
+				tokenPersonalId: event.meta?.tokenPersonalId ?? null,
+				clienteNombre: event.meta?.clienteNombre ?? null,
 				ocurridoEn: event.occurredOn,
 			});
 		});

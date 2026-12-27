@@ -85,7 +85,11 @@ export class ComentarioTareaController extends BaseController {
 			const datos = validate(crearComentarioSchema, await c.req.json());
 			return this.created(
 				c,
-				await this.useCases.crear.ejecutar(c.get("usuario").id, id, datos),
+				await this.useCases.crear.ejecutar(c.get("usuario").id, id, {
+					...datos,
+					tokenPersonalId: c.get("tokenPersonalId"),
+					clienteNombre: c.get("clienteNombre"),
+				}),
 			);
 		});
 
