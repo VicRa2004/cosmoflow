@@ -6,6 +6,7 @@ import {
 } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import { idDeTraza } from "@/core/shared/infrastructure/monitoreo";
+import type { Alcance, AuthEnv } from "@/modules/auth";
 import { type Api, registrarHerramientas } from "../../herramientas";
 import { instrucciones } from "../../instrucciones";
 import { skills } from "../../skills";
@@ -16,16 +17,28 @@ type Despachar = (
 	init: RequestInit,
 ) => Response | Promise<Response>;
 
+interface DatosPeticionMcp {
+	cuerpo?: unknown;
+	alcances: Alcance[] | null;
+	soloCliente: boolean;
+}
+
 export class McpController {
-	constructor(private readonly despachar: Despachar) {}
+	constructor(
+		private readonly despachar: Despachar,
+		private readonly esSoloCliente: (
+			usuarioId: number,
+		) => Promise<boolean> = async () => false,
+	) {}
 
 	/**
 	 * Sin estado: cada petición crea su servidor. Sirve la spec 2026-07-28 y,
 	 * para los clientes que aún hacen `initialize`, la 2025-11-25.
 	 */
 	private readonly handler = createMcpHandler(({ requestInfo }) => {
+		const info = requestInfo ? this.peticiones.get(requestInfo) : undefined;
 		const { cliente, traceparent } = datosDe(
-			requestInfo && this.cuerpos.get(requestInfo),
+			info?.cuerpo,
 			requestInfo?.headers.get("traceparent"),
 		);
 		const servidor = new McpServer(
@@ -35,22 +48,29 @@ export class McpController {
 		registrarHerramientas(
 			servidor,
 			this.api(requestInfo?.headers.get("Authorization") ?? "", traceparent),
+			{
+				alcances: info?.alcances ?? null,
+				soloCliente: info?.soloCliente ?? false,
+			},
 		);
 		skills.attach(servidor);
 		return servidor;
 	});
 
-	/** El cuerpo ya leído de cada petición, para que la fábrica sepa el cliente y la traza. */
-	private readonly cuerpos = new WeakMap<Request, unknown>();
+	/** Metadatos ya resueltos de cada petición, para la fábrica del servidor MCP. */
+	private readonly peticiones = new WeakMap<Request, DatosPeticionMcp>();
 
-	ejecutar = async (c: Context): Promise<Response> => {
+	ejecutar = async (c: Context<AuthEnv>): Promise<Response> => {
 		const peticion = c.req.raw;
 		const cuerpo: unknown = await peticion
 			.clone()
 			.json()
 			.catch(() => undefined);
+		const usuario = c.get("usuario");
+		const alcances = c.get("alcances") ?? null;
+		const soloCliente = usuario ? await this.esSoloCliente(usuario.id) : false;
+		this.peticiones.set(peticion, { cuerpo, alcances, soloCliente });
 		if (cuerpo === undefined) return this.handler.fetch(peticion);
-		this.cuerpos.set(peticion, cuerpo);
 		return this.handler.fetch(peticion, { parsedBody: cuerpo });
 	};
 

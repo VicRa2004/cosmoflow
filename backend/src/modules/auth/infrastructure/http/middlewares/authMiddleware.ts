@@ -10,7 +10,12 @@ import type {
 } from "../../../domain/service/TokenService";
 
 /** Variables de contexto que publica este middleware para los siguientes handlers. */
-export type AuthEnv = { Variables: { usuario: AccessTokenPayload } };
+export type AuthEnv = {
+	Variables: {
+		usuario: AccessTokenPayload;
+		alcances: Alcance[] | null;
+	};
+};
 
 /**
  * Middleware de autenticación mediante JWT o token personal.
@@ -81,6 +86,7 @@ export class AuthMiddleware {
 			});
 		}
 		c.set("usuario", usuario);
+		c.set("alcances", alcances ?? null);
 		contexto.completar({ usuarioId: usuario.id });
 
 		await next(); // Siempre debe llevar await en Hono

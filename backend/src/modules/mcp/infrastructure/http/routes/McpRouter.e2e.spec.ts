@@ -4,7 +4,13 @@ import { env } from "@/core/config/env";
 import { prisma } from "@/core/config/prisma";
 import { app } from "@/core/shared/infrastructure/http/server";
 import { PrismaTokenPersonalRepository } from "@/modules/auth/infrastructure/repository/PrismaTokenPersonalRepository";
-import { api, crearUsuario, login, vaciarUsuarios } from "@/test/e2e";
+import {
+	api,
+	crearUsuario,
+	despacharEventos,
+	login,
+	vaciarUsuarios,
+} from "@/test/e2e";
 
 const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
 const VERIFIER = "v".repeat(43);
@@ -549,31 +555,47 @@ describe("Conector MCP (e2e)", () => {
 				descubierto._meta["io.modelcontextprotocol/serverInfo"]?.name,
 			).toBe("cosmoflow");
 			expect(tools.map((t) => t.name).sort()).toEqual([
+				"accion_lote_tareas",
 				"activar_recordatorio",
 				"actualizar_nota",
 				"actualizar_proyecto",
 				"actualizar_recordatorio",
+				"actualizar_release",
 				"actualizar_tag",
 				"actualizar_tarea",
+				"actualizar_ticket",
+				"buscar_global",
 				"buscar_notas",
 				"comentar_tarea",
 				"completar_tarea",
+				"contexto_proyecto",
+				"contexto_tarea",
+				"convertir_ticket_a_tarea",
 				"crear_carpeta",
 				"crear_equipo",
 				"crear_nota",
 				"crear_proyecto",
 				"crear_recordatorio",
+				"crear_release",
 				"crear_tag",
 				"crear_tarea",
+				"desvincular_tarea_ticket",
+				"editar_comentario",
+				"editar_contenido",
+				"eliminar_artefacto_release",
 				"eliminar_nota",
 				"eliminar_recordatorio",
+				"eliminar_release",
 				"eliminar_tag",
 				"eliminar_tarea",
 				"enlace_para_adjuntar",
+				"enlace_para_subir_artefacto",
+				"enlaces_entrantes_nota",
 				"listar_adjuntos",
 				"listar_carpetas",
 				"listar_comentarios",
 				"listar_equipos",
+				"listar_indice_notas",
 				"listar_miembros",
 				"listar_notificaciones",
 				"listar_organizaciones",
@@ -581,21 +603,33 @@ describe("Conector MCP (e2e)", () => {
 				"listar_plantillas",
 				"listar_proyectos",
 				"listar_recordatorios",
+				"listar_releases",
 				"listar_tags",
 				"listar_tareas",
 				"listar_tareas_por_fechas",
+				"listar_tickets",
+				"listar_versiones_nota",
 				"marcar_notificaciones_leidas",
 				"marcar_subtarea",
 				"mostrar_nota",
 				"mostrar_pendientes",
 				"mostrar_tarea",
 				"mover_tarea",
+				"obtener_actividad",
+				"obtener_estadisticas_tareas",
+				"obtener_metricas",
 				"obtener_nota",
+				"obtener_release",
 				"obtener_tarea",
+				"obtener_ticket",
+				"obtener_version_nota",
 				"pausar_recordatorio",
+				"responder_ticket",
 				"restaurar_nota",
 				"restaurar_tarea",
 				"subir_adjunto",
+				"subir_artefacto_release",
+				"vincular_tarea_ticket",
 			]);
 		});
 
@@ -814,12 +848,19 @@ describe("Conector MCP (e2e)", () => {
 				id,
 				contenido: "encima",
 			});
+			const anexada = await herramienta(token, "editar_contenido", {
+				notaId: id,
+				modo: "anexar",
+				texto: "encima",
+			});
 
 			expect(leida).toMatchObject({ isCifrada: true, contenido: "" });
 			expect(leida.aviso).toContain("cifrada");
 			expect(leida).not.toHaveProperty("sobre");
 			expect(pisada.isError).toBe(true);
 			expect(pisada.texto).toContain("cifrada");
+			expect(anexada.isError).toBe(true);
+			expect(anexada.texto).toContain("cifrada");
 		});
 
 		it("debería organizar, editar, borrar y restaurar notas", async () => {
@@ -1118,7 +1159,7 @@ describe("Conector MCP (e2e)", () => {
 			expect(eliminado.isError).toBe(false);
 		});
 
-		it("una conexión limitada solo debería hacer lo que permiten sus alcances", async () => {
+		it("una conexión limitada solo debería exponer y ejecutar las herramientas permitidas por sus alcances", async () => {
 			const limitado = (await conectar()).access_token;
 			const [conexion] = (await (
 				await api("/api/tokens-personales", { token: sesion })
@@ -1136,19 +1177,453 @@ describe("Conector MCP (e2e)", () => {
 				{ method: "PUT", token: limitado, body: { alcances: null } },
 			);
 
+			const { tools } = await rpc(limitado, "tools/list");
+			const nombres = tools.map((t) => t.name);
 			const leer = await herramienta(limitado, "listar_pendientes");
-			const crear = await herramienta(limitado, "crear_tarea", {
-				titulo: "No debería",
-			});
-			const notas = await herramienta(limitado, "buscar_notas");
+			const crearRes = await postMcp(limitado, "tools/call", {
+				name: "crear_tarea",
+				arguments: { titulo: "No debería" },
+			} as { name?: string });
+			const notasRes = await postMcp(limitado, "tools/call", {
+				name: "buscar_notas",
+				arguments: {},
+			} as { name?: string });
 
 			expect(cambio.status).toBe(204);
 			expect(conexion?.esConexion).toBe(true);
 			expect(autoampliar.status).toBe(403);
+			expect(nombres).toContain("listar_pendientes");
+			expect(nombres).toContain("contexto_tarea");
+			expect(nombres).not.toContain("crear_tarea");
+			expect(nombres).not.toContain("buscar_notas");
+			expect(nombres).not.toContain("buscar_global");
+			expect(nombres).not.toContain("listar_organizaciones");
+			expect(nombres).not.toContain("crear_release");
 			expect(leer.isError).toBe(false);
-			expect(crear.isError).toBe(true);
-			expect(crear.texto).toContain("no tiene permiso");
-			expect(notas.isError).toBe(true);
+			expect(
+				((await crearRes.json()) as { error?: { code: number } }).error?.code,
+			).toBe(-32602);
+			expect(
+				((await notasRes.json()) as { error?: { code: number } }).error?.code,
+			).toBe(-32602);
+		});
+
+		it("un usuario solo cliente de soporte no debería ver herramientas internas en tools/list", async () => {
+			await crearUsuario("cliente-mcp@x.com", "USUARIO");
+			const sesionCliente = await login("cliente-mcp@x.com");
+			const org = (await (
+				await api("/api/organizaciones", {
+					method: "POST",
+					token: sesion,
+					body: { nombre: "Soporte MCP", color: "#6366f1" },
+				})
+			).json()) as { id: number };
+			const clienteDb = await prisma.usuario.findUniqueOrThrow({
+				where: { email: "cliente-mcp@x.com" },
+			});
+			await prisma.miembroOrganizacion.create({
+				data: {
+					organizacionId: org.id,
+					usuarioId: clienteDb.id,
+					tipo: "cliente",
+					isAdmin: false,
+				},
+			});
+
+			const tokenCliente = (await conectar(sesionCliente)).access_token;
+			const { tools } = await rpc(tokenCliente, "tools/list");
+			const nombres = tools.map((t) => t.name);
+
+			expect(nombres).not.toContain("listar_organizaciones");
+			expect(nombres).not.toContain("listar_proyectos");
+			expect(nombres).not.toContain("contexto_proyecto");
+			expect(nombres).not.toContain("listar_releases");
+			expect(nombres).not.toContain("crear_release");
+			expect(nombres).not.toContain("actualizar_ticket");
+			expect(nombres).not.toContain("convertir_ticket_a_tarea");
+			expect(nombres).not.toContain("obtener_estadisticas_tareas");
+			expect(nombres).toContain("listar_pendientes");
+			expect(nombres).toContain("responder_ticket");
+		});
+
+		it("debería usar modo compacto por defecto en listados, permitir cambios aditivos y editar contenido incrementalmente", async () => {
+			const tag1 = await datos(token, "crear_tag", { nombre: "mcp-t1" });
+			const tag2 = await datos(token, "crear_tag", { nombre: "mcp-t2" });
+			const tarea = await datos(token, "crear_tarea", {
+				titulo: "Compacta e incremental",
+				contenido: "Línea inicial",
+				tagIds: [tag1.id],
+			});
+
+			const compacta = await datos(token, "listar_tareas", {
+				busqueda: "Compacta e incremental",
+			});
+			expect(compacta.datos[0]).not.toHaveProperty("contenido");
+
+			const completa = await datos(token, "listar_tareas", {
+				busqueda: "Compacta e incremental",
+				incluirContenido: true,
+			});
+			expect(completa.datos[0].contenido).toBe("Línea inicial");
+
+			const pendientesCompactos = await datos(token, "listar_pendientes");
+			const encontrada = pendientesCompactos.datos.find(
+				(t: { id: number }) => t.id === tarea.id,
+			);
+			expect(encontrada).toBeDefined();
+			expect(encontrada).not.toHaveProperty("contenido");
+
+			const conTag2 = await datos(token, "actualizar_tarea", {
+				id: tarea.id,
+				agregarTagIds: [tag2.id],
+			});
+			expect(conTag2.tagIds.sort()).toEqual([tag1.id, tag2.id].sort());
+
+			const sinTag1 = await datos(token, "actualizar_tarea", {
+				id: tarea.id,
+				quitarTagIds: [tag1.id],
+			});
+			expect(sinTag1.tagIds).toEqual([tag2.id]);
+
+			const mezcla = await herramienta(token, "actualizar_tarea", {
+				id: tarea.id,
+				tagIds: [tag1.id],
+				agregarTagIds: [tag2.id],
+			});
+			expect(mezcla.isError).toBe(true);
+
+			const anexada = await datos(token, "editar_contenido", {
+				tareaId: tarea.id,
+				modo: "anexar",
+				encabezado: "## Detalles",
+				texto: "Paso 1",
+			});
+			expect(anexada.contenido).toBe("Línea inicial\n\n## Detalles\n\nPaso 1");
+
+			const reemplazada = await datos(token, "editar_contenido", {
+				tareaId: tarea.id,
+				modo: "reemplazar",
+				buscar: "Paso 1",
+				reemplazarCon: "Paso 1 listo",
+			});
+			expect(reemplazada.contenido).toContain("Paso 1 listo");
+
+			const noHallado = await herramienta(token, "editar_contenido", {
+				tareaId: tarea.id,
+				modo: "reemplazar",
+				buscar: "inexistente",
+				reemplazarCon: "x",
+			});
+			expect(noHallado.isError).toBe(true);
+		});
+
+		it("debería buscar notas de proyecto, listar índice, backlinks, versiones, hilos y contexto completo", async () => {
+			const org = (await (
+				await api("/api/organizaciones", {
+					method: "POST",
+					token: sesion,
+					body: { nombre: "Estudio MCP", color: "#6366f1" },
+				})
+			).json()) as { id: number };
+			const [yo] = await datos(token, "listar_miembros", {
+				organizacionId: org.id,
+			});
+			const proyecto = await datos(token, "crear_proyecto", {
+				organizacionId: org.id,
+				nombre: "Núcleo",
+				integranteIds: [yo.usuarioId],
+			});
+			const carpeta = await datos(token, "crear_carpeta", {
+				nombre: "Specs",
+				proyectoId: proyecto.id,
+			});
+			const tagOrg = await datos(token, "crear_tag", {
+				organizacionId: org.id,
+				nombre: "arquitectura",
+			});
+			const notaBase = await datos(token, "crear_nota", {
+				titulo: "ADR Base",
+				contenido: "Versión inicial",
+				proyectoId: proyecto.id,
+				carpetaId: carpeta.id,
+				tagIds: [tagOrg.id],
+			});
+			await datos(token, "actualizar_nota", {
+				id: notaBase.id,
+				contenido: "Versión actualizada",
+			});
+			await datos(token, "crear_nota", {
+				titulo: "Resumen",
+				contenido: "Referencia a [[ADR Base]]",
+				proyectoId: proyecto.id,
+			});
+
+			const halladas = await datos(token, "buscar_notas", {
+				proyectoId: proyecto.id,
+				carpetaId: carpeta.id,
+				tagId: tagOrg.id,
+			});
+			expect(halladas.datos.map((n: { id: number }) => n.id)).toEqual([
+				notaBase.id,
+			]);
+
+			const indice = await datos(token, "listar_indice_notas", {
+				proyectoId: proyecto.id,
+			});
+			expect(indice).toHaveLength(2);
+			expect(indice[0]).not.toHaveProperty("contenido");
+
+			const backlinks = await datos(token, "enlaces_entrantes_nota", {
+				id: notaBase.id,
+			});
+			expect(backlinks.map((n: { titulo: string }) => n.titulo)).toEqual([
+				"Resumen",
+			]);
+
+			const versiones = await datos(token, "listar_versiones_nota", {
+				id: notaBase.id,
+			});
+			expect(versiones.length).toBeGreaterThanOrEqual(1);
+			const version = await datos(token, "obtener_version_nota", {
+				id: notaBase.id,
+				versionId: versiones[0].id,
+			});
+			expect(version.contenido).toBe("Versión inicial");
+
+			const tarea = await datos(token, "crear_tarea", {
+				titulo: "Implementar núcleo MCP",
+				contenido: "Checklist técnico",
+				proyectoId: proyecto.id,
+			});
+			const padre = await datos(token, "comentar_tarea", {
+				id: tarea.id,
+				contenido: "Comentario raíz",
+			});
+			const respuesta = await datos(token, "comentar_tarea", {
+				id: tarea.id,
+				contenido: "Respuesta en hilo",
+				padreId: padre.id,
+			});
+			expect(respuesta.padreId).toBe(padre.id);
+
+			const editado = await datos(token, "editar_comentario", {
+				id: tarea.id,
+				comentarioId: respuesta.id,
+				contenido: "Respuesta corregida",
+			});
+			expect(editado.contenido).toBe("Respuesta corregida");
+
+			const lote = await datos(token, "accion_lote_tareas", {
+				ids: [tarea.id],
+				accion: "prioridad",
+				prioridad: "alta",
+			});
+			expect(lote).toEqual({ afectadas: 1 });
+
+			const global = await datos(token, "buscar_global", { q: "Núcleo" });
+			expect(
+				global.proyectos.some((p: { id: number }) => p.id === proyecto.id),
+			).toBe(true);
+
+			const stats = await datos(token, "obtener_estadisticas_tareas", {
+				proyectoId: proyecto.id,
+			});
+			expect(stats.total).toBe(1);
+
+			const metricas = await datos(token, "obtener_metricas", {
+				organizacionId: org.id,
+			});
+			expect(metricas.salud.abiertas).toBeGreaterThanOrEqual(1);
+
+			await despacharEventos();
+
+			const actividadTarea = await datos(token, "obtener_actividad", {
+				tareaId: tarea.id,
+			});
+			expect(actividadTarea.datos.length).toBeGreaterThan(0);
+
+			const actividadOrg = await datos(token, "obtener_actividad", {
+				organizacionId: org.id,
+			});
+			expect(actividadOrg.datos.length).toBeGreaterThan(0);
+
+			const ctxProyecto = await datos(token, "contexto_proyecto", {
+				organizacionId: org.id,
+				proyectoId: proyecto.id,
+			});
+			expect(ctxProyecto.proyecto.id).toBe(proyecto.id);
+			expect(ctxProyecto.notasIndice).toHaveLength(2);
+			expect(ctxProyecto.tareasActivas).toHaveLength(1);
+			expect(ctxProyecto.tareasActivas[0]).not.toHaveProperty("contenido");
+
+			const ctxTarea = await datos(token, "contexto_tarea", {
+				id: tarea.id,
+			});
+			expect(ctxTarea.tarea.contenido).toBe("Checklist técnico");
+			expect(ctxTarea.totalComentarios).toBe(2);
+			expect(ctxTarea.detalles.lugar).toEqual(["Estudio MCP", "Núcleo"]);
+		});
+
+		it("debería gestionar tickets de soporte y releases con artefactos por MCP", async () => {
+			const org = (await (
+				await api("/api/organizaciones", {
+					method: "POST",
+					token: sesion,
+					body: { nombre: "Ops MCP", color: "#10b981" },
+				})
+			).json()) as { id: number };
+			const [yo] = await datos(token, "listar_miembros", {
+				organizacionId: org.id,
+			});
+			const proyecto = await datos(token, "crear_proyecto", {
+				organizacionId: org.id,
+				nombre: "App Ops",
+				integranteIds: [yo.usuarioId],
+			});
+
+			// Releases y artefactos
+			const rel = await datos(token, "crear_release", {
+				organizacionId: org.id,
+				proyectoId: proyecto.id,
+				version: "1.0.0",
+				titulo: "Inicial",
+				notas: "## Cambios",
+			});
+			expect(rel).toMatchObject({ version: "1.0.0", estado: "borrador" });
+
+			const listaRel = await datos(token, "listar_releases", {
+				organizacionId: org.id,
+				proyectoId: proyecto.id,
+			});
+			expect(listaRel.map((r: { id: number }) => r.id)).toEqual([rel.id]);
+
+			const relAct = await datos(token, "actualizar_release", {
+				organizacionId: org.id,
+				proyectoId: proyecto.id,
+				id: rel.id,
+				estado: "publicado",
+			});
+			expect(relAct.estado).toBe("publicado");
+
+			const artefacto = await datos(token, "subir_artefacto_release", {
+				organizacionId: org.id,
+				proyectoId: proyecto.id,
+				id: rel.id,
+				nombre: "checksums.txt",
+				texto: "sha256sum ok",
+				plataforma: "recursos",
+			});
+			expect(artefacto.nombre).toBe("checksums.txt");
+
+			const enlaceSubida = await datos(token, "enlace_para_subir_artefacto", {
+				organizacionId: org.id,
+				proyectoId: proyecto.id,
+				id: rel.id,
+				plataforma: "android",
+			});
+			expect(enlaceSubida.maxMb).toBe(env.RELEASE_ARTEFACTO_MAX_MB);
+			expect(enlaceSubida.endpointApi).toContain(
+				`/releases/${rel.id}/artefactos?plataforma=android`,
+			);
+
+			const relDetalle = await datos(token, "obtener_release", {
+				organizacionId: org.id,
+				proyectoId: proyecto.id,
+				id: rel.id,
+			});
+			expect(relDetalle.artefactos).toHaveLength(1);
+
+			expect(
+				(
+					await herramienta(token, "eliminar_artefacto_release", {
+						organizacionId: org.id,
+						proyectoId: proyecto.id,
+						id: rel.id,
+						artefactoId: artefacto.id,
+					})
+				).isError,
+			).toBe(false);
+			expect(
+				(
+					await herramienta(token, "eliminar_release", {
+						organizacionId: org.id,
+						proyectoId: proyecto.id,
+						id: rel.id,
+					})
+				).isError,
+			).toBe(false);
+
+			// Tickets de soporte
+			const ticket = await prisma.ticket.create({
+				data: {
+					organizacionId: org.id,
+					numero: 1,
+					proyectoId: proyecto.id,
+					creadoPorId: yo.usuarioId,
+					titulo: "Falla en exportación",
+					tipo: "falla",
+				},
+			});
+
+			const tickets = await datos(token, "listar_tickets", {
+				organizacionId: org.id,
+			});
+			expect(tickets.datos.map((t: { id: number }) => t.id)).toEqual([
+				ticket.id,
+			]);
+
+			const notaInterna = await datos(token, "responder_ticket", {
+				organizacionId: org.id,
+				id: ticket.id,
+				contenido: "Revisando logs del servidor",
+				interno: true,
+			});
+			expect(notaInterna.interno).toBe(true);
+
+			const ticketAct = await datos(token, "actualizar_ticket", {
+				organizacionId: org.id,
+				id: ticket.id,
+				estado: "en_progreso",
+				prioridad: "alta",
+			});
+			expect(ticketAct).toMatchObject({
+				estado: "en_progreso",
+				prioridad: "alta",
+			});
+
+			const convertida = await datos(token, "convertir_ticket_a_tarea", {
+				organizacionId: org.id,
+				id: ticket.id,
+			});
+			expect(typeof convertida.tareaId).toBe("number");
+
+			const ticketDetalle = await datos(token, "obtener_ticket", {
+				organizacionId: org.id,
+				id: ticket.id,
+			});
+			expect(ticketDetalle.mensajes).toHaveLength(1);
+			expect(ticketDetalle.tareas.map((t: { id: number }) => t.id)).toEqual([
+				convertida.tareaId,
+			]);
+
+			expect(
+				(
+					await herramienta(token, "desvincular_tarea_ticket", {
+						organizacionId: org.id,
+						id: ticket.id,
+						tareaId: convertida.tareaId,
+					})
+				).isError,
+			).toBe(false);
+			expect(
+				(
+					await herramienta(token, "vincular_tarea_ticket", {
+						organizacionId: org.id,
+						id: ticket.id,
+						tareaId: convertida.tareaId,
+					})
+				).isError,
+			).toBe(false);
 		});
 
 		it("debería devolver como error lo que la API rechaza", async () => {

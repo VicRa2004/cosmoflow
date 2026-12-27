@@ -1,3 +1,4 @@
+export { type Alcance, permiteAlcance } from "./domain/alcances";
 export type {
 	AuthEnv,
 	AuthMiddleware,

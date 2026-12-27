@@ -12,6 +12,7 @@ import {
 	OAuthRouter,
 } from "./infrastructure/http/routes/McpRouter";
 import { PrismaCodigoOAuthRepository } from "./infrastructure/repository/PrismaCodigoOAuthRepository";
+import { esSoloCliente } from "./infrastructure/repository/esSoloCliente";
 
 const repo = new PrismaCodigoOAuthRepository();
 
@@ -32,7 +33,10 @@ export const mcpModule: AppModule = {
 			"/mcp",
 			new McpRouter(
 				auth,
-				new McpController((ruta, init) => app.request(ruta, init)),
+				new McpController(
+					(ruta, init) => app.request(ruta, init),
+					esSoloCliente,
+				),
 				appUrl,
 			).router,
 		);
