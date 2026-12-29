@@ -82,7 +82,6 @@ async function sembrarSoporte(password: string) {
 		data: {
 			organizacionId: organizacion.id,
 			nombre: "Web de ejemplo",
-			ticketsHabilitados: true,
 		},
 	});
 	await prisma.integranteProyecto.create({

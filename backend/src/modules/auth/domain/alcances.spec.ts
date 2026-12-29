@@ -38,6 +38,13 @@ describe("permiteAlcance", () => {
 	});
 
 	it("tickets tiene su propio alcance separado de organizaciones", () => {
+		for (const r of [
+			"/api/tickets/accesos",
+			"/api/organizaciones/1/categorias-ticket/2",
+		]) {
+			expect(permiteAlcance(["tickets:leer"], "GET", r)).toBe(true);
+			expect(permiteAlcance(["organizaciones:escribir"], "GET", r)).toBe(false);
+		}
 		const ruta = "/api/organizaciones/1/tickets";
 		const mensajes = `${ruta}/4/mensajes`;
 		expect(permiteAlcance(["organizaciones:escribir"], "GET", ruta)).toBe(

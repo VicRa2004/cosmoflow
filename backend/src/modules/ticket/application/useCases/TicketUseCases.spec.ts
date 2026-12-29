@@ -7,6 +7,7 @@ import {
 	ReabrirTicketUseCase,
 	ResponderTicketUseCase,
 } from "./CambiarTicketUseCases";
+import { CategoriasTicketUseCases } from "./CategoriasTicketUseCases";
 import { ObtenerTicketsUseCase } from "./ConsultarTicketsUseCases";
 import { CrearTicketUseCase } from "./CrearTicketUseCase";
 import { TareasTicketUseCases } from "./TareasTicketUseCases";
@@ -44,6 +45,13 @@ const repo = {
 	resueltosAntesDe: mock(),
 	cerrarSiResuelto: mock(),
 	vincular: mock(),
+	proyectoBorrado: mock(),
+	categorias: mock(),
+	bloquearCategorias: mock(),
+	crearCategoria: mock(),
+	renombrarCategoria: mock(),
+	borrarCategoria: mock(),
+	existeCategoria: mock(),
 };
 const permisosDe = mock();
 const acceso = new AccesoTickets({ permisosDe } as never, repo as never);
@@ -194,6 +202,15 @@ describe("TareasTicketUseCases", () => {
 		]);
 	});
 
+	it("con el proyecto borrado pide destino y lo acepta", async () => {
+		repo.buscar.mockResolvedValue(ticket({ proyecto: { id: 5, nombre: "p" } }));
+		repo.proyectoBorrado.mockResolvedValue(true);
+		await expect(casos.convertir(1, 10, 1, {})).rejects.toThrow("se borró");
+		tareas.crear.mockReset().mockResolvedValue(99);
+		await casos.convertir(1, 10, 1, { organizacionId: 10 });
+		expect(tareas.crear.mock.calls[0]?.[2]).toEqual({ organizacionId: 10 });
+	});
+
 	it("no vincula una tarea que no ve o de otra organización", async () => {
 		for (const tarea of [null, { organizacionId: 11 }]) {
 			tareas.ver.mockResolvedValue(tarea);
@@ -212,5 +229,29 @@ describe("CerrarTicketsResueltosUseCase", () => {
 		await new CerrarTicketsResueltosUseCase(r, uow).ejecutar();
 		expect(repo.registrarEventos).toHaveBeenCalledTimes(1);
 		expect(repo.registrarEventos.mock.calls[0]?.[0]).toBe(2);
+	});
+});
+
+describe("CategoriasTicketUseCases", () => {
+	const casos = new CategoriasTicketUseCases(acceso, r, uow);
+
+	it("exige tickets:configurar; a un cliente no le existe la organización", async () => {
+		await expect(casos.listar(1, 10)).rejects.toMatchObject({ code: 403 });
+		await expect(casos.crear(2, 10, "x")).rejects.toMatchObject({ code: 404 });
+		expect(repo.crearCategoria).not.toHaveBeenCalled();
+	});
+
+	it("no repite nombre entre las activas, salvo consigo misma", async () => {
+		permisosDe.mockResolvedValue(["tickets:configurar"]);
+		repo.categorias.mockResolvedValue([{ id: 7, nombre: "Pagos" }]);
+		repo.existeCategoria.mockResolvedValue(true);
+		await expect(casos.crear(1, 10, "PAGOS")).rejects.toMatchObject({
+			code: 409,
+		});
+		await expect(casos.renombrar(1, 10, 8, "pagos")).rejects.toMatchObject({
+			code: 409,
+		});
+		await casos.renombrar(1, 10, 7, "PAGOS");
+		expect(repo.renombrarCategoria.mock.calls).toEqual([[7, "PAGOS"]]);
 	});
 });

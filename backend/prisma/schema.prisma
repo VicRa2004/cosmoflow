@@ -917,7 +917,6 @@ model Proyecto {
   updatedAt          DateTime?      @updatedAt @map("updated_at")
   /// Borrado lógico (RN-91)
   deletedAt          DateTime?      @map("deleted_at")
-  ticketsHabilitados Boolean        @default(false) @map("pry_tickets_habilitados")
 
   organizacion   Organizacion            @relation(fields: [organizacionId], references: [id], onDelete: Cascade)
   equipos        ProyectoEquipo[]

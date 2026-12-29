@@ -15,13 +15,19 @@ import {
 	ResponderTicketUseCase,
 } from "./application/useCases/CambiarTicketUseCases";
 import {
+	ObtenerAccesosClienteUseCase,
 	ObtenerTicketsUseCase,
 	ObtenerTicketUseCase,
 } from "./application/useCases/ConsultarTicketsUseCases";
+import { CategoriasTicketUseCases } from "./application/useCases/CategoriasTicketUseCases";
 import { CrearTicketUseCase } from "./application/useCases/CrearTicketUseCase";
 import { TareasTicketUseCases } from "./application/useCases/TareasTicketUseCases";
+import { AccesosClienteController } from "./infrastructure/http/controllers/AccesosClienteController";
+import { CategoriaTicketController } from "./infrastructure/http/controllers/CategoriaTicketController";
 import { ExtrasTicketController } from "./infrastructure/http/controllers/ExtrasTicketController";
 import { TicketController } from "./infrastructure/http/controllers/TicketController";
+import { AccesosClienteRouter } from "./infrastructure/http/routes/AccesosClienteRouter";
+import { CategoriaTicketRouter } from "./infrastructure/http/routes/CategoriaTicketRouter";
 import { TicketRouter } from "./infrastructure/http/routes/TicketRouter";
 import { PrismaTicketRepository } from "./infrastructure/repository/PrismaTicketRepository";
 
@@ -58,6 +64,24 @@ export const ticketModule: AppModule = {
 			env.ADJUNTO_MAX_MB * 1024 * 1024,
 		);
 		app.route("/api/organizaciones/:organizacionId/tickets", router.router);
+		app.route(
+			"/api/organizaciones/:organizacionId/categorias-ticket",
+			new CategoriaTicketRouter(
+				container.get(AUTH_TOKENS.AuthMiddleware),
+				container.get(TOKENS.PermisoGuard),
+				new CategoriaTicketController(
+					new CategoriasTicketUseCases(acceso, repo, uow),
+				),
+			).router,
+		);
+		app.route(
+			"/api/tickets",
+			new AccesosClienteRouter(
+				container.get(AUTH_TOKENS.AuthMiddleware),
+				container.get(TOKENS.PermisoGuard),
+				new AccesosClienteController(new ObtenerAccesosClienteUseCase(repo)),
+			).router,
+		);
 	},
 	onStart(container) {
 		const cerrar = new CerrarTicketsResueltosUseCase(

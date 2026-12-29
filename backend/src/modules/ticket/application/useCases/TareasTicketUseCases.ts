@@ -33,7 +33,7 @@ export class TareasTicketUseCases {
 	): Promise<{ tareaId: number }> {
 		const actor = await this.acceso.gestor(usuarioId, organizacionId);
 		const ticket = await this.acceso.ticket(actor, ticketId);
-		const en = this.destino(ticket, destino);
+		const en = await this.destino(ticket, destino);
 		// El contenido no copia texto del cliente: solo el enlace.
 		const contenido = `[Ticket #${ticket.numero}](${this.appUrl}/organizaciones/${organizacionId}/tickets/${ticketId})`;
 		return this.uow.ejecutar(async () => {
@@ -81,12 +81,16 @@ export class TareasTicketUseCases {
 		});
 	}
 
-	private destino(ticket: Ticket, pedido: DestinoConversion) {
+	/** Con el proyecto borrado, el ticket se trata como uno sin proyecto. */
+	private async destino(ticket: Ticket, pedido: DestinoConversion) {
 		const { proyectoId, equipoId, organizacionId } = pedido;
 		const indicados = [proyectoId, equipoId, organizacionId].filter(
 			(d) => d !== undefined,
 		).length;
-		if (ticket.proyecto) {
+		const borrado =
+			ticket.proyecto !== null &&
+			(await this.repo.proyectoBorrado(ticket.proyecto.id));
+		if (ticket.proyecto && !borrado) {
 			if (indicados > 0) {
 				throw new TicketInvalidoError(
 					"La tarea de este ticket va en su proyecto: no indiques destino",
@@ -100,7 +104,9 @@ export class TareasTicketUseCases {
 			if (organizacionId) return { organizacionId };
 		}
 		throw new TicketInvalidoError(
-			"Un ticket sin proyecto necesita un destino: proyecto, equipo u organización",
+			borrado
+				? "El proyecto del ticket se borró: indica un destino (proyecto, equipo u organización)"
+				: "Un ticket sin proyecto necesita un destino: proyecto, equipo u organización",
 		);
 	}
 

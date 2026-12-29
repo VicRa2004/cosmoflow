@@ -8,6 +8,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 
 ### Añadido
 - Base del soporte a clientes (API): miembros de tipo cliente, invitados por proyecto y sin acceso a nada interno; permisos de tickets y clientes en los roles; modelo de datos de tickets.
+- API de soporte para la web: accesos del cliente (`GET /api/tickets/accesos`), categorías de tickets (que el cliente puede elegir al abrirlos) y conversión en tarea de tickets cuyo proyecto se borró. Se elimina la columna sin uso `ticketsHabilitados`.
 - API de tickets de soporte: alta, listado y detalle, respuestas y notas internas, adjuntos, estados con historial, cierre automático a los 7 días, reapertura por el cliente hasta 14 días y conversión o vínculo con tareas.
 - Tiempo real (SSE) extendido en API y web a **notificaciones**, **notas** y **recordatorios** mediante una única conexión e invalidación selectiva por recurso.
 - Sidebar web con organizaciones desplegables, proyectos fijados (hasta 5 visibles), selector de organización y popover de secciones en modo colapsado.

@@ -1,6 +1,7 @@
 import type { Paginacion } from "@/core/shared/domain/Paginacion";
 import type { TareasTicket } from "@/modules/tarea";
 import type {
+	AccesoCliente,
 	FiltrosTicket,
 	TicketRepository,
 } from "../../domain/repository/TicketRepository";
@@ -85,5 +86,14 @@ export class ObtenerTicketUseCase {
 				t ? [{ id: t.id, titulo: t.titulo, estado: t.estado }] : [],
 			),
 		};
+	}
+}
+
+/** Dónde puede abrir tickets como cliente. A un interno sin accesos, lista vacía. */
+export class ObtenerAccesosClienteUseCase {
+	constructor(private readonly repo: TicketRepository) {}
+
+	ejecutar(usuarioId: number): Promise<AccesoCliente[]> {
+		return this.repo.accesosDeCliente(usuarioId);
 	}
 }

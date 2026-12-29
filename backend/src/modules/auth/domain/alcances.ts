@@ -28,7 +28,8 @@ const AREAS: [RegExp, string][] = [
 	[/^\/api\/organizaciones\/\d+\/proyectos\/\d+\/releases(\/|$)/, "releases"],
 	// Convertir, vincular y desvincular escriben en tareas (antes del comodín de tickets).
 	[/^\/api\/organizaciones\/\d+\/tickets\/\d+\/tareas(\/|$)/, "tareas"],
-	[/^\/api\/organizaciones\/\d+\/tickets(\/|$)/, "tickets"],
+	[/^\/api\/organizaciones\/\d+\/(tickets|categorias-ticket)(\/|$)/, "tickets"],
+	[/^\/api\/tickets(\/|$)/, "tickets"],
 	[/^\/api\/organizaciones\/\d+\/(plantillas|tags)(\/|$)/, "tareas"],
 	[/^\/api\/organizaciones\/\d+\/notificaciones(\/|$)/, "notificaciones"],
 	[/^\/api\/tareas\/(metricas|estadisticas)(\/|$)/, "metricas"],
