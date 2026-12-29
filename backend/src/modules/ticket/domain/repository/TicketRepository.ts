@@ -62,7 +62,6 @@ export interface FiltrosTicket {
 
 export interface AccesoCliente extends Referencia {
 	proyectos: Referencia[];
-	categorias: Referencia[];
 }
 
 /** Lo que limita a un cliente: los que abrió, generales o de proyectos a los que accede. */
@@ -129,7 +128,7 @@ export interface TicketRepository {
 		usuarioId: number,
 		organizacionId: number,
 	) => Promise<number[] | null>;
-	/** Las organizaciones (vivas) donde es cliente, con lo que puede elegir en un ticket. */
+	/** Las organizaciones (vivas) donde es cliente, con sus proyectos (vivos). */
 	accesosDeCliente: (usuarioId: number) => Promise<AccesoCliente[]>;
 	proyectoBorrado: (id: number) => Promise<boolean>;
 	/** Las activas, por nombre. */

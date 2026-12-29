@@ -410,13 +410,12 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 		expect(await json("GET", o, t.ana)).toMatchObject({ nombre: "Acme" });
 	});
 
-	it("sus accesos: solo ids, nombres y categorías; un interno, nada", async () => {
+	it("sus accesos: solo ids y nombres; un interno, nada", async () => {
 		expect(await json("GET", "/api/tickets/accesos", t.carla)).toEqual([
 			{
 				id: a.org,
 				nombre: "Acme",
 				proyectos: [{ id: a.proyecto, nombre: "Portal secreto" }],
-				categorias: [{ id: a.categoria, nombre: "Facturación" }],
 			},
 		]);
 		for (const quien of [t.ana, t.beto]) {

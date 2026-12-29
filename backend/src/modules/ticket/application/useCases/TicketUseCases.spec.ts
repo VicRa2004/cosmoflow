@@ -151,6 +151,19 @@ describe("CrearTicketUseCase", () => {
 	});
 });
 
+describe("CrearTicketUseCase: categoría", () => {
+	it("un cliente no puede elegirla", async () => {
+		await expect(
+			new CrearTicketUseCase(acceso, r, uow).ejecutar(2, 10, {
+				titulo: "x",
+				tipo: "falla",
+				categoriaId: 7,
+			}),
+		).rejects.toMatchObject({ code: 403 });
+		expect(repo.crear).not.toHaveBeenCalled();
+	});
+});
+
 describe("ObtenerTicketsUseCase", () => {
 	it("al cliente lo limita a los suyos y sin filtros que delaten al equipo", async () => {
 		repo.listar.mockResolvedValue({ datos: [ticket()], total: 1 });

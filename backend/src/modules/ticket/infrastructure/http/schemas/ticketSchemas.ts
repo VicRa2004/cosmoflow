@@ -53,6 +53,7 @@ export const crearTicketSchema = z.object({
 	proyectoId: id.optional(),
 	/** Solo el equipo, y obligatorio: en nombre de quién. */
 	clienteId: id.optional(),
+	/** Solo el equipo. */
 	categoriaId: id.optional(),
 });
 
@@ -182,6 +183,6 @@ export const categoriaTicketDtoSchema = opcion.openapi("CategoriaTicketDto");
 
 export const accesosClienteSchema = z.array(
 	opcion
-		.extend({ proyectos: z.array(opcion), categorias: z.array(opcion) })
+		.extend({ proyectos: z.array(opcion) })
 		.openapi("AccesoClienteTicketDto"),
 );

@@ -22,8 +22,7 @@ export class AccesosClienteRouter {
 			path: "/accesos",
 			tags: ["Tickets"],
 			security: [{ bearerAuth: [] }],
-			summary:
-				"Organizaciones y proyectos donde abrir tickets como cliente, con sus categorías",
+			summary: "Organizaciones y proyectos donde abrir tickets como cliente",
 			responses: {
 				200: jsonResponse(accesosClienteSchema, "Accesos"),
 				...protectedErrorResponses("tickets"),

@@ -69,6 +69,7 @@ export interface CrearTicketDto {
 	proyectoId?: number;
 	/** Solo el equipo, y obligatorio: en nombre de quién. */
 	clienteId?: number;
+	/** Solo el equipo. */
 	categoriaId?: number;
 }
 

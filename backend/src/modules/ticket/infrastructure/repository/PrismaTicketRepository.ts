@@ -181,17 +181,7 @@ export class PrismaTicketRepository implements TicketRepository {
 				usuario: { deletedAt: null },
 			},
 			select: {
-				organizacion: {
-					select: {
-						id: true,
-						nombre: true,
-						categoriasTicket: {
-							where: { deletedAt: null },
-							select: referencia.select,
-							orderBy: { nombre: "asc" },
-						},
-					},
-				},
+				organizacion: referencia,
 				accesosCliente: {
 					where: { proyecto: { deletedAt: null } },
 					select: { proyecto: referencia },
@@ -201,10 +191,8 @@ export class PrismaTicketRepository implements TicketRepository {
 			orderBy: { organizacion: { nombre: "asc" } },
 		});
 		return filas.map(({ organizacion, accesosCliente }) => ({
-			id: organizacion.id,
-			nombre: organizacion.nombre,
+			...organizacion,
 			proyectos: accesosCliente.map((a) => a.proyecto),
-			categorias: organizacion.categoriasTicket,
 		}));
 	}
 

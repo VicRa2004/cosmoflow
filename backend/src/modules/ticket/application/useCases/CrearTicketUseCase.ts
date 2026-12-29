@@ -23,11 +23,11 @@ export class CrearTicketUseCase {
 		const actor = await this.acceso.participante(usuarioId, organizacionId);
 		const { clienteId, categoriaId, ...campos } = dto;
 		const creadoPorId = await this.autor(actor, clienteId, campos.proyectoId);
-		if (
-			categoriaId !== undefined &&
-			!(await this.repo.existeCategoria(organizacionId, categoriaId))
-		) {
-			throw new TicketInvalidoError("La categoría no existe");
+		if (categoriaId !== undefined) {
+			if (actor.tipo === "cliente") throw new SinPermisoTicketError();
+			if (!(await this.repo.existeCategoria(organizacionId, categoriaId))) {
+				throw new TicketInvalidoError("La categoría no existe");
+			}
 		}
 		const id = await this.uow.ejecutar(async () => {
 			const id = await this.repo.crear({

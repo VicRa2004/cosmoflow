@@ -15223,7 +15223,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Organizaciones y proyectos donde abrir tickets como cliente, con sus categorías */
+        /** Organizaciones y proyectos donde abrir tickets como cliente */
         get: {
             parameters: {
                 query?: never;
@@ -16490,10 +16490,6 @@ export interface components {
             id: number;
             nombre: string;
             proyectos: {
-                id: number;
-                nombre: string;
-            }[];
-            categorias: {
                 id: number;
                 nombre: string;
             }[];

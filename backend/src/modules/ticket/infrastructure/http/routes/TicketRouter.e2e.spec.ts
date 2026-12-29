@@ -330,7 +330,10 @@ describe("Tickets (e2e)", () => {
 				})
 			).status,
 		).toBe(200);
-		const conCategoria = (await nuevo("carla", { categoriaId })).datos.id;
+		expect((await nuevo("carla", { categoriaId })).status).toBe(403);
+		const porElEquipo = () =>
+			nuevo("ana", { clienteId: id.carla, categoriaId });
+		const conCategoria = (await porElEquipo()).datos.id;
 
 		expect(
 			(await pedir("ana", "DELETE", `${ruta}/${categoriaId}`)).status,
@@ -339,7 +342,7 @@ describe("Tickets (e2e)", () => {
 		expect(
 			(await pedir("ana", "GET", `${base}/${conCategoria}`)).datos.categoria,
 		).toEqual({ id: categoriaId, nombre: "Cobros" });
-		expect((await nuevo("carla", { categoriaId })).status).toBe(400);
+		expect((await porElEquipo()).status).toBe(400);
 		expect(
 			(await pedir("ana", "DELETE", `${ruta}/${categoriaId}`)).status,
 		).toBe(404);
