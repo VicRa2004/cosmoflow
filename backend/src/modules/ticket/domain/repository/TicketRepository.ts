@@ -60,6 +60,10 @@ export interface FiltrosTicket {
 	numero?: number;
 }
 
+export interface AccesoCliente extends Referencia {
+	proyectos: Referencia[];
+}
+
 /** Lo que limita a un cliente: los que abrió, generales o de proyectos a los que accede. */
 export interface SoloDeCliente {
 	creadoPorId: number;
@@ -124,6 +128,19 @@ export interface TicketRepository {
 		usuarioId: number,
 		organizacionId: number,
 	) => Promise<number[] | null>;
+	/** Las organizaciones (vivas) donde es cliente, con sus proyectos (vivos). */
+	accesosDeCliente: (usuarioId: number) => Promise<AccesoCliente[]>;
+	proyectoBorrado: (id: number) => Promise<boolean>;
+	/** Las activas, por nombre. */
+	categorias: (organizacionId: number) => Promise<Referencia[]>;
+	/** Pone en cola los cambios de categorías hasta el commit: sin nombres repetidos. */
+	bloquearCategorias: (organizacionId: number) => Promise<void>;
+	crearCategoria: (
+		organizacionId: number,
+		nombre: string,
+	) => Promise<Referencia>;
+	renombrarCategoria: (id: number, nombre: string) => Promise<void>;
+	borrarCategoria: (id: number) => Promise<void>;
 	esInterno: (usuarioId: number, organizacionId: number) => Promise<boolean>;
 	existeCategoria: (organizacionId: number, id: number) => Promise<boolean>;
 	tareaIds: (ticketId: number) => Promise<number[]>;

@@ -1,11 +1,13 @@
 import { prisma } from "@/core/config/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type {
+	AccesoCliente,
 	CambiosTicket,
 	EventoTicket,
 	FiltrosTicket,
 	Mensaje,
 	NuevoTicket,
+	Referencia,
 	SoloDeCliente,
 	Ticket,
 	TicketRepository,
@@ -168,6 +170,68 @@ export class PrismaTicketRepository implements TicketRepository {
 			},
 		});
 		return cliente ? cliente.accesosCliente.map((a) => a.proyectoId) : null;
+	}
+
+	async accesosDeCliente(usuarioId: number): Promise<AccesoCliente[]> {
+		const filas = await prisma.miembroOrganizacion.findMany({
+			where: {
+				usuarioId,
+				tipo: "cliente",
+				organizacion: { deletedAt: null },
+				usuario: { deletedAt: null },
+			},
+			select: {
+				organizacion: referencia,
+				accesosCliente: {
+					where: { proyecto: { deletedAt: null } },
+					select: { proyecto: referencia },
+					orderBy: { proyecto: { nombre: "asc" } },
+				},
+			},
+			orderBy: { organizacion: { nombre: "asc" } },
+		});
+		return filas.map(({ organizacion, accesosCliente }) => ({
+			...organizacion,
+			proyectos: accesosCliente.map((a) => a.proyecto),
+		}));
+	}
+
+	async proyectoBorrado(id: number): Promise<boolean> {
+		const total = await prisma.proyecto.count({
+			where: { id, deletedAt: { not: null } },
+		});
+		return total > 0;
+	}
+
+	categorias(organizacionId: number): Promise<Referencia[]> {
+		return prisma.ticketCategoria.findMany({
+			where: { organizacionId, deletedAt: null },
+			select: referencia.select,
+			orderBy: { nombre: "asc" },
+		});
+	}
+
+	async bloquearCategorias(organizacionId: number): Promise<void> {
+		await prisma.$queryRaw`
+			SELECT 1 FROM organizacion WHERE org_id = ${organizacionId} FOR NO KEY UPDATE`;
+	}
+
+	crearCategoria(organizacionId: number, nombre: string): Promise<Referencia> {
+		return prisma.ticketCategoria.create({
+			data: { organizacionId, nombre },
+			select: referencia.select,
+		});
+	}
+
+	async renombrarCategoria(id: number, nombre: string): Promise<void> {
+		await prisma.ticketCategoria.update({ where: { id }, data: { nombre } });
+	}
+
+	async borrarCategoria(id: number): Promise<void> {
+		await prisma.ticketCategoria.update({
+			where: { id },
+			data: { deletedAt: new Date() },
+		});
 	}
 
 	async esInterno(usuarioId: number, organizacionId: number): Promise<boolean> {

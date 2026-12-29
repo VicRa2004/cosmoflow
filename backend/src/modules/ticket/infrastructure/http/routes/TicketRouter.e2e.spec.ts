@@ -317,6 +317,58 @@ describe("Tickets (e2e)", () => {
 		).toBe(404);
 	});
 
+	it("categorías: sin repetidas, y la borrada se conserva pero no se elige", async () => {
+		const ruta = `/api/organizaciones/${org}/categorias-ticket`;
+		const crear = (nombre: string) => pedir("ana", "POST", ruta, { nombre });
+		const altas = await Promise.all([crear("Pagos"), crear("pagos")]);
+		expect(altas.map((r) => r.status).sort()).toEqual([201, 409]);
+		const categoriaId = altas.find((r) => r.status === 201)?.datos.id;
+		expect(
+			(
+				await pedir("ana", "PUT", `${ruta}/${categoriaId}`, {
+					nombre: "Cobros",
+				})
+			).status,
+		).toBe(200);
+		expect((await nuevo("carla", { categoriaId })).status).toBe(403);
+		const porElEquipo = () =>
+			nuevo("ana", { clienteId: id.carla, categoriaId });
+		const conCategoria = (await porElEquipo()).datos.id;
+
+		expect(
+			(await pedir("ana", "DELETE", `${ruta}/${categoriaId}`)).status,
+		).toBe(204);
+		expect((await pedir("ana", "GET", ruta)).datos).toEqual([]);
+		expect(
+			(await pedir("ana", "GET", `${base}/${conCategoria}`)).datos.categoria,
+		).toEqual({ id: categoriaId, nombre: "Cobros" });
+		expect((await porElEquipo()).status).toBe(400);
+		expect(
+			(await pedir("ana", "DELETE", `${ruta}/${categoriaId}`)).status,
+		).toBe(404);
+		expect((await crear("Cobros")).status).toBe(201);
+	});
+
+	it("con el proyecto borrado se convierte indicando destino", async () => {
+		const enDos = (
+			await nuevo("ana", { clienteId: id.carla, proyectoId: proyecto })
+		).datos.id;
+		await prisma.proyecto.update({
+			where: { id: proyecto },
+			data: { deletedAt: new Date() },
+		});
+		const convertir = (body: object) =>
+			pedir("ana", "POST", `${base}/${enDos}/tareas/convertir`, body);
+		const sinDestino = await convertir({});
+		expect(sinDestino.status).toBe(400);
+		expect(sinDestino.datos.error).toContain("se borró");
+		expect((await convertir({ organizacionId: org })).status).toBe(201);
+		await prisma.proyecto.update({
+			where: { id: proyecto },
+			data: { deletedAt: null },
+		});
+	});
+
 	it("un cliente revocado pierde el acceso", async () => {
 		expect(
 			(

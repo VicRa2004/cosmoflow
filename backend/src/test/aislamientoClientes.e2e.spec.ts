@@ -208,6 +208,10 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 			await (await invitarCliente("otro@clientes.dev", [a.proyecto])).json()
 		).id;
 
+		a.categoria = await crear(`${o}/categorias-ticket`, {
+			nombre: "Facturación",
+		});
+
 		// Ticket ajeno a carla en su mismo proyecto, con nota interna, archivo y tarea.
 		a.ticket = (
 			await prisma.ticket.create({
@@ -290,6 +294,7 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 			// `{id}`: el recurso del último segmento fijo anterior.
 			const recurso = ruta.split("/{id}")[0];
 			const porRecurso: [string, number][] = [
+				["categorias-ticket", a.categoria],
 				["releases", a.release],
 				["tags", a.tag],
 				["equipos", a.equipo],
@@ -354,6 +359,10 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 				`${o}/clientes/${id.carla}/proyectos`,
 				{ proyectoIds: [a.proyecto] },
 			],
+			["GET", `${o}/categorias-ticket`],
+			["POST", `${o}/categorias-ticket`, { nombre: "intrusa" }],
+			["PUT", `${o}/categorias-ticket/${a.categoria}`, { nombre: "mía" }],
+			["DELETE", `${o}/categorias-ticket/${a.categoria}`],
 			["GET", `${o}/roles`],
 			["POST", `${o}/roles`, { nombre: "Intruso", permisos: [] }],
 			["PUT", `${o}/miembros/${id.carla}/roles`, { rolIds: [a.rol] }],
@@ -399,6 +408,19 @@ describe("Aislamiento del cliente de soporte (e2e)", () => {
 			);
 		}
 		expect(await json("GET", o, t.ana)).toMatchObject({ nombre: "Acme" });
+	});
+
+	it("sus accesos: solo ids y nombres; un interno, nada", async () => {
+		expect(await json("GET", "/api/tickets/accesos", t.carla)).toEqual([
+			{
+				id: a.org,
+				nombre: "Acme",
+				proyectos: [{ id: a.proyecto, nombre: "Portal secreto" }],
+			},
+		]);
+		for (const quien of [t.ana, t.beto]) {
+			expect(await json("GET", "/api/tickets/accesos", quien)).toEqual([]);
+		}
 	});
 
 	it("de los tickets solo ve los suyos, sin notas, sus archivos ni tareas", async () => {

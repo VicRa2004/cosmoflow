@@ -55,6 +55,17 @@ export class AccesoTickets {
 		return actor;
 	}
 
+	/** Del equipo con `tickets:configurar`; para un cliente la organización no existe. */
+	async configurador(usuarioId: number, organizacionId: number): Promise<void> {
+		const permisos = await this.acceso.permisosDe(usuarioId, organizacionId);
+		if (!permisos) {
+			throw new TicketNoEncontradoError("Organización no encontrada");
+		}
+		if (!permisos.includes("tickets:configurar")) {
+			throw new SinPermisoTicketError();
+		}
+	}
+
 	/** Para escribir: el cliente en lo suyo, o quien gestiona. */
 	async participante(
 		usuarioId: number,

@@ -82,6 +82,13 @@ export const convertirTicketSchema = z.object({
 	organizacionId: id.optional(),
 });
 
+export const categoriaTicketParamsSchema = organizacionParamSchema.extend({
+	id: idTexto,
+});
+export const categoriaTicketSchema = z.object({
+	nombre: z.string().trim().min(1, "El nombre es obligatorio").max(64),
+});
+
 // ── Respuestas (sólo documentación OpenAPI) ──────────────────────────────────
 
 const referencia = z
@@ -169,3 +176,13 @@ export const archivoTicketDtoSchema = z
 	.openapi("ArchivoTicketDto");
 
 export const tareaConvertidaSchema = z.object({ tareaId: z.number().int() });
+
+const opcion = z.object({ id: z.number().int(), nombre: z.string() });
+
+export const categoriaTicketDtoSchema = opcion.openapi("CategoriaTicketDto");
+
+export const accesosClienteSchema = z.array(
+	opcion
+		.extend({ proyectos: z.array(opcion) })
+		.openapi("AccesoClienteTicketDto"),
+);
