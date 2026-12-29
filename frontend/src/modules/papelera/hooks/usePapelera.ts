@@ -1,5 +1,6 @@
 import {
 	keepPreviousData,
+	type QueryClient,
 	useMutation,
 	useQuery,
 	useQueryClient,
@@ -64,6 +65,20 @@ const NOMBRE_POR_TIPO: Record<
 	},
 };
 
+/**
+ * Al borrar un elemento, su detalle da 404 y ese error queda en la caché. Se quita
+ * para que, tras restaurarlo, abrirlo pida los datos de nuevo en vez de lanzar el error viejo.
+ */
+export function quitarErroresDeCache(
+	queryClient: QueryClient,
+	queryKey: readonly unknown[],
+) {
+	queryClient.removeQueries({
+		queryKey,
+		predicate: (query) => query.state.status === "error",
+	});
+}
+
 /** Restaurar o borrar del todo; refresca las listas del módulo (también la papelera). */
 export function usePapeleraMutation(tipo: TipoPapelera) {
 	const queryClient = useQueryClient();
@@ -78,6 +93,7 @@ export function usePapeleraMutation(tipo: TipoPapelera) {
 		mutationFn: (id: number) => papeleraApi.restaurar(tipo, id),
 		onSuccess: () => {
 			toast.success(textos.titulo);
+			quitarErroresDeCache(queryClient, KEYS_POR_TIPO[tipo]);
 			return invalidar();
 		},
 		onError,
