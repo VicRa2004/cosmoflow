@@ -309,7 +309,7 @@ pub struct Notificacion {
     pub actor: Option<ActorNotificacion>,
     pub leida: bool,
     pub created_at: String,
-    /// "tarea" | "nota"; con `recurso_id` y `evento` deciden los botones del aviso del sistema.
+    /// "tarea" | "nota" | "recordatorio" | "ticket"; con `recurso_id` y `evento` deciden los botones del aviso del sistema.
     #[serde(default)]
     pub tipo: Option<String>,
     #[serde(default)]

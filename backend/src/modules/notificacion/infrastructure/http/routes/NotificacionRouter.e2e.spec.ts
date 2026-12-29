@@ -132,32 +132,21 @@ describe("Notificaciones (e2e)", () => {
 						personalizado: false,
 					})),
 				)
-				.concat([
-					{
-						evento: "recordatorio",
-						canal: "app",
-						activo: true,
-						personalizado: false,
-					},
-					{
-						evento: "recordatorio",
-						canal: "correo",
-						activo: true,
-						personalizado: false,
-					},
-					{
-						evento: "recordatorio",
-						canal: "telegram",
-						activo: false,
-						personalizado: false,
-					},
-					{
-						evento: "recordatorio",
-						canal: "movil",
-						activo: false,
-						personalizado: false,
-					},
-				]),
+				.concat(
+					[
+						"recordatorio",
+						"ticketNuevo",
+						"ticketAsignado",
+						"ticketRespuesta",
+						"ticketEstado",
+						"ticketAutocierre",
+					].flatMap((evento) => [
+						{ evento, canal: "app", activo: true, personalizado: false },
+						{ evento, canal: "correo", activo: true, personalizado: false },
+						{ evento, canal: "telegram", activo: false, personalizado: false },
+						{ evento, canal: "movil", activo: false, personalizado: false },
+					]),
+				),
 		);
 	});
 

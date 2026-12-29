@@ -1,7 +1,13 @@
+import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import type { UnitOfWork } from "@/core/shared/domain/UnitOfWork";
 import { SinPermisoTicketError } from "../../domain/error/SinPermisoTicketError";
 import { TicketConflictoError } from "../../domain/error/TicketConflictoError";
 import { TicketInvalidoError } from "../../domain/error/TicketInvalidoError";
+import {
+	TicketAsignadoEvent,
+	TicketEstadoCambiadoEvent,
+	TicketRespondidoEvent,
+} from "../../domain/event/TicketEventos";
 import type {
 	CambiosTicket,
 	EventoTicket,
@@ -33,6 +39,7 @@ export class ActualizarTicketUseCase {
 		private readonly acceso: AccesoTickets,
 		private readonly repo: TicketRepository,
 		private readonly uow: UnitOfWork,
+		private readonly eventBus?: EventBus,
 	) {}
 
 	async ejecutar(
@@ -48,6 +55,26 @@ export class ActualizarTicketUseCase {
 			if (eventos.length === 0) return;
 			await this.repo.actualizar(id, cambios);
 			await this.repo.registrarEventos(id, usuarioId, eventos);
+			if (cambios.asignadoAId !== undefined && cambios.asignadoAId !== null) {
+				await this.eventBus?.publish(
+					new TicketAsignadoEvent({
+						ticketId: id,
+						organizacionId,
+						asignadoAId: cambios.asignadoAId,
+						anteriorId: ticket.asignadoA?.id ?? null,
+					}),
+				);
+			}
+			if (cambios.estado) {
+				await this.eventBus?.publish(
+					new TicketEstadoCambiadoEvent({
+						ticketId: id,
+						organizacionId,
+						anterior: ticket.estado,
+						nuevo: cambios.estado,
+					}),
+				);
+			}
 		});
 		return aTicketDto(await this.acceso.ticket(actor, id), actor);
 	}
@@ -110,6 +137,7 @@ export class ResponderTicketUseCase {
 		private readonly acceso: AccesoTickets,
 		private readonly repo: TicketRepository,
 		private readonly uow: UnitOfWork,
+		private readonly eventBus?: EventBus,
 	) {}
 
 	async ejecutar(
@@ -137,7 +165,20 @@ export class ResponderTicketUseCase {
 				contenido,
 				interno,
 			});
-			if (!interno) await this.alResponder(actor, ticket, ahora);
+			if (!interno) {
+				await this.alResponder(actor, ticket, ahora);
+				await this.eventBus?.publish(
+					new TicketRespondidoEvent({
+						ticketId: id,
+						organizacionId,
+						mensajeId: mensaje.id,
+						autorId: usuarioId,
+						autorTipo: actor.tipo,
+						interno: false,
+						estadoAnterior: ticket.estado,
+					}),
+				);
+			}
 			return mensaje;
 		});
 		return aMensajeDto(mensaje, actor);
@@ -165,6 +206,7 @@ export class CerrarTicketUseCase {
 		private readonly acceso: AccesoTickets,
 		private readonly repo: TicketRepository,
 		private readonly uow: UnitOfWork,
+		private readonly eventBus?: EventBus,
 	) {}
 
 	async ejecutar(
@@ -185,6 +227,14 @@ export class CerrarTicketUseCase {
 				usuarioId,
 				cambioDeEstado(ticket.estado, "cerrado"),
 			);
+			await this.eventBus?.publish(
+				new TicketEstadoCambiadoEvent({
+					ticketId: id,
+					organizacionId,
+					anterior: ticket.estado,
+					nuevo: "cerrado",
+				}),
+			);
 		});
 		return aTicketDto(await this.acceso.ticket(actor, id), actor);
 	}
@@ -196,6 +246,7 @@ export class ReabrirTicketUseCase {
 		private readonly acceso: AccesoTickets,
 		private readonly repo: TicketRepository,
 		private readonly uow: UnitOfWork,
+		private readonly eventBus?: EventBus,
 	) {}
 
 	async ejecutar(
@@ -222,6 +273,14 @@ export class ReabrirTicketUseCase {
 				usuarioId,
 				cambioDeEstado(ticket.estado, "en_progreso"),
 			);
+			await this.eventBus?.publish(
+				new TicketEstadoCambiadoEvent({
+					ticketId: id,
+					organizacionId,
+					anterior: ticket.estado,
+					nuevo: "en_progreso",
+				}),
+			);
 		});
 		return aTicketDto(await this.acceso.ticket(actor, id), actor);
 	}
@@ -232,6 +291,7 @@ export class CerrarTicketsResueltosUseCase {
 	constructor(
 		private readonly repo: TicketRepository,
 		private readonly uow: UnitOfWork,
+		private readonly eventBus?: EventBus,
 	) {}
 
 	async ejecutar(ahora = new Date()): Promise<void> {
@@ -243,6 +303,13 @@ export class CerrarTicketsResueltosUseCase {
 					id,
 					null,
 					cambioDeEstado("resuelto", "cerrado"),
+				);
+				await this.eventBus?.publish(
+					new TicketEstadoCambiadoEvent({
+						ticketId: id,
+						anterior: "resuelto",
+						nuevo: "cerrado",
+					}),
 				);
 			});
 		}

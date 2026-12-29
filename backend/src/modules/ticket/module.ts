@@ -36,6 +36,7 @@ const repo = new PrismaTicketRepository();
 export const ticketModule: AppModule = {
 	mount(app, container) {
 		const uow = container.get(TOKENS.UnitOfWork);
+		const eventBus = container.get(TOKENS.EventBus);
 		const acceso = new AccesoTickets(
 			container.get(ORGANIZACION_TOKENS.AccesoOrganizacion),
 			repo,
@@ -45,13 +46,13 @@ export const ticketModule: AppModule = {
 			container.get(AUTH_TOKENS.AuthMiddleware),
 			container.get(TOKENS.PermisoGuard),
 			new TicketController({
-				crear: new CrearTicketUseCase(acceso, repo, uow),
+				crear: new CrearTicketUseCase(acceso, repo, uow, eventBus),
 				obtenerTodos: new ObtenerTicketsUseCase(acceso, repo),
 				obtenerUno: new ObtenerTicketUseCase(acceso, repo, tareas),
-				actualizar: new ActualizarTicketUseCase(acceso, repo, uow),
-				responder: new ResponderTicketUseCase(acceso, repo, uow),
-				cerrar: new CerrarTicketUseCase(acceso, repo, uow),
-				reabrir: new ReabrirTicketUseCase(acceso, repo, uow),
+				actualizar: new ActualizarTicketUseCase(acceso, repo, uow, eventBus),
+				responder: new ResponderTicketUseCase(acceso, repo, uow, eventBus),
+				cerrar: new CerrarTicketUseCase(acceso, repo, uow, eventBus),
+				reabrir: new ReabrirTicketUseCase(acceso, repo, uow, eventBus),
 			}),
 			new ExtrasTicketController(
 				new ArchivosTicketUseCases(
@@ -87,6 +88,7 @@ export const ticketModule: AppModule = {
 		const cerrar = new CerrarTicketsResueltosUseCase(
 			repo,
 			container.get(TOKENS.UnitOfWork),
+			container.get(TOKENS.EventBus),
 		);
 		container
 			.get(TOKENS.Scheduler)

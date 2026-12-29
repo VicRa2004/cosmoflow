@@ -11,7 +11,7 @@ export interface Destinatario {
 }
 
 export interface DestinoAviso {
-	tipo: "tarea" | "nota" | "recordatorio";
+	tipo: "tarea" | "nota" | "recordatorio" | "ticket";
 	id: number;
 }
 

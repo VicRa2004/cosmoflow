@@ -24,6 +24,11 @@ const EVENTOS: Record<PreferenciaNotificacion["evento"], string> = {
 	resumenDiario:
 		"Resumen cada mañana: lo que vence hoy, lo atrasado y lo que empieza hoy",
 	recordatorio: "Llega la hora de un recordatorio",
+	ticketNuevo: "Se abre un ticket nuevo en tus proyectos",
+	ticketAsignado: "Te asignan un ticket de soporte",
+	ticketRespuesta: "Responden en un ticket de soporte",
+	ticketEstado: "Cambia el estado de un ticket (resuelto, cerrado o reabierto)",
+	ticketAutocierre: "Un ticket resuelto está por cerrarse automáticamente",
 };
 /** Es de cada persona (junta todas sus organizaciones): la organización no lo decide. */
 const SOLO_PERSONAL = "resumenDiario";

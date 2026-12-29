@@ -12,7 +12,10 @@ import type {
 } from "../../domain/repository/BandejaNotificacionRepository";
 
 const aTipo = (valor: string | null): DestinoAviso["tipo"] | null =>
-	valor === "tarea" || valor === "nota" || valor === "recordatorio"
+	valor === "tarea" ||
+	valor === "nota" ||
+	valor === "recordatorio" ||
+	valor === "ticket"
 		? valor
 		: null;
 

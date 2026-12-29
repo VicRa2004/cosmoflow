@@ -8,6 +8,12 @@ const Map<String, String> etiquetasCortasEventoNotificacion = <String, String>{
   'estadoCambiado': 'Cambio de estado',
   'vencimiento': 'Vence pronto',
   'resumenDiario': 'Resumen del día',
+  'recordatorio': 'Recordatorio',
+  'ticketNuevo': 'Ticket nuevo',
+  'ticketAsignado': 'Ticket asignado',
+  'ticketRespuesta': 'Respuesta en ticket',
+  'ticketEstado': 'Estado de ticket',
+  'ticketAutocierre': 'Autocierre próximo',
 };
 
 String _nombreDe(int id, String nombre, int? yoId) =>

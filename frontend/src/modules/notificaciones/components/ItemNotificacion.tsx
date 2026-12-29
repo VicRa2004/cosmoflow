@@ -7,6 +7,7 @@ import {
 	type LucideIcon,
 	MessageSquare,
 	RefreshCw,
+	Ticket,
 	UserPlus,
 } from "lucide-react";
 import { useAuthStore } from "@/core/auth/store";
@@ -25,6 +26,11 @@ const ICONOS: Record<NonNullable<NotificacionApp["evento"]>, LucideIcon> = {
 	vencimiento: CalendarClock,
 	resumenDiario: CalendarDays,
 	recordatorio: AlarmClock,
+	ticketNuevo: Ticket,
+	ticketAsignado: UserPlus,
+	ticketRespuesta: MessageSquare,
+	ticketEstado: RefreshCw,
+	ticketAutocierre: CalendarClock,
 };
 
 const formatoRelativo = new Intl.RelativeTimeFormat("es", { numeric: "auto" });

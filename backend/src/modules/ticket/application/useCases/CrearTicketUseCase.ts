@@ -1,7 +1,9 @@
+import type { EventBus } from "@/core/shared/domain/events/EventBus";
 import type { UnitOfWork } from "@/core/shared/domain/UnitOfWork";
 import { SinPermisoTicketError } from "../../domain/error/SinPermisoTicketError";
 import { TicketInvalidoError } from "../../domain/error/TicketInvalidoError";
 import { TicketNoEncontradoError } from "../../domain/error/TicketNoEncontradoError";
+import { TicketCreadoEvent } from "../../domain/event/TicketEventos";
 import type { TicketRepository } from "../../domain/repository/TicketRepository";
 import type { CrearTicketDto, TicketDto } from "../dtos/TicketDto";
 import { aTicketDto } from "../mappers";
@@ -13,6 +15,7 @@ export class CrearTicketUseCase {
 		private readonly acceso: AccesoTickets,
 		private readonly repo: TicketRepository,
 		private readonly uow: UnitOfWork,
+		private readonly eventBus?: EventBus,
 	) {}
 
 	async ejecutar(
@@ -30,15 +33,26 @@ export class CrearTicketUseCase {
 			}
 		}
 		const id = await this.uow.ejecutar(async () => {
+			const numero = await this.repo.reservarNumero(organizacionId);
 			const id = await this.repo.crear({
 				...campos,
 				organizacionId,
 				categoriaId,
 				creadoPorId,
-				numero: await this.repo.reservarNumero(organizacionId),
+				numero,
 			});
 			// Deja constancia de quién lo dio de alta si no fue el propio cliente.
 			await this.repo.registrarEventos(id, usuarioId, [{ tipo: "creado" }]);
+			await this.eventBus?.publish(
+				new TicketCreadoEvent({
+					ticketId: id,
+					organizacionId,
+					numero,
+					proyectoId: campos.proyectoId ?? null,
+					creadoPorId,
+					actorTipo: actor.tipo,
+				}),
+			);
 			return id;
 		});
 		return aTicketDto(await this.acceso.ticket(actor, id), actor);

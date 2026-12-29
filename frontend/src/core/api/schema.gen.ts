@@ -16247,10 +16247,10 @@ export interface components {
             /** @example https://app.cosmoflow.dev/tareas/42 */
             enlace: string;
             /** @enum {string|null} */
-            tipo: "tarea" | "nota" | "recordatorio" | null;
+            tipo: "tarea" | "nota" | "recordatorio" | "ticket" | null;
             recursoId: number | null;
             /** @enum {string|null} */
-            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario" | "recordatorio" | null;
+            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario" | "recordatorio" | "ticketNuevo" | "ticketAsignado" | "ticketRespuesta" | "ticketEstado" | "ticketAutocierre" | null;
             actor: {
                 id: number;
                 /** @example Ana */
@@ -16282,7 +16282,7 @@ export interface components {
              * @example tareaAsignada
              * @enum {string}
              */
-            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario" | "recordatorio";
+            evento: "tareaAsignada" | "mencion" | "estadoCambiado" | "vencimiento" | "comentario" | "resumenDiario" | "recordatorio" | "ticketNuevo" | "ticketAsignado" | "ticketRespuesta" | "ticketEstado" | "ticketAutocierre";
             /**
              * @example correo
              * @enum {string}

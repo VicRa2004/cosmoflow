@@ -7,6 +7,11 @@ export const EVENTOS_NOTIFICACION = [
 	"comentario",
 	"resumenDiario",
 	"recordatorio",
+	"ticketNuevo",
+	"ticketAsignado",
+	"ticketRespuesta",
+	"ticketEstado",
+	"ticketAutocierre",
 ] as const;
 export type EventoNotificacion = (typeof EVENTOS_NOTIFICACION)[number];
 

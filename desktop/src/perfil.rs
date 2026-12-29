@@ -23,7 +23,7 @@ use serde_json::json;
 
 use crate::modelos::{EstadoTelegram, PreferenciaNotificacion, Usuario};
 
-const EVENTOS_NOTIFICACION: [(&str, &str); 6] = [
+const EVENTOS_NOTIFICACION: [(&str, &str); 12] = [
     ("tareaAsignada", "Te asignan una tarea"),
     ("mencion", "Te mencionan en una tarea"),
     (
@@ -38,6 +38,18 @@ const EVENTOS_NOTIFICACION: [(&str, &str); 6] = [
     (
         "resumenDiario",
         "Resumen cada mañana: lo que vence hoy, lo atrasado y lo que empieza hoy",
+    ),
+    ("recordatorio", "Llega la hora de un recordatorio"),
+    ("ticketNuevo", "Se abre un ticket nuevo en tus proyectos"),
+    ("ticketAsignado", "Te asignan un ticket de soporte"),
+    ("ticketRespuesta", "Responden en un ticket de soporte"),
+    (
+        "ticketEstado",
+        "Cambia el estado de un ticket (resuelto, cerrado o reabierto)",
+    ),
+    (
+        "ticketAutocierre",
+        "Un ticket resuelto está por cerrarse automáticamente",
     ),
 ];
 

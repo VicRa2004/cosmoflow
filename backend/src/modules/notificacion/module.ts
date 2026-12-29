@@ -4,12 +4,14 @@ import type { DependencyContainer } from "@/core/shared/infrastructure/di/Depend
 import { TOKENS } from "@/core/shared/infrastructure/di/tokens";
 import { AUTH_TOKENS } from "@/modules/auth";
 import { ORGANIZACION_TOKENS } from "@/modules/organizacion";
+import { AvisarAutocierreTickets } from "./application/services/AvisarAutocierreTickets";
 import { AvisarVencimientos } from "./application/services/AvisarVencimientos";
 import { EnviarResumenDiario } from "./application/services/EnviarResumenDiario";
 import { Notificador } from "./application/services/Notificador";
-import { AtenderBotTelegram } from "./application/telegram/AtenderBotTelegram";
 import { NotificarRecordatorios } from "./application/subscribers/NotificarRecordatorios";
 import { NotificarTareas } from "./application/subscribers/NotificarTareas";
+import { NotificarTickets } from "./application/subscribers/NotificarTickets";
+import { AtenderBotTelegram } from "./application/telegram/AtenderBotTelegram";
 import { ActualizarPreferenciasOrganizacionUseCase } from "./application/useCases/ActualizarPreferenciasOrganizacionUseCase";
 import { ActualizarPreferenciasUseCase } from "./application/useCases/ActualizarPreferenciasUseCase";
 import { DesvincularTelegramUseCase } from "./application/useCases/DesvincularTelegramUseCase";
@@ -75,6 +77,7 @@ export const notificacionModule: AppModule = {
 		const notificador = crearNotificador(container);
 		new NotificarTareas(eventBus, repo, notificador, env.APP_URL).suscribir();
 		new NotificarRecordatorios(eventBus, notificador, env.APP_URL).suscribir();
+		new NotificarTickets(eventBus, repo, notificador, env.APP_URL).suscribir();
 
 		const acceso = container.get(ORGANIZACION_TOKENS.AccesoOrganizacion);
 		const authMiddleware = container.get(AUTH_TOKENS.AuthMiddleware);
@@ -152,6 +155,15 @@ export const notificacionModule: AppModule = {
 		// Cada hora; manda uno al día por usuario gracias a las claves de envío.
 		scheduler.programar("notificacion.resumen-diario", 60 * 60 * 1000, () =>
 			resumen.ejecutar(),
+		);
+		const autocierreTickets = new AvisarAutocierreTickets(
+			repo,
+			crearNotificador(container),
+			env.APP_URL,
+		);
+		// Cada hora; avisa una sola vez por ticket y `resueltoEn` gracias a las claves de envío.
+		scheduler.programar("notificacion.tickets-autocierre", 60 * 60 * 1000, () =>
+			autocierreTickets.ejecutar(),
 		);
 		// Las de eventos solo sirven mientras el outbox reintenta; las de vencimiento, ese día.
 		scheduler.programar(

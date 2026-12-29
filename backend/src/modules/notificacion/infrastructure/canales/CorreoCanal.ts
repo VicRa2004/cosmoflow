@@ -12,18 +12,19 @@ export class CorreoCanal implements CanalNotificacion {
 	constructor(private readonly mailer: Mailer) {}
 
 	enviar(destinatario: Destinatario, aviso: Aviso): Promise<void> {
+		const esTicket = aviso.destino?.tipo === "ticket";
 		return this.mailer.enviar({
 			para: destinatario.email,
 			asunto: aviso.asunto,
 			texto: `Hola, ${destinatario.nombre}:\n\n${aviso.texto}\n${aviso.enlace}\n\nPuedes elegir qué avisos recibir desde tu perfil.`,
 			html: construirCorreoHtml({
-				categoria: "Aviso",
+				categoria: esTicket ? "Soporte" : "Aviso",
 				titulo: aviso.asunto,
 				saludo: `Hola, ${destinatario.nombre}:`,
 				// Un párrafo por línea: el HTML no respeta los saltos (p. ej. el resumen diario).
 				parrafos: aviso.texto.split("\n").filter((p) => p.trim() !== ""),
 				accion: {
-					texto: "Abrir en Cosmoflow",
+					texto: esTicket ? "Ver ticket" : "Abrir en Cosmoflow",
 					url: aviso.enlace,
 				},
 				nota: "Puedes elegir qué avisos recibir por correo desde tu perfil.",
