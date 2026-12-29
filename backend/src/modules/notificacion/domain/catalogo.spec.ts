@@ -25,5 +25,17 @@ describe("resolverPreferencias", () => {
 	it("los demás eventos siguen avisando por la app y el correo por defecto", () => {
 		expect(activo("vencimiento", "correo")).toBe(true);
 		expect(activo("vencimiento", "movil")).toBe(false);
+		for (const evento of [
+			"ticketNuevo",
+			"ticketAsignado",
+			"ticketRespuesta",
+			"ticketEstado",
+			"ticketAutocierre",
+		]) {
+			expect(activo(evento, "app")).toBe(true);
+			expect(activo(evento, "correo")).toBe(true);
+			expect(activo(evento, "telegram")).toBe(false);
+			expect(activo(evento, "movil")).toBe(false);
+		}
 	});
 });

@@ -27,6 +27,12 @@ class NotificacionFila extends StatelessWidget {
       'estadoCambiado' => LucideIcons.refreshCw,
       'vencimiento' => LucideIcons.clockAlert,
       'resumenDiario' => LucideIcons.calendar,
+      'recordatorio' => LucideIcons.alarmClock,
+      'ticketNuevo' => LucideIcons.ticket,
+      'ticketAsignado' => LucideIcons.userPlus,
+      'ticketRespuesta' => LucideIcons.messageSquare,
+      'ticketEstado' => LucideIcons.refreshCw,
+      'ticketAutocierre' => LucideIcons.clockAlert,
       _ => LucideIcons.bell,
     };
   }

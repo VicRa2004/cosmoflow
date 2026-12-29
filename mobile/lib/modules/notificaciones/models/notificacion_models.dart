@@ -76,6 +76,12 @@ const Map<String, String> etiquetasEventoNotificacion = <String, String>{
   'comentario': 'Comentan una tarea que creaste o de la que eres responsable',
   'resumenDiario':
       'Resumen cada mañana: lo que vence hoy, lo atrasado y lo que empieza hoy',
+  'recordatorio': 'Llega la hora de un recordatorio',
+  'ticketNuevo': 'Se abre un ticket nuevo en tus proyectos',
+  'ticketAsignado': 'Te asignan un ticket de soporte',
+  'ticketRespuesta': 'Responden en un ticket de soporte',
+  'ticketEstado': 'Cambia el estado de un ticket (resuelto, cerrado o reabierto)',
+  'ticketAutocierre': 'Un ticket resuelto está por cerrarse automáticamente',
 };
 
 /// Etiquetas humanas por canal de notificación (espejo de la web).

@@ -3,8 +3,10 @@ import type { Destinatario } from "../../domain/CanalNotificacion";
 import type { Preferencia } from "../../domain/catalogo";
 import type {
 	NotificacionRepository,
-	TareaPorVencer,
 	TareaDelDia,
+	TareaPorVencer,
+	TicketNotificable,
+	TicketPorAutocerrar,
 } from "../../domain/repository/NotificacionRepository";
 
 export class PrismaNotificacionRepository implements NotificacionRepository {
@@ -167,6 +169,173 @@ export class PrismaNotificacionRepository implements NotificacionRepository {
 			fechaInicio: aDia(t.fechaInicio),
 			fechaVencimiento: aDia(t.fechaVencimiento),
 		}));
+	}
+
+	async ticket(ticketId: number): Promise<TicketNotificable | null> {
+		return prisma.ticket.findFirst({
+			where: { id: ticketId, organizacion: { deletedAt: null } },
+			select: {
+				id: true,
+				organizacionId: true,
+				numero: true,
+				titulo: true,
+				estado: true,
+				proyectoId: true,
+				creadoPorId: true,
+				asignadoAId: true,
+				resueltoEn: true,
+			},
+		});
+	}
+
+	async mensajeTicket(
+		ticketId: number,
+		mensajeId: number,
+	): Promise<{ interno: boolean; autorId: number | null } | null> {
+		return prisma.ticketMensaje.findFirst({
+			where: { id: mensajeId, ticketId },
+			select: { interno: true, autorId: true },
+		});
+	}
+
+	async staffTickets(
+		organizacionId: number,
+		proyectoId: number | null,
+	): Promise<number[]> {
+		const miembros = await prisma.miembroOrganizacion.findMany({
+			where: {
+				organizacionId,
+				tipo: "interno",
+				organizacion: { deletedAt: null },
+				usuario: { isActivo: true, deletedAt: null },
+				OR: [
+					{ isAdmin: true },
+					{
+						roles: {
+							some: {
+								rol: {
+									deletedAt: null,
+									permisos: { hasSome: ["tickets:ver", "tickets:gestionar"] },
+								},
+							},
+						},
+					},
+				],
+				...(proyectoId !== null
+					? {
+							AND: [
+								{
+									OR: [
+										{
+											proyectos: {
+												some: { proyectoId, proyecto: { deletedAt: null } },
+											},
+										},
+										{
+											equipos: {
+												some: {
+													equipo: {
+														deletedAt: null,
+														proyectos: {
+															some: {
+																proyectoId,
+																proyecto: { deletedAt: null },
+															},
+														},
+													},
+												},
+											},
+										},
+									],
+								},
+							],
+						}
+					: {}),
+			},
+			select: { usuarioId: true },
+		});
+		return [...new Set(miembros.map((m) => m.usuarioId))];
+	}
+
+	async tienePermisoTickets(
+		usuarioId: number,
+		organizacionId: number,
+	): Promise<boolean> {
+		const total = await prisma.miembroOrganizacion.count({
+			where: {
+				organizacionId,
+				usuarioId,
+				tipo: "interno",
+				organizacion: { deletedAt: null },
+				usuario: { isActivo: true, deletedAt: null },
+				OR: [
+					{ isAdmin: true },
+					{
+						roles: {
+							some: {
+								rol: {
+									deletedAt: null,
+									permisos: { hasSome: ["tickets:ver", "tickets:gestionar"] },
+								},
+							},
+						},
+					},
+				],
+			},
+		});
+		return total > 0;
+	}
+
+	async clienteActivoParaTicket(
+		usuarioId: number,
+		organizacionId: number,
+		proyectoId: number | null,
+	): Promise<boolean> {
+		const total = await prisma.miembroOrganizacion.count({
+			where: {
+				organizacionId,
+				usuarioId,
+				tipo: "cliente",
+				organizacion: { deletedAt: null },
+				usuario: { isActivo: true, deletedAt: null },
+				...(proyectoId !== null
+					? {
+							accesosCliente: {
+								some: { proyectoId, proyecto: { deletedAt: null } },
+							},
+						}
+					: {}),
+			},
+		});
+		return total > 0;
+	}
+
+	async ticketsPorAutocerrar(
+		resueltoAntesDe: Date,
+		resueltoDespuesDe: Date,
+	): Promise<TicketPorAutocerrar[]> {
+		const filas = await prisma.ticket.findMany({
+			where: {
+				estado: "resuelto",
+				resueltoEn: { lte: resueltoAntesDe, gt: resueltoDespuesDe },
+				creadoPorId: { not: null },
+				organizacion: { deletedAt: null },
+			},
+			select: {
+				id: true,
+				organizacionId: true,
+				numero: true,
+				titulo: true,
+				proyectoId: true,
+				creadoPorId: true,
+				resueltoEn: true,
+			},
+		});
+		return filas.flatMap((t) =>
+			t.creadoPorId !== null && t.resueltoEn !== null
+				? [{ ...t, creadoPorId: t.creadoPorId, resueltoEn: t.resueltoEn }]
+				: [],
+		);
 	}
 
 	async registrarEnvio(clave: string): Promise<boolean> {
