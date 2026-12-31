@@ -7,6 +7,7 @@ import { EmptyState } from "@/core/components/ui/EmptyState";
 import {
 	AccionesFila,
 	type Columna,
+	columnaFija,
 	type Pagina,
 	Tabla,
 } from "@/core/components/ui/Table";
@@ -27,6 +28,19 @@ const varianteRol = (roles: string[]) =>
 			? "warning"
 			: "default";
 
+const insigniaRol = (u: Usuario) => (
+	<Badge variant={varianteRol(u.roles)} className="gap-1">
+		<Shield className="h-3 w-3" />
+		{u.roles.join(", ")}
+	</Badge>
+);
+
+const insigniaEstado = (u: Usuario) => (
+	<Badge variant={u.isActivo ? "success" : "danger"}>
+		{u.isActivo ? "Activo" : "Inactivo"}
+	</Badge>
+);
+
 export function UsuariosTable({
 	pagina,
 	isLoading,
@@ -38,7 +52,7 @@ export function UsuariosTable({
 		{
 			cabecera: "ID",
 			celda: (u) => `#${u.id}`,
-			className: "hidden font-mono text-xs text-tinta-tenue md:table-cell",
+			className: "hidden font-mono text-xs text-tinta-tenue lg:table-cell",
 		},
 		{
 			cabecera: "Usuario",
@@ -48,42 +62,40 @@ export function UsuariosTable({
 					<Avatar nombre={u.nombre} url={u.avatarUrl} />
 					<div className="min-w-0">
 						<p>{u.nombre}</p>
-						<p className="break-all text-xs font-normal text-tinta-tenue md:hidden">
-							{u.email}
-						</p>
+						{/* Hasta `lg` el menú lateral deja poco ancho: lo de las columnas ocultas va aquí. */}
+						<div className="space-y-1 lg:hidden">
+							<p className="break-all text-xs font-normal text-tinta-tenue">
+								{u.email}
+							</p>
+							<div className="flex flex-wrap gap-1">
+								{insigniaRol(u)}
+								{insigniaEstado(u)}
+							</div>
+						</div>
 					</div>
 				</div>
 			),
 		},
 		{
 			cabecera: "Correo",
-			className: "hidden md:table-cell",
+			className: "hidden lg:table-cell",
 			celda: (u) => u.email,
 		},
 		{
 			cabecera: "Rol",
-			className: "hidden sm:table-cell",
-			celda: (u) => (
-				<Badge variant={varianteRol(u.roles)} className="gap-1">
-					<Shield className="h-3 w-3" />
-					{u.roles.join(", ")}
-				</Badge>
-			),
+			className: "hidden lg:table-cell",
+			celda: insigniaRol,
 		},
 		{
 			cabecera: "Estado",
-			className: "hidden sm:table-cell",
-			celda: (u) => (
-				<Badge variant={u.isActivo ? "success" : "danger"}>
-					{u.isActivo ? "Activo" : "Inactivo"}
-				</Badge>
-			),
+			className: "hidden lg:table-cell",
+			celda: insigniaEstado,
 		},
 		...(onGestionarPermisos
 			? [
 					{
 						cabecera: <span className="sr-only">Acciones</span>,
-						className: "text-right",
+						className: columnaFija,
 						celda: (u: Usuario) => (
 							<AccionesFila>
 								<Button

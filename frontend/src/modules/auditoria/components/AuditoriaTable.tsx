@@ -5,6 +5,7 @@ import { InsigniaOrigen } from "@/core/components/ui/InsigniaOrigen";
 import {
 	AccionesFila,
 	type Columna,
+	columnaFija,
 	type Pagina,
 	Tabla,
 } from "@/core/components/ui/Table";
@@ -34,7 +35,7 @@ export function AuditoriaTable({
 		{
 			cabecera: "Fecha",
 			celda: (fila) => (
-				<span className="whitespace-nowrap text-xs text-tinta-suave">
+				<span className="text-xs sm:whitespace-nowrap text-tinta-suave">
 					{formatoFecha.format(new Date(fila.ocurridoEn))}
 				</span>
 			),
@@ -45,6 +46,7 @@ export function AuditoriaTable({
 		},
 		{
 			cabecera: "Usuario",
+			className: "hidden lg:table-cell",
 			celda: (fila) =>
 				fila.usuarioId !== null ? (
 					<span className="font-mono text-xs">#{fila.usuarioId}</span>
@@ -54,6 +56,7 @@ export function AuditoriaTable({
 		},
 		{
 			cabecera: "Origen",
+			className: "hidden lg:table-cell",
 			celda: (fila) =>
 				fila.tokenPersonalId !== null || fila.clienteNombre ? (
 					<InsigniaOrigen
@@ -68,6 +71,7 @@ export function AuditoriaTable({
 		},
 		{
 			cabecera: "Petición",
+			className: "hidden xl:table-cell",
 			celda: (fila) =>
 				fila.requestId ? (
 					<span
@@ -82,7 +86,7 @@ export function AuditoriaTable({
 		},
 		{
 			cabecera: <span className="sr-only">Acciones</span>,
-			className: "text-right",
+			className: columnaFija,
 			celda: (fila) => (
 				<AccionesFila>
 					<Button
@@ -91,8 +95,8 @@ export function AuditoriaTable({
 						onClick={() => onVerDetalle(fila)}
 						aria-label="Ver detalle"
 					>
-						<Eye className="mr-1.5 h-4 w-4" />
-						Ver detalle
+						<Eye className="h-4 w-4" />
+						<span className="hidden sm:inline">Ver detalle</span>
 					</Button>
 				</AccionesFila>
 			),

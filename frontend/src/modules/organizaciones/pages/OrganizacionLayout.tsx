@@ -1,20 +1,9 @@
 import { Link, Outlet, useMatchRoute } from "@tanstack/react-router";
-import {
-	ChartColumn,
-	Contact,
-	FolderKanban,
-	LayoutDashboard,
-	ListTodo,
-	NotebookPen,
-	Settings,
-	Users,
-} from "lucide-react";
+import { isAxiosError } from "axios";
+import { Lock } from "lucide-react";
 import { Badge } from "@/core/components/ui/Badge";
-import {
-	NavDesplazable,
-	Pestanas,
-	pestanaProps,
-} from "@/core/components/ui/Pestanas";
+import { EmptyState } from "@/core/components/ui/EmptyState";
+import { Pestanas, pestanaProps } from "@/core/components/ui/Pestanas";
 import { Spinner } from "@/core/components/ui/Spinner";
 import { cn } from "@/core/utils/cn";
 import { AvatarOrganizacion } from "../components/AvatarOrganizacion";
@@ -22,25 +11,29 @@ import { useOrganizacionQuery } from "../hooks/useOrganizacionesQuery";
 import { OrganizacionContext } from "../hooks/useOrganizacionActual";
 import { puedeEn } from "../utils/permisos";
 
-/** Pestaña tipo píldora: la activa resalta con fondo índigo suave. */
-const pildora = {
-	className:
-		"flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors",
-	activeProps: {
-		className:
-			"border-indigo-500/40 bg-indigo-500/10 font-medium text-indigo-700 dark:text-indigo-300",
-	},
-	inactiveProps: {
-		className:
-			"border-borde text-tinta-tenue hover:bg-elevada hover:text-tinta",
-	},
-} as const;
-
-/** Cabecera y pestañas (píldoras) de una organización; cada sección es su propia página. */
+/** Cabecera y pestañas de una organización; cada sección es su propia página. */
 export function OrganizacionLayout({ id }: { id: number }) {
 	const { data, error } = useOrganizacionQuery(id);
 	const matchRoute = useMatchRoute();
 
+	// La API responde 404 tanto si no existe como si no es miembro interno (ADR 0009).
+	if (isAxiosError(error) && error.response?.status === 404) {
+		return (
+			<EmptyState
+				icono={Lock}
+				titulo="No tienes acceso a esta organización"
+				descripcion="No existe o no formas parte de su equipo."
+				accion={
+					<Link
+						to="/organizaciones"
+						className="text-sm font-medium text-indigo-400 hover:underline"
+					>
+						Volver a mis organizaciones
+					</Link>
+				}
+			/>
+		);
+	}
 	if (error) throw error;
 	if (!data) {
 		return (
@@ -56,43 +49,36 @@ export function OrganizacionLayout({ id }: { id: number }) {
 			to: "/organizaciones/$id",
 			etiqueta: "Resumen",
 			descripcion: "Vista general de la actividad de la organización.",
-			Icono: LayoutDashboard,
 		},
 		{
 			to: "/organizaciones/$id/proyectos",
 			etiqueta: "Proyectos",
 			descripcion: "Crea y organiza los proyectos de la organización.",
-			Icono: FolderKanban,
 		},
 		{
 			to: "/organizaciones/$id/equipos",
 			etiqueta: "Equipos",
 			descripcion: "Agrupa a los miembros en equipos de trabajo.",
-			Icono: Users,
 		},
 		{
 			to: "/organizaciones/$id/notas",
 			etiqueta: "Notas",
 			descripcion: "Documentación y notas compartidas.",
-			Icono: NotebookPen,
 		},
 		{
 			to: "/organizaciones/$id/tareas",
 			etiqueta: "Tareas",
 			descripcion: "Todas las tareas de la organización.",
-			Icono: ListTodo,
 		},
 		{
 			to: "/organizaciones/$id/metricas",
 			etiqueta: "Métricas",
 			descripcion: "Avance y rendimiento del trabajo en el tiempo.",
-			Icono: ChartColumn,
 		},
 		{
 			to: "/organizaciones/$id/miembros",
 			etiqueta: "Miembros",
 			descripcion: "Invita y gestiona a las personas de la organización.",
-			Icono: Contact,
 		},
 	] as const;
 	// Roles, tags, plantillas y los ajustes generales van juntos en «Ajustes».
@@ -133,11 +119,8 @@ export function OrganizacionLayout({ id }: { id: number }) {
 			</header>
 
 			<div className="space-y-2">
-				<NavDesplazable
-					etiqueta="Secciones de la organización"
-					className="gap-1.5 pb-1"
-				>
-					{secciones.map(({ to, etiqueta, descripcion, Icono }) => (
+				<Pestanas etiqueta="Secciones de la organización">
+					{secciones.map(({ to, etiqueta }) => (
 						<Link
 							key={to}
 							to={to}
@@ -145,29 +128,25 @@ export function OrganizacionLayout({ id }: { id: number }) {
 							activeOptions={
 								to === "/organizaciones/$id" ? { exact: true } : undefined
 							}
-							title={descripcion}
-							{...pildora}
+							{...pestanaProps}
 						>
-							<Icono aria-hidden className="size-4" />
 							{etiqueta}
 						</Link>
 					))}
 					<Link
 						to={ajustes[0].to}
 						params={params}
-						title="Roles, tags, plantillas y configuración general."
 						aria-current={enAjustes ? "page" : undefined}
 						className={cn(
-							pildora.className,
+							pestanaProps.className,
 							enAjustes
-								? pildora.activeProps.className
-								: pildora.inactiveProps.className,
+								? pestanaProps.activeProps.className
+								: pestanaProps.inactiveProps.className,
 						)}
 					>
-						<Settings aria-hidden className="size-4" />
 						Ajustes
 					</Link>
-				</NavDesplazable>
+				</Pestanas>
 				{activa && <p className="text-sm text-tinta-tenue">{activa}</p>}
 			</div>
 

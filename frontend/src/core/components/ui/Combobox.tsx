@@ -73,6 +73,7 @@ export function Combobox<T extends string | number>(props: ComboboxProps<T>) {
 	const boton = useRef<HTMLButtonElement>(null);
 	const lista = useRef<HTMLDivElement>(null);
 	const buscador = useRef<HTMLInputElement>(null);
+	const listaOpciones = useRef<HTMLDivElement>(null);
 
 	const seleccionados: T[] = props.multiple
 		? props.valor
@@ -92,10 +93,16 @@ export function Combobox<T extends string | number>(props: ComboboxProps<T>) {
 	if (visibles[indice]) idActivo = idOpcion(visibles[indice]);
 	else if (conCrear) idActivo = idCrear;
 
+	/** Desde el teclado, además, la deja a la vista (con el ratón movería la lista bajo el cursor). */
+	const activar = (i: number) => {
+		setActivo(i);
+		listaOpciones.current?.children[i]?.scrollIntoView({ block: "nearest" });
+	};
+
 	const crear = () => {
 		onCrear?.(texto.trim());
 		setTexto("");
-		setActivo(0);
+		activar(0);
 	};
 
 	const elegir = (opcion: OpcionCombobox<T> | undefined) => {
@@ -117,6 +124,7 @@ export function Combobox<T extends string | number>(props: ComboboxProps<T>) {
 	const alAbrir = (e: ToggleEvent<HTMLDivElement>) => {
 		if (e.newState !== "open" || !boton.current) return;
 		ajustarAPantalla(e.currentTarget, boton.current);
+		activar(0);
 		buscador.current?.focus();
 	};
 
@@ -164,13 +172,13 @@ export function Combobox<T extends string | number>(props: ComboboxProps<T>) {
 					value={texto}
 					onChange={(e) => {
 						setTexto(e.target.value);
-						setActivo(0);
+						activar(0);
 					}}
 					onKeyDown={(e) => {
 						if ((e.key === "ArrowDown" || e.key === "ArrowUp") && total > 0) {
 							e.preventDefault();
 							const paso = e.key === "ArrowDown" ? 1 : -1;
-							setActivo((indice + paso + total) % total);
+							activar((indice + paso + total) % total);
 						} else if (e.key === "Enter") {
 							e.preventDefault();
 							if (visibles[indice]) elegir(visibles[indice]);
@@ -180,6 +188,7 @@ export function Combobox<T extends string | number>(props: ComboboxProps<T>) {
 					className="mb-1 h-8 w-full rounded-md bg-transparent px-2 text-sm text-tinta outline-none placeholder:text-tinta-tenue"
 				/>
 				<div
+					ref={listaOpciones}
 					id={`${id}-opciones`}
 					role="listbox"
 					aria-label={label}

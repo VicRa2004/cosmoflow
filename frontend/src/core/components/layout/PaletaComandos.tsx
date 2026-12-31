@@ -17,6 +17,7 @@ import {
 	type SetStateAction,
 	useEffect,
 	useId,
+	useRef,
 	useState,
 } from "react";
 import { usePermisos } from "@/core/auth/usePermisos";
@@ -69,6 +70,7 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 	const [texto, setTexto] = useState("");
 	const [activo, setActivo] = useState(0);
 	const idLista = useId();
+	const lista = useRef<HTMLDivElement>(null);
 	const verOrganizaciones = puede("organizaciones:leer");
 	const { data: organizaciones } = useOrganizacionesQuery({
 		pagina: 1,
@@ -215,6 +217,12 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 	];
 	const indice = Math.min(activo, comandos.length - 1);
 
+	/** Desde el teclado, además, la deja a la vista (con el ratón movería la lista bajo el cursor). */
+	const activar = (i: number) => {
+		setActivo(i);
+		lista.current?.children[i]?.scrollIntoView({ block: "nearest" });
+	};
+
 	const elegir = (comando: Comando | undefined) => {
 		if (!comando) return;
 		onElegido();
@@ -238,7 +246,7 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 				value={texto}
 				onChange={(e) => {
 					setTexto(e.target.value);
-					setActivo(0);
+					activar(0);
 				}}
 				onKeyDown={(e) => {
 					if (
@@ -247,14 +255,19 @@ function ListaComandos({ onElegido }: { onElegido: () => void }) {
 					) {
 						e.preventDefault();
 						const paso = e.key === "ArrowDown" ? 1 : -1;
-						setActivo((indice + paso + comandos.length) % comandos.length);
+						activar((indice + paso + comandos.length) % comandos.length);
 					} else if (e.key === "Enter") {
 						e.preventDefault();
 						elegir(comandos[indice]);
 					}
 				}}
 			/>
-			<div id={idLista} role="listbox" className="max-h-80 overflow-y-auto">
+			<div
+				ref={lista}
+				id={idLista}
+				role="listbox"
+				className="max-h-80 overflow-y-auto"
+			>
 				{comandos.map((comando, i) => (
 					// biome-ignore lint/a11y/useKeyWithClickEvents: el teclado se maneja desde el input (combobox)
 					<div

@@ -12,7 +12,7 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - API de tickets de soporte: alta, listado y detalle, respuestas y notas internas, adjuntos, estados con historial, cierre automático a los 7 días, reapertura por el cliente hasta 14 días y conversión o vínculo con tareas.
 - Tiempo real (SSE) extendido en API y web a **notificaciones**, **notas** y **recordatorios** mediante una única conexión e invalidación selectiva por recurso.
 - Sidebar web con organizaciones desplegables, proyectos fijados (hasta 5 visibles), selector de organización y popover de secciones en modo colapsado.
-- Páginas propias para **Organización** (resumen, notas, tareas, menú lateral y pestañas píldora) y **Proyecto** (vistas Lista, Tablero, Calendario y Línea de tiempo con arrastre).
+- Páginas propias para **Organización** (resumen, notas, tareas, menú lateral y pestañas) y **Proyecto** (vistas Lista, Tablero, Calendario y Línea de tiempo con arrastre).
 - Métricas de tareas en API y web (**Mis métricas** y apartado de **Métricas** por organización) con marcas de inicio, revisión y fin.
 - App móvil y cliente de escritorio: resumen de organización, proyectos fijados (compartidos con la web), página de proyecto con sus vistas (lista, tablero y calendario; en escritorio también línea de tiempo) y métricas personales y de organización.
 - Pestaña **Todas** en Pendientes (web, móvil y escritorio) para separar lo asignado directamente del resto de tareas visibles.
@@ -28,6 +28,8 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - Tablas en Markdown de notas y tareas con bordes más visibles y encabezado destacado.
 - Web más rápida: los archivos de la aplicación se sirven comprimidos y quedan en la caché del navegador.
 - Web: barra de formato y menú de acciones de las notas rehechos para móvil; filtros de Tareas plegados en móvil; el botón de completar queda siempre a la vista en las tablas de tareas.
+- Web: las pestañas de la organización usan el mismo estilo que el resto (subrayado, sin iconos).
+- Web: los encabezados de notas y tareas se ven igual al editar y al leer, siempre por debajo del título.
 - Página de privacidad actualizada para declarar archivos adjuntos y unificación del logo en el login móvil.
 
 ### Seguridad
@@ -36,6 +38,9 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 
 ### Corregido
 - Web: salir de una tarea con cambios sin guardar ya pide confirmación.
+- Web: abrir una organización a la que no se tiene acceso muestra un aviso claro en lugar de «Algo salió mal».
+- Web: en la paleta `Ctrl+K` y en los selectores con buscador, la opción elegida con las flechas queda siempre a la vista.
+- Web: en tablet y móvil, las tablas de Usuarios y Auditoría ya no esconden las acciones, y Usuarios muestra el rol y el estado.
 - Web: en móvil, la pestaña activa podía quedar fuera de la vista, y el título de la página de privacidad también.
 - Cliente de escritorio: crear una tarea dentro de un equipo o proyecto daba error.
 - Los proyectos fijados que se borran (o a los que se pierde el acceso) ya no ocupan uno de los 5 lugares. Se conservan y vuelven si el proyecto se restaura y hay sitio.
