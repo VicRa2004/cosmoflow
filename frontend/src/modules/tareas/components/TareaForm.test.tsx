@@ -26,6 +26,13 @@ vi.mock("../api/tareasApi", async (importOriginal) => {
 		},
 	};
 });
+const bloqueo = vi.hoisted(() => ({ sinGuardar: (): boolean => false }));
+vi.mock("@/core/components/form/AvisoSinGuardar", () => ({
+	AvisoSinGuardar: (props: { sinGuardar: () => boolean }) => {
+		bloqueo.sinGuardar = props.sinGuardar;
+		return null;
+	},
+}));
 vi.mock("sonner", () => ({ toast: mocksToast }));
 vi.mock("./EditorTarea", () => ({
 	EditorTarea: () => <div data-testid="editor-tarea-stub" />,
@@ -203,5 +210,27 @@ describe("TareaForm", () => {
 		const datosActualizados = mocksTareasApi.actualizar.mock.calls[0]?.[1];
 		expect(datosActualizados).not.toHaveProperty("responsableIds");
 		expect(onGuardado).toHaveBeenCalledTimes(1);
+	});
+
+	it("avisa de cambios sin guardar solo si los hay, también tras Ctrl+S", async () => {
+		mocksTareasApi.actualizar.mockResolvedValue(tareaInicial);
+		renderConQuery(
+			<TareaForm
+				inicial={tareaInicial}
+				onGuardado={vi.fn()}
+				onVolver={vi.fn()}
+			/>,
+		);
+		const titulo = screen.getByLabelText("Título");
+		expect(bloqueo.sinGuardar()).toBe(false);
+
+		fireEvent.change(titulo, { target: { value: "Otro título" } });
+		expect(bloqueo.sinGuardar()).toBe(true);
+
+		fireEvent.keyDown(document, { key: "s", ctrlKey: true });
+		await waitFor(() => expect(bloqueo.sinGuardar()).toBe(false));
+
+		fireEvent.change(titulo, { target: { value: "Otro más" } });
+		expect(bloqueo.sinGuardar()).toBe(true);
 	});
 });

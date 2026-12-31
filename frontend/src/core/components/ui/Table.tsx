@@ -37,6 +37,13 @@ export interface Columna<T> {
 	className?: string;
 }
 
+/**
+ * `className` de la columna con la acción principal: queda a la vista aunque la tabla se desplace.
+ * El fondo es opaco (lo tapado no se transparenta) y el degradado suaviza el corte.
+ */
+export const columnaFija =
+	"sticky right-0 whitespace-nowrap bg-superficie text-right transition-colors group-hover/fila:bg-[color-mix(in_oklab,var(--elevada)_50%,var(--superficie))] before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-4 before:bg-inherit before:[mask-image:linear-gradient(to_left,black,transparent)]";
+
 export interface TablaProps<T> {
 	columnas: Columna<T>[];
 	/** Lista simple o página del backend (entonces muestra la paginación). */
@@ -98,7 +105,7 @@ export function Tabla<T>({
 									key={i}
 									scope="col"
 									className={cn(
-										"h-9 whitespace-nowrap px-4 font-medium",
+										"h-9 whitespace-nowrap px-3 font-medium",
 										columna.className,
 									)}
 								>
@@ -118,7 +125,7 @@ export function Tabla<T>({
 										// biome-ignore lint/suspicious/noArrayIndexKey: las columnas son fijas
 										key={i}
 										className={cn(
-											"px-4 py-3 text-tinta-suave",
+											"px-3 py-3 text-tinta-suave",
 											columna.className,
 										)}
 									>
@@ -144,7 +151,7 @@ export function Tabla<T>({
  */
 export function AccionesFila({ children }: { children: ReactNode }) {
 	return (
-		<div className="flex justify-end gap-1 opacity-0 group-focus-within/fila:opacity-100 group-hover/fila:opacity-100 [@media(hover:none)]:opacity-100">
+		<div className="flex justify-end opacity-0 group-focus-within/fila:opacity-100 group-hover/fila:opacity-100 [@media(hover:hover)]:[&>button]:px-2 [@media(hover:none)]:gap-1 [@media(hover:none)]:opacity-100">
 			{children}
 		</div>
 	);

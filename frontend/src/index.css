@@ -257,6 +257,44 @@
 	}
 }
 
+/* Filas que se desplazan a lo ancho: el borde se desvanece mientras quede contenido por ese lado. */
+@property --desvanecer-inicio {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+@property --desvanecer-fin {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+.desvanecer-bordes {
+	scroll-padding-inline: 2.5rem;
+	mask:
+		linear-gradient(black, black) no-clip subtract,
+		linear-gradient(to right, black, transparent) 0 0 / var(--desvanecer-inicio)
+		100% no-repeat no-clip,
+		linear-gradient(to right, transparent, black) 100% 0 / var(--desvanecer-fin)
+		100% no-repeat no-clip;
+	animation:
+		desvanecer-inicio linear both,
+		desvanecer-fin linear both;
+	animation-timeline: scroll(self inline);
+	animation-range:
+		0 2.5rem,
+		calc(100% - 2.5rem) 100%;
+}
+@keyframes desvanecer-inicio {
+	to {
+		--desvanecer-inicio: 2.5rem;
+	}
+}
+@keyframes desvanecer-fin {
+	from {
+		--desvanecer-fin: 2.5rem;
+	}
+}
+
 /* Editor de tareas y notas (Milkdown Crepe, `EditorMarkdown`): su tema sale de los tokens. */
 .editor-markdown .milkdown {
 	--crepe-color-background: var(--fondo);
@@ -300,6 +338,55 @@
 .editor-markdown .milkdown .ProseMirror p {
 	color: var(--md-color);
 	line-height: var(--md-interlineado);
+}
+
+/*
+ * Barra de formato (al seleccionar texto). Por encima de la cabecera (z-30) y del menú
+ * lateral (z-40), que la tapaban; Crepe pinta sus iconos con el color de los bordes y parecían deshabilitados.
+ */
+.editor-markdown .milkdown .milkdown-toolbar {
+	z-index: 45;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	border: 1px solid var(--borde);
+}
+.editor-markdown .milkdown .milkdown-toolbar .toolbar-item {
+	display: grid;
+	place-items: center;
+	margin: 0;
+	border-radius: 6px;
+}
+.editor-markdown .milkdown .milkdown-toolbar .toolbar-item svg {
+	width: 20px;
+	height: 20px;
+	color: var(--tinta-suave);
+	fill: var(--tinta-suave);
+}
+.editor-markdown .milkdown .milkdown-toolbar .toolbar-item.active {
+	background: var(--elevada);
+}
+.editor-markdown .milkdown .milkdown-toolbar .toolbar-item.active svg {
+	color: var(--crepe-color-primary);
+	fill: var(--crepe-color-primary);
+}
+.editor-markdown .milkdown .milkdown-toolbar .divider {
+	margin: 0 4px;
+	background: var(--borde);
+}
+/* En móvil, anclada abajo sobre el teclado (`useAlturaTeclado`): flotando chocaba con el menú de selección del sistema. */
+@media (max-width: 767px) {
+	.editor-markdown .milkdown .milkdown-toolbar {
+		position: fixed;
+		inset: auto 0 var(--teclado, 0px) 0 !important;
+		justify-content: space-around;
+		border-width: 1px 0 0;
+		border-radius: 0;
+	}
+	.editor-markdown .milkdown .milkdown-toolbar .toolbar-item {
+		width: 44px;
+		height: 44px;
+	}
 }
 
 /* Tareas marcadas en el editor: casilla índigo y texto suavemente tachado. */

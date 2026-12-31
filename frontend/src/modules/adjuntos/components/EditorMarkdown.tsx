@@ -34,6 +34,7 @@ import {
 	type Mencionable,
 	marcarEnlaces,
 } from "../editor/pluginMenciones";
+import { useAlturaTeclado } from "../editor/useAlturaTeclado";
 import { useMenuEditor } from "../editor/useMenuEditor";
 import { reglaWikilink, useWikilinks } from "../editor/useWikilinks";
 import {
@@ -84,6 +85,7 @@ export function EditorMarkdown({
 }: EditorMarkdownProps) {
 	const campo = useFieldContext<string>();
 	const raiz = useRef<HTMLFieldSetElement>(null);
+	useAlturaTeclado(raiz);
 	const ctxRef = useRef<Ctx | null>(null);
 	const tocadoRef = useRef(false);
 	const subir = useSubirAdjuntoMutation(ambito);
@@ -248,19 +250,22 @@ export function EditorMarkdown({
 		crepe.editor.use(reglaWikilink).use(enlacesPegables).use(pluginBusqueda);
 		configurarListas(crepe.editor);
 		marcarEnlaces(crepe.editor);
+		let ultimo: string;
+		const avisar = (markdown: string) => {
+			// Enfocar sin escribir no es un cambio, aunque Crepe haya normalizado el texto.
+			if (markdown === ultimo) return;
+			ultimo = markdown;
+			if (tocadoRef.current) cambiarRef.current(restaurarWikilinks(markdown));
+		};
 		crepe.on((api) =>
-			api.markdownUpdated((_ctx, markdown) => {
-				if (tocadoRef.current) cambiarRef.current(restaurarWikilinks(markdown));
-			}),
+			api.markdownUpdated((_ctx, markdown) => avisar(markdown)),
 		);
 		const creado = crepe.create();
-		// Milkdown avisa con 200 ms de retraso: al salir se recoge lo último escrito.
+		// Milkdown avisa con 200 ms de retraso: al salir (o perder el foco) se recoge lo último escrito.
 		creado.then(() => {
 			ctxRef.current = crepe.editor.ctx;
-			volcarRef.current = () => {
-				if (tocadoRef.current)
-					cambiarRef.current(restaurarWikilinks(crepe.getMarkdown()));
-			};
+			ultimo = crepe.getMarkdown();
+			volcarRef.current = () => avisar(crepe.getMarkdown());
 		});
 		return () => {
 			contenedor?.removeEventListener("keydown", onTecla);
@@ -283,6 +288,7 @@ export function EditorMarkdown({
 			/>
 			<fieldset
 				ref={raiz}
+				onBlur={() => volcarRef.current?.()}
 				aria-label={label}
 				className={cn("editor-markdown min-w-0", className)}
 			/>

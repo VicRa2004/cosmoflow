@@ -1,4 +1,5 @@
-import { Pin, Search } from "lucide-react";
+import { Pin, Search, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/core/components/ui/Button";
 import { Input } from "@/core/components/ui/Input";
 import { Select } from "@/core/components/ui/Select";
@@ -24,12 +25,17 @@ function FiltroResponsable({
 	proyectoId,
 	valor,
 	onChange,
+	className,
 }: Required<Pick<ContextoTareaSearch, "organizacionId">> &
-	ContextoTareaSearch & { valor: string; onChange: (valor: string) => void }) {
+	ContextoTareaSearch & {
+		valor: string;
+		onChange: (valor: string) => void;
+		className: string;
+	}) {
 	const miembros = useMiembrosDestino(organizacionId, equipoId, proyectoId);
 	if (miembros.length === 0) return null;
 	return (
-		<div className="w-full sm:w-48">
+		<div className={className}>
 			<Select
 				aria-label="Filtrar por responsable"
 				value={valor}
@@ -93,13 +99,43 @@ export function BarraFiltrosTareas({
 	onToggleFijadas,
 }: BarraFiltrosTareasProps) {
 	const { organizacionId, equipoId, proyectoId } = contexto;
+	// En móvil solo la búsqueda queda a la vista; lo demás, tras «Filtros».
+	const [abierto, setAbierto] = useState(false);
+	const enMovil = `${abierto ? "" : "max-sm:hidden"} w-full`;
+	const activos = [
+		// «Pendiente» es el estado de partida.
+		enLista && !porRevisar && estado !== "pendiente",
+		tagId,
+		responsableId,
+		soloFijadas,
+	].filter(Boolean).length;
 
 	return (
-		<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-			<div className={incrustada ? "hidden" : "w-full sm:w-56"}>
+		<div className="flex flex-wrap items-center gap-2">
+			<div className="relative min-w-40 flex-1">
+				<Input
+					aria-label="Buscar por título"
+					placeholder="Buscar por título..."
+					value={busqueda}
+					onChange={(e) => onCambioBusqueda(e.target.value)}
+					className="pl-9"
+				/>
+				<Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-tinta-tenue" />
+			</div>
+			<Button
+				variant={abierto || activos > 0 ? "secondary" : "outline"}
+				aria-expanded={abierto}
+				onClick={() => setAbierto((v) => !v)}
+				className="sm:hidden"
+			>
+				<SlidersHorizontal className="h-4 w-4" />
+				Filtros
+				{activos > 0 ? ` (${activos})` : ""}
+			</Button>
+			<div className={incrustada ? "hidden" : `${enMovil} sm:w-56`}>
 				<SelectorContextoTareas valor={contexto} onChange={onCambioContexto} />
 			</div>
-			<div className={!enLista || porRevisar ? "hidden" : "w-full sm:w-44"}>
+			<div className={!enLista || porRevisar ? "hidden" : `${enMovil} sm:w-44`}>
 				<Select
 					aria-label="Filtrar por estado"
 					value={estado}
@@ -114,7 +150,7 @@ export function BarraFiltrosTareas({
 				</Select>
 			</div>
 			{tags.length > 0 && (
-				<div className="w-full sm:w-40">
+				<div className={`${enMovil} sm:w-40`}>
 					<Select
 						aria-label="Filtrar por tag"
 						value={tagId}
@@ -132,6 +168,7 @@ export function BarraFiltrosTareas({
 			)}
 			{enContexto && organizacionId && (
 				<FiltroResponsable
+					className={`${enMovil} sm:w-48`}
 					organizacionId={organizacionId}
 					equipoId={equipoId}
 					proyectoId={proyectoId}
@@ -139,18 +176,8 @@ export function BarraFiltrosTareas({
 					onChange={onCambioResponsable}
 				/>
 			)}
-			<div className="relative w-full sm:w-64">
-				<Input
-					aria-label="Buscar por título"
-					placeholder="Buscar por título..."
-					value={busqueda}
-					onChange={(e) => onCambioBusqueda(e.target.value)}
-					className="pl-9"
-				/>
-				<Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-tinta-tenue" />
-			</div>
 			{enLista && (
-				<div className="w-full sm:w-52">
+				<div className={`${enMovil} sm:w-48`}>
 					<Select
 						aria-label="Ordenar tareas"
 						className="truncate"
@@ -169,6 +196,7 @@ export function BarraFiltrosTareas({
 				variant={soloFijadas ? "secondary" : "outline"}
 				aria-pressed={soloFijadas}
 				onClick={onToggleFijadas}
+				className={abierto ? undefined : "max-sm:hidden"}
 			>
 				<Pin className="h-4 w-4" />
 				Fijadas

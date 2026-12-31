@@ -25,7 +25,7 @@ const MUESTRA = [
 /** Acceso: panel de marca a la izquierda (desde `lg`) y formulario a la derecha. */
 export function AuthLayout({ children, title, subtitle }: AuthLayoutProps) {
 	return (
-		<div className="flex min-h-screen bg-fondo">
+		<div className="flex min-h-screen shrink-0 bg-fondo">
 			<aside className="relative hidden w-[46%] max-w-2xl flex-col gap-16 overflow-hidden bg-lateral p-12 text-lateral-tinta [color-scheme:dark] lg:flex">
 				<div
 					aria-hidden

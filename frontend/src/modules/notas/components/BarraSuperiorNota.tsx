@@ -32,7 +32,10 @@ interface BarraSuperiorNotaProps {
 	onCifrar?: () => void;
 }
 
-/** Barra superior del editor de nota: navegación, ruta, métricas, índice y acciones. */
+/**
+ * Barra superior del editor de nota: navegación, ruta, métricas, índice y acciones.
+ * Se adapta a su propio ancho (`@xl`), no al de la ventana: el menú lateral le quita sitio.
+ */
 export function BarraSuperiorNota({
 	inicial,
 	ruta,
@@ -55,28 +58,28 @@ export function BarraSuperiorNota({
 			: `${estadisticas.palabras} palabras`;
 
 	return (
-		<div className="space-y-1.5">
+		<div className="@container space-y-1.5">
 			<div className="flex min-h-9 items-center justify-between gap-2">
 				<div className="flex min-w-0 items-center gap-2">
 					<Button
 						variant="ghost"
 						size="sm"
 						onClick={onVolver}
-						className="-ml-2 shrink-0 px-2 sm:ml-0 sm:px-3"
+						className="-ml-2.5"
 					>
 						<ArrowLeft className="h-4 w-4" />
 						Volver
 					</Button>
 					{ruta.length > 0 && (
-						<p className="hidden truncate text-sm text-tinta-tenue sm:block">
+						<p className="hidden truncate text-sm text-tinta-tenue @xl:block">
 							{ruta.join(" › ")}
 						</p>
 					)}
 				</div>
-				<div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+				<div className="flex shrink-0 items-center gap-1">
 					<output
 						title={`${estadisticas.palabras} palabras · ${estadisticas.caracteres} caracteres`}
-						className="hidden pr-1 text-xs tabular-nums text-tinta-tenue md:block"
+						className="hidden pr-1 text-xs tabular-nums text-tinta-tenue @xl:block"
 					>
 						{resumen}
 					</output>
@@ -129,7 +132,7 @@ export function BarraSuperiorNota({
 				</div>
 			</div>
 			{(ruta.length > 0 || estadisticas.palabras > 0) && (
-				<div className="flex items-center justify-between gap-2 text-xs text-tinta-tenue sm:hidden">
+				<div className="flex items-center justify-between gap-2 text-xs text-tinta-tenue @xl:hidden">
 					<p className="min-w-0 truncate">{ruta.join(" › ")}</p>
 					{estadisticas.palabras > 0 && (
 						<span className="shrink-0 tabular-nums">{resumen}</span>

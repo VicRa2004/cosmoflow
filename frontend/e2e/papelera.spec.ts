@@ -33,6 +33,7 @@ test.describe("Papelera", () => {
 		// 2. Enviar nota a la papelera desde /notas/$id.
 		await page.goto(`/notas/${notaId}`);
 		await expect(page.getByLabel("Título")).toHaveValue(tituloNota);
+		await page.getByRole("button", { name: "Acciones de la nota" }).click();
 		await page.getByRole("button", { name: "Eliminar", exact: true }).click();
 
 		const dialogoNota = page.getByRole("dialog");

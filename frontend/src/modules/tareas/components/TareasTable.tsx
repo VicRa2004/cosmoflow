@@ -4,6 +4,7 @@ import { Button } from "@/core/components/ui/Button";
 import {
 	AccionesFila,
 	type Columna,
+	columnaFija,
 	type Pagina,
 	Tabla,
 } from "@/core/components/ui/Table";
@@ -120,7 +121,7 @@ export function TareasTable({
 			? [
 					{
 						cabecera: "Dónde",
-						className: "whitespace-nowrap",
+						className: "min-w-36",
 						celda: (fila: TareaDto) =>
 							esCompartida(fila) && <DondeTarea tarea={fila} />,
 					},
@@ -165,7 +166,7 @@ export function TareasTable({
 		},
 		{
 			cabecera: <span className="sr-only">Acciones</span>,
-			className: "whitespace-nowrap text-right",
+			className: "whitespace-nowrap pr-0 text-right",
 			celda: (fila) => (
 				<AccionesFila>
 					{onFijar && (
@@ -218,7 +219,7 @@ export function TareasTable({
 		},
 		{
 			cabecera: <span className="sr-only">Acción</span>,
-			className: "text-right",
+			className: columnaFija,
 			celda: (fila) => <BotonCompletar tarea={fila} />,
 		},
 	];

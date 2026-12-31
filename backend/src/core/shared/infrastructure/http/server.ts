@@ -9,7 +9,6 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { openApiConfig } from "@/core/config/openapi";
 import { env } from "@/core/config/env";
 import { prisma } from "@/core/config/prisma";
-import { serveStatic } from "@hono/bun";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -18,6 +17,7 @@ import { CODIGOS_ERROR } from "@/core/shared/domain/error/codigosError";
 import { contexto } from "@/core/shared/infrastructure/contexto";
 import { container } from "@/core/shared/infrastructure/di/container";
 import { log } from "@/core/shared/infrastructure/logger";
+import { servirFrontend } from "@/core/shared/infrastructure/http/estaticos";
 import { rateLimit } from "@/core/shared/infrastructure/http/rateLimit";
 import { responderError } from "@/core/shared/infrastructure/http/respuestaError";
 import {
@@ -185,36 +185,7 @@ if (
 	(env.NODE_ENV === "prod" || process.env.SERVE_FRONTEND === "true") &&
 	existsSync(frontendDistPath)
 ) {
-	const relativeDist = path.relative(process.cwd(), frontendDistPath);
-
-	// Servir archivos estáticos generados por Vite (assets, imágenes, etc.)
-	app.use("/*", serveStatic({ root: relativeDist }));
-
-	// Fallback para navegación SPA en rutas cliente
-	app.get("*", async (c) => {
-		const reqPath = c.req.path;
-		if (
-			reqPath.startsWith("/api") ||
-			reqPath.startsWith("/.well-known") ||
-			reqPath.startsWith("/mcp") ||
-			reqPath.startsWith("/docs") ||
-			reqPath.startsWith("/openapi") ||
-			reqPath.startsWith("/api-docs")
-		) {
-			return c.notFound();
-		}
-
-		const indexPath = path.join(frontendDistPath, "index.html");
-		if (existsSync(indexPath)) {
-			return new Response(Bun.file(indexPath), {
-				headers: {
-					"Content-Type": "text/html; charset=utf-8",
-				},
-			});
-		}
-
-		return c.notFound();
-	});
+	servirFrontend(app, frontendDistPath);
 }
 
 export { app };

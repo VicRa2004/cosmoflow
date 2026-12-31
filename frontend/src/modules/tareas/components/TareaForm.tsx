@@ -1,7 +1,8 @@
 import { ArrowLeft, FolderInput } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/core/components/ui/Button";
 import { Kbd } from "@/core/components/ui/Kbd";
+import { AvisoSinGuardar } from "@/core/components/form/AvisoSinGuardar";
 import { useAppForm } from "@/core/components/form/useAppForm";
 import { useAtajoGuardar } from "@/core/components/form/useAtajoGuardar";
 import type { PlantillaTareaDto } from "@/modules/plantillas/api/plantillasApi";
@@ -56,6 +57,7 @@ export function TareaForm({
 	const crear = useCrearTareaMutation();
 	const actualizar = useActualizarTareaMutation();
 	const [moviendo, setMoviendo] = useState(false);
+	const guardado = useRef("");
 	const equipoId = inicial ? inicial.equipoId : contexto?.equipoId;
 	const proyectoId = inicial ? inicial.proyectoId : contexto?.proyectoId;
 	const organizacionId =
@@ -94,9 +96,17 @@ export function TareaForm({
 					destino ? { ...datos, ...destino, responsableIds } : datos,
 				);
 			}
+			guardado.current = JSON.stringify(value);
 			if (!meta.quedarse) onGuardado();
 		},
 	});
+	const sinGuardar = () => {
+		const actual = JSON.stringify(form.state.values);
+		return (
+			actual !== guardado.current &&
+			actual !== JSON.stringify(form.options.defaultValues)
+		);
+	};
 	useAtajoGuardar(() => {
 		if (!form.state.isSubmitting)
 			form.handleSubmit({ quedarse: !!inicial }).catch(() => {});
@@ -283,6 +293,10 @@ export function TareaForm({
 					)}
 				</form.AppField>
 			</form.Formulario>
+			<AvisoSinGuardar
+				sinGuardar={sinGuardar}
+				mensaje="Los cambios de esta tarea se perderán."
+			/>
 			{inicial && (
 				<MoverTareaDialog
 					tarea={inicial}

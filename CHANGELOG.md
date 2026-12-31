@@ -26,6 +26,8 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 ### Cambiado
 - Rediseño móvil en tablas web, editor de notas (corrección de listas con `Backspace` y menú contextual) y navegación.
 - Tablas en Markdown de notas y tareas con bordes más visibles y encabezado destacado.
+- Web más rápida: los archivos de la aplicación se sirven comprimidos y quedan en la caché del navegador.
+- Web: barra de formato y menú de acciones de las notas rehechos para móvil; filtros de Tareas plegados en móvil; el botón de completar queda siempre a la vista en las tablas de tareas.
 - Página de privacidad actualizada para declarar archivos adjuntos y unificación del logo en el login móvil.
 
 ### Seguridad
@@ -33,6 +35,8 @@ Consulta la política completa en [docs/actualizaciones.md](docs/actualizaciones
 - El rol `USUARIO` ya no puede listar a los demás usuarios: exponía el nombre y el email de todos (migración incluida).
 
 ### Corregido
+- Web: salir de una tarea con cambios sin guardar ya pide confirmación.
+- Web: en móvil, la pestaña activa podía quedar fuera de la vista, y el título de la página de privacidad también.
 - Cliente de escritorio: crear una tarea dentro de un equipo o proyecto daba error.
 - Los proyectos fijados que se borran (o a los que se pierde el acceso) ya no ocupan uno de los 5 lugares. Se conservan y vuelven si el proyecto se restaura y hay sitio.
 - Tiempo real: al recargar la página, la conexión nueva podía dejar de recibir avisos a los pocos segundos.

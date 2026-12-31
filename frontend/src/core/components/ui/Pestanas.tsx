@@ -1,4 +1,41 @@
-import type { ReactNode } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useRef } from "react";
+import { cn } from "@/core/utils/cn";
+
+/** Fila de enlaces que se desplaza a lo ancho: deja a la vista el activo (`aria-current`). */
+export function NavDesplazable({
+	etiqueta,
+	className,
+	children,
+}: {
+	etiqueta: string;
+	className?: string;
+	children: ReactNode;
+}) {
+	const nav = useRef<HTMLElement>(null);
+	const ruta = useLocation({ select: (l) => l.pathname });
+	// biome-ignore lint/correctness/useExhaustiveDependencies: al cambiar de ruta cambia el activo.
+	useEffect(() => {
+		const activo = nav.current?.querySelector<HTMLElement>(
+			"[aria-current=page]",
+		);
+		if (!nav.current || !activo) return;
+		nav.current.scrollLeft =
+			activo.offsetLeft - (nav.current.clientWidth - activo.offsetWidth) / 2;
+	}, [ruta]);
+	return (
+		<nav
+			ref={nav}
+			aria-label={etiqueta}
+			className={cn(
+				"desvanecer-bordes relative flex overflow-x-auto overscroll-x-contain",
+				className,
+			)}
+		>
+			{children}
+		</nav>
+	);
+}
 
 /** Barra de pestañas de una página dividida en secciones (cada pestaña es un `<Link>` con `pestanaProps`). */
 export function Pestanas({
@@ -9,12 +46,12 @@ export function Pestanas({
 	children: ReactNode;
 }) {
 	return (
-		<nav
-			aria-label={etiqueta}
-			className="flex gap-x-1 overflow-x-auto overscroll-x-contain border-b border-borde"
+		<NavDesplazable
+			etiqueta={etiqueta}
+			className="gap-x-1 border-b border-borde"
 		>
 			{children}
-		</nav>
+		</NavDesplazable>
 	);
 }
 

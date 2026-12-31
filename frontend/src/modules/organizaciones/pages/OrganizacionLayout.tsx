@@ -10,7 +10,11 @@ import {
 	Users,
 } from "lucide-react";
 import { Badge } from "@/core/components/ui/Badge";
-import { Pestanas, pestanaProps } from "@/core/components/ui/Pestanas";
+import {
+	NavDesplazable,
+	Pestanas,
+	pestanaProps,
+} from "@/core/components/ui/Pestanas";
 import { Spinner } from "@/core/components/ui/Spinner";
 import { cn } from "@/core/utils/cn";
 import { AvatarOrganizacion } from "../components/AvatarOrganizacion";
@@ -129,9 +133,9 @@ export function OrganizacionLayout({ id }: { id: number }) {
 			</header>
 
 			<div className="space-y-2">
-				<nav
-					aria-label="Secciones de la organización"
-					className="flex gap-1.5 overflow-x-auto pb-1"
+				<NavDesplazable
+					etiqueta="Secciones de la organización"
+					className="gap-1.5 pb-1"
 				>
 					{secciones.map(({ to, etiqueta, descripcion, Icono }) => (
 						<Link
@@ -163,7 +167,7 @@ export function OrganizacionLayout({ id }: { id: number }) {
 						<Settings aria-hidden className="size-4" />
 						Ajustes
 					</Link>
-				</nav>
+				</NavDesplazable>
 				{activa && <p className="text-sm text-tinta-tenue">{activa}</p>}
 			</div>
 

@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { PuntoColor } from "@/core/components/ui/PuntoColor";
-import { type Columna, Tabla } from "@/core/components/ui/Table";
+import { type Columna, columnaFija, Tabla } from "@/core/components/ui/Table";
 import { TagsBadges } from "@/modules/tags/components/TagsBadges";
 import type { TareaDto } from "../api/tareasApi";
 import type { useTareasQuery } from "../hooks/useTareasQuery";
@@ -56,7 +56,7 @@ export function TablaPendientes({
 		},
 		{
 			cabecera: "Dónde",
-			className: "whitespace-nowrap",
+			className: "min-w-36",
 			celda: (fila) =>
 				esCompartida(fila) ? (
 					<DondeTarea tarea={fila} />
@@ -98,7 +98,7 @@ export function TablaPendientes({
 		},
 		{
 			cabecera: <span className="sr-only">Acción</span>,
-			className: "whitespace-nowrap text-right",
+			className: columnaFija,
 			celda: (fila) => <BotonCompletar tarea={fila} />,
 		},
 	];
