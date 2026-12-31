@@ -49,6 +49,18 @@ export async function iniciarSesion(
 	email: string,
 	password = "SecurePass123!",
 ): Promise<void> {
+	// El saludo de fiestas (`Navidad.tsx`) es modal y se traga clics: se da por visto.
+	await page.addInitScript(() => {
+		const anio = new Date().getFullYear();
+		for (const fiesta of [
+			`navidad-${anio}`,
+			`anio-nuevo-${anio}`,
+			`anio-nuevo-${anio + 1}`,
+		]) {
+			localStorage.setItem(`saludo-fiestas-${fiesta}`, "1");
+		}
+	});
+
 	const rutaCache = rutaCacheSesion(email);
 	if (rutaCache && (await restaurarSesionDesdeCache(page, rutaCache))) {
 		return;

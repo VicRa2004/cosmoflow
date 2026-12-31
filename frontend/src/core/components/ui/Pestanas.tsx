@@ -1,15 +1,15 @@
 import { useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
-import { cn } from "@/core/utils/cn";
 
-/** Fila de enlaces que se desplaza a lo ancho: deja a la vista el activo (`aria-current`). */
-export function NavDesplazable({
+/**
+ * Barra de pestañas de una página dividida en secciones (cada pestaña es un `<Link>` con `pestanaProps`).
+ * Si no caben se desplaza a lo ancho y deja a la vista la activa (`aria-current`).
+ */
+export function Pestanas({
 	etiqueta,
-	className,
 	children,
 }: {
 	etiqueta: string;
-	className?: string;
 	children: ReactNode;
 }) {
 	const nav = useRef<HTMLElement>(null);
@@ -27,31 +27,10 @@ export function NavDesplazable({
 		<nav
 			ref={nav}
 			aria-label={etiqueta}
-			className={cn(
-				"desvanecer-bordes relative flex overflow-x-auto overscroll-x-contain",
-				className,
-			)}
+			className="desvanecer-bordes relative flex gap-x-1 overflow-x-auto overscroll-x-contain border-b [scrollbar-width:none] border-borde"
 		>
 			{children}
 		</nav>
-	);
-}
-
-/** Barra de pestañas de una página dividida en secciones (cada pestaña es un `<Link>` con `pestanaProps`). */
-export function Pestanas({
-	etiqueta,
-	children,
-}: {
-	etiqueta: string;
-	children: ReactNode;
-}) {
-	return (
-		<NavDesplazable
-			etiqueta={etiqueta}
-			className="gap-x-1 border-b border-borde"
-		>
-			{children}
-		</NavDesplazable>
 	);
 }
 
